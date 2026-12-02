@@ -28,10 +28,10 @@ CATALOG = [
         "key_required": False,
         "source": "https://info.arxiv.org/help/api/index.html"}),
     (("openalex",), {
-        "terms": "Basic use free without a key. A free API key raises the daily budget 10x; heavier use is pay-as-you-go.",
+        "terms": "OpenAlex allows basic use without a key, but Chatify's OpenAlex search needs a free API key before it can search. The key also raises the daily budget 10x; heavier use is pay-as-you-go.",
         "docs_url": "https://developers.openalex.org/guides/authentication",
         "key_url": "https://openalex.org/settings/api",
-        "key_required": False,
+        "key_required": True,
         "source": "https://developers.openalex.org/guides/authentication"}),
     (("crossref",), {
         "terms": "Free REST API, no key. Add a mailto parameter to use the polite pool for more reliable service.",
