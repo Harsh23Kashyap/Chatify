@@ -47,8 +47,8 @@ class OlderAPICardMetadata(unittest.TestCase):
   self.assertEqual(oa['key_url'],'https://openalex.org/settings/api')
   self.assertEqual(oa['docs_url'],'https://developers.openalex.org/guides/authentication')
 
- def test_openalex_validated_metadata_keeps_optional_key_route(self):
+ def test_openalex_validated_metadata_says_chatify_search_needs_key(self):
   item=appbuilder.validate_extras({'api_suggestions':[{'service':'OpenAlex'}]})['api_suggestions'][0]
-  self.assertFalse(item['key_required'])
+  self.assertTrue(item['key_required'])
   self.assertEqual(item['key_url'],'https://openalex.org/settings/api')
   self.assertEqual(item['docs_url'],'https://developers.openalex.org/guides/authentication')
