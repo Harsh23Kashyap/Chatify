@@ -3,7 +3,7 @@ import copy,hashlib,json,os,re,threading,uuid,yaml,time
 from concurrent.futures import ThreadPoolExecutor,as_completed
 from . import appbuilder,schema,theme,prompts,generators,draftaudit,generator_design
 from .generators import _extract_json
-PARTS=[('config:'+k,{'area':k,'defaults':v}) for k,v in schema.DEFAULTS.items() if k!='schema_version']
+PARTS=[('config:'+k,{'area':k,'defaults':v}) for k,v in schema.DEFAULTS.items() if k not in ('schema_version','agent')]
 LOOK={
  'colors':['mode','light','dark'],
  'background':['bg_style','bg_color2','bg_angle','bg_image','pattern','pattern_opacity','pattern_size','pattern_color'],

@@ -692,10 +692,49 @@ class Engine:
         except providers.ProviderError:
             return question
 
+    _SPLIT = re.compile(r"\?\s+(?=[A-Za-z0-9])|;\s+|\s+and\s+(?=(?:what|why|how|when|where|which|who|does|do|is|are|can|should)\b)", re.I)
+
+    def agent_plan(self, question):
+        """Optional agent mode: break a compound question into up to agent.max_subquestions focused sub-questions.
+        Off by default. With a real model the model writes them (one per line, checked by the same contract as
+        search queries). With the mock model, or if the model fails or answers badly, the question is split on its
+        own question marks, semicolons and "and <question word>" joins. Returns [] when no useful split exists."""
+        agent = self.cfg.get("agent") or {}
+        if not agent.get("enabled"):
+            return []
+        limit = int(agent.get("max_subquestions", 3))
+        question = (question or "").strip()
+        if limit < 1 or not question:
+            return []
+        if self.cfg["provider"]["type"] != "mock":
+            try:
+                out = self.provider.complete([
+                    {"role": "system", "content": "Break the question into at most %d separate, self-contained sub-questions that together cover everything it asks. One per line, no numbering. If it asks only one thing, return it unchanged." % limit},
+                    {"role": "user", "content": question}])
+                if not stage_contracts.errors("queries", out):
+                    parts = [x.strip() for x in out.strip().splitlines() if x.strip()][:limit]
+                    if parts and any(x.lower() != question.lower() for x in parts):
+                        return parts
+            except providers.ProviderError:
+                pass
+        parts = [x.strip(" ?;") for x in self._SPLIT.split(question) if x and x.strip(" ?;")]
+        parts = [x + "?" if question.rstrip().endswith("?") or "?" in question else x for x in parts]
+        seen, out = set(), []
+        for x in parts:
+            key = x.lower().rstrip("?")
+            if key not in seen and len(x) > 3:
+                seen.add(key); out.append(x)
+        return out[:limit] if len(out) > 1 else []
+
     def queries(self, question):
         """Search queries for the question. With a real model and retrieval.query_rewrite, the model writes up to 3
         keyword queries (the CustomNerd idea). Otherwise the question itself is used."""
         question = retrieval_topic(question)
+        plan = self.agent_plan(question)
+        if plan:
+            base = [question] + [x for x in plan if x.lower() != question.lower()]
+            # each sub-question is searched on its own, in addition to the whole question
+            return base[:1 + int((self.cfg.get("agent") or {}).get("max_subquestions", 3))]
         if self.cfg["retrieval"].get("query_rewrite") and self.cfg["provider"]["type"] != "mock":
             try:
                 out = self.provider.complete([{"role": "system", "content": self.stage_prompt("queries")},
