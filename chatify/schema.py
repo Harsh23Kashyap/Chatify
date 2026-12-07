@@ -8,6 +8,7 @@ import copy, json, os, math
 DEFAULTS = {
     "schema_version": 1,
     "actions": {"allow": None, "writes": True},
+    "agent": {"enabled": False, "max_subquestions": 3},
     "budget": {"daily_questions": 0, "user_daily_questions": 0, "daily_model_calls": 0, "spend_cap_usd": None},
     "app": {
         "id": "my-chat",
@@ -130,6 +131,10 @@ def validate(raw):
     from .actions import REGISTRY
     if actions.get('allow') is not None and (not isinstance(actions['allow'],list) or any(x not in REGISTRY for x in actions['allow'])):raise ConfigError('actions.allow needs registered tool IDs')
     if not isinstance(actions.get('writes',True),bool):raise ConfigError('actions.writes must be true or false')
+    agent=raw.get('agent',{})
+    if not isinstance(agent,dict) or set(agent)-{'enabled','max_subquestions'}:raise ConfigError('agent needs enabled and max_subquestions options')
+    if not isinstance(agent.get('enabled',False),bool):raise ConfigError('agent.enabled must be true or false')
+    if 'max_subquestions' in agent and (type(agent['max_subquestions']) is not int or not 1<=agent['max_subquestions']<=5):raise ConfigError('agent.max_subquestions must be a whole number from 1 to 5')
     extensions={'appearance','pipeline_prompts','helper_drafts','api_suggestions'}
     extra={k:raw[k] for k in extensions if k in raw}
     if extra:
