@@ -717,11 +717,17 @@ class Engine:
                         return parts
             except providers.ProviderError:
                 pass
-        parts = [x.strip(" ?;") for x in self._SPLIT.split(question) if x and x.strip(" ?;")]
-        parts = [x + "?" if question.rstrip().endswith("?") or "?" in question else x for x in parts]
+        pieces = [x for x in self._SPLIT.split(question) if x and x.strip(" ?;")]
+        parts = []
+        for i, x in enumerate(pieces):
+            bare = x.strip(" ?;")
+            # a part is a question only if it ended with "?" in the original or opens with a question word
+            asked = x.rstrip().endswith("?") or (i == len(pieces) - 1 and question.rstrip().endswith("?")) \
+                or re.match(r"(?:what|why|how|when|where|which|who|does|do|is|are|can|should)\b", bare, re.I)
+            parts.append(bare + "?" if asked else bare)
         seen, out = set(), []
         for x in parts:
-            key = x.lower().rstrip("?")
+            key = self._query_key(x)
             if key not in seen and len(x) > 3:
                 seen.add(key); out.append(x)
         return out[:limit] if len(out) > 1 else []
@@ -730,11 +736,25 @@ class Engine:
         """Search queries for the question. With a real model and retrieval.query_rewrite, the model writes up to 3
         keyword queries (the CustomNerd idea). Otherwise the question itself is used."""
         question = retrieval_topic(question)
+        base = self._base_queries(question)
         plan = self.agent_plan(question)
-        if plan:
-            base = [question] + [x for x in plan if x.lower() != question.lower()]
-            # each sub-question is searched on its own, in addition to the whole question
-            return base[:1 + int((self.cfg.get("agent") or {}).get("max_subquestions", 3))]
+        if not plan:
+            return base
+        # Agent mode adds each sub-question on top of the normal queries for the whole question, so turning agents
+        # on never drops the model rewrite or the keyword ladder.
+        seen = {self._query_key(x) for x in base}
+        extra = []
+        for x in plan:
+            k = self._query_key(x)
+            if k and k not in seen:
+                seen.add(k); extra.append(x)
+        return base + extra
+
+    @staticmethod
+    def _query_key(text):
+        return re.sub(r"[\s?;.!]+", " ", (text or "").lower()).strip()
+
+    def _base_queries(self, question):
         if self.cfg["retrieval"].get("query_rewrite") and self.cfg["provider"]["type"] != "mock":
             try:
                 out = self.provider.complete([{"role": "system", "content": self.stage_prompt("queries")},
