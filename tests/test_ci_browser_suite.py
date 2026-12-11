@@ -1,4 +1,4 @@
-import importlib.util, pathlib, unittest
+import importlib.util, json, pathlib, subprocess, sys, unittest
 spec=importlib.util.spec_from_file_location('ci_browser_suite',pathlib.Path(__file__).parent/'ci/browser_suite.py')
 suite=importlib.util.module_from_spec(spec);spec.loader.exec_module(suite)
 class BrowserOrchestrationTests(unittest.TestCase):
@@ -21,3 +21,19 @@ class BrowserOrchestrationTests(unittest.TestCase):
   cases=sorted(suite.load_manifest()['cases']);seen=[]
   for shard in range(12):seen.extend(n for i,n in enumerate(cases) if i%12==shard)
   self.assertEqual(sorted(seen),cases)
+
+ def test_cli_selects_multiple_cases_once_in_requested_order(self):
+  first = 'builder_brand_retry_e2e_browser.cjs'
+  second = 'appearance_alignment_audit_browser.cjs'
+  run = subprocess.run(
+   [sys.executable, suite.__file__, '--list', '--case', first, '--case', second,
+    '--case', first, '--shard', '11'], capture_output=True, text=True, check=True)
+  self.assertEqual(json.loads(run.stdout)['selected'], [first, second])
+
+ def test_cli_rejects_unknown_case_before_listing_or_launching(self):
+  run = subprocess.run(
+   [sys.executable, suite.__file__, '--list', '--case', 'does_not_exist.cjs'],
+   capture_output=True, text=True)
+  self.assertEqual(run.returncode, 2)
+  self.assertIn('unknown or excluded browser case(s): does_not_exist.cjs', run.stderr)
+  self.assertEqual(run.stdout, '')
