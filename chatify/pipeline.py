@@ -751,9 +751,13 @@ class Engine:
     def queries(self, question):
         """Search queries for the question. With a real model and retrieval.query_rewrite, the model writes up to 3
         keyword queries (the CustomNerd idea). Otherwise the question itself is used."""
+        return self._queries_with(question, self.agent_plan(retrieval_topic(question)))
+
+    def _queries_with(self, question, plan):
+        """The queries for a question given the sub-question plan already computed for it, so a search and the
+        relevance gate that follows it judge the same plan without asking the model twice."""
         question = retrieval_topic(question)
         base = self._base_queries(question)
-        plan = self.agent_plan(question)
         if not plan:
             return base
         # Agent mode adds each sub-question on top of the normal queries for the whole question, so turning agents
@@ -816,8 +820,17 @@ class Engine:
         lf.id, lf.label, lf.docs = "uploads", "My uploads", []
         for r in rows:
             doc_date, doc_date_src = document_date(r["text"])
+            digest = hashlib.sha1((r["text"] or "").encode()).hexdigest()[:12]
             for i, c in enumerate(chunks(r["text"])):
-                lf.docs.append({"title": r["name"], "text": c, "tok": tokens(r["name"] + " " + c), "id": "%s#%d" % (r["id"], i),
+                # Carry the document, version and section on the passage, the shape the folder connector
+                # already gives its chunks. Without them every chunk of one upload looked like the same
+                # record to the duplicate check, which kept only the top-scoring section and left a
+                # compound question with half its evidence.
+                head = re.search(r"(?m)^#{1,6}\s+(.+)$", c)
+                section = head.group(1).strip() if head else ""
+                lf.docs.append({"title": r["name"], "text": c, "tok": tokens(r["name"] + " " + c),
+                                "id": "%s#%d" % (r["id"], i), "document": r["name"], "version": digest,
+                                "section": section, "page": None, "ocr": False,
                                 "date": doc_date, "date_src": doc_date_src})
         import math
         n = len(lf.docs) or 1; df = {}
@@ -909,7 +922,9 @@ class Engine:
         found, errors, seen = list(extra), dict(refresh_errors), set()
         rejected = {"denied_count": 0, "unusable_count": 0, "duplicate_count": 0, "below_score_count": 0}
         weights = {s["id"]: float(s.get("weight", 1.0)) for s in self.cfg["sources"]}
-        qs = self.queries(question)
+        # One plan per search, so the queries and the gate below judge the same sub-questions.
+        plan = self.agent_plan(retrieval_topic(question))
+        qs = self._queries_with(question, plan) if plan else self.queries(question)
         recent = bool(self._RECENCY.search(question))
 
         def run(sid):
@@ -992,7 +1007,22 @@ class Engine:
             # the comparison the question asked for.
             found = own_part + pub_part
         else:
-            found = relevance_gate(question, found, public_ids=search_ids)
+            if not plan:
+                found = relevance_gate(question, found, public_ids=search_ids)
+            else:
+                # Agent mode searched once per sub-question, but the gate still judged every passage against
+                # the whole compound question. The passage answering the second part shares less of the
+                # compound vocabulary than the first part's passage, so it fell below the relative bar and
+                # was dropped: the answer was then written (or withheld) from one section, identically with
+                # agents on and off. Judge each sub-question against the same candidate pool and keep the
+                # union in score order, which rescues the second passage without loosening any one gate.
+                kept, order = {}, []
+                for one in [question] + plan:
+                    for e in relevance_gate(one, found, public_ids=search_ids):
+                        if e["id"] not in kept:
+                            kept[e["id"]] = e
+                            order.append(e)
+                found = sorted(order, key=lambda e: -(e.get("score") or 0))
         retrieval_diagnostic("retrieval", "gated", evidence_count=len(found))
         if (not found and _expandable and not scope and search_ids
                 and not corpus_intent(question) and _gate_stems(question)
