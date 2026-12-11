@@ -124,10 +124,17 @@ def run_case(name, kind, variant, args, extra, output):
     return status
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--shard',type=int,default=0);p.add_argument('--shards',type=int,default=12);p.add_argument('--list',action='store_true');p.add_argument('--case');a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--shard',type=int,default=0);p.add_argument('--shards',type=int,default=12);p.add_argument('--list',action='store_true');p.add_argument('--case', action='append', metavar='NAME',
+        help='run a specific manifest case; repeat to run several, independently of sharding');a=p.parse_args()
     if not 0<=a.shard<a.shards:p.error('invalid shard')
     manifest=load_manifest();cases=sorted(manifest['cases'])
-    selected=[n for i,n in enumerate(cases) if i%a.shards==a.shard] if not a.case else [a.case]
+    if a.case:
+        unknown = sorted(set(a.case) - manifest['cases'].keys())
+        if unknown:
+            p.error('unknown or excluded browser case(s): ' + ', '.join(unknown))
+        selected = list(dict.fromkeys(a.case))
+    else:
+        selected = [n for i,n in enumerate(cases) if i%a.shards==a.shard]
     if a.list:print(json.dumps({'total_scripts':len(cases),'selected':selected,'excluded':manifest['excluded']},indent=2));return
     output=pathlib.Path(tempfile.mkdtemp(prefix='chatify-ci-logs-'));pathlib.Path('/downloads').mkdir(exist_ok=True)
     rows=[]
