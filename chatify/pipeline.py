@@ -693,6 +693,17 @@ class Engine:
             return question
 
     _SPLIT = re.compile(r"\?\s+(?=[A-Za-z0-9])|;\s+|\s+and\s+(?=(?:what|why|how|when|where|which|who|does|do|is|are|can|should)\b)", re.I)
+    _LEAD_JOIN = re.compile(r"^(?:and|or|also|plus|then)\b[\s,:;-]*", re.I)
+    _TERMS = re.compile(r"[a-z0-9]{3,}")
+
+    def _content_terms(self, text):
+        return set(self._TERMS.findall((text or "").lower())) - self._STOP
+
+    def _on_topic(self, part, question):
+        """A sub-question has to keep a content term of the question it came from. Shared stop words do not count,
+        so a model rewrite cannot walk off topic and a bare "What is it?" cannot stand in for the real question."""
+        asked = self._content_terms(question)
+        return True if not asked else bool(self._content_terms(part) & asked)
 
     def agent_plan(self, question):
         """Optional agent mode: break a compound question into up to agent.max_subquestions focused sub-questions.
@@ -713,6 +724,7 @@ class Engine:
                     {"role": "user", "content": question}])
                 if not stage_contracts.errors("queries", out):
                     parts = [x.strip() for x in out.strip().splitlines() if x.strip()][:limit]
+                    parts = [x for x in parts if self._on_topic(x, question)]
                     if parts and any(x.lower() != question.lower() for x in parts):
                         return parts
             except providers.ProviderError:
@@ -720,7 +732,11 @@ class Engine:
         pieces = [x for x in self._SPLIT.split(question) if x and x.strip(" ?;")]
         parts = []
         for i, x in enumerate(pieces):
-            bare = x.strip(" ?;")
+            # the join that produced this piece is not part of the sub-question, so drop the comma, colon or
+            # semicolon it left behind, and the conjunction it left in front, before the part is used as a query
+            bare = self._LEAD_JOIN.sub("", x.strip(" \t?;,:.")).strip(" \t?;,:.")
+            if not bare:
+                continue
             # a part is a question only if it ended with "?" in the original or opens with a question word
             asked = x.rstrip().endswith("?") or (i == len(pieces) - 1 and question.rstrip().endswith("?")) \
                 or re.match(r"(?:what|why|how|when|where|which|who|does|do|is|are|can|should)\b", bare, re.I)
