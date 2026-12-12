@@ -509,3 +509,5 @@ html body:has(#cfgtop) .builder-operation-mark{background:#cff7ff!important;colo
 html body dialog.app-builder #builderReview,html body dialog.app-builder #builderNext{background:#124de0!important;color:#fff!important;border-color:#124de0!important}
 html body dialog.app-builder #builderCancel{background:#fff2df!important;color:#824708!important;border:1px solid #cf8a2d!important;border-radius:10px!important;min-height:40px;padding:8px 16px;font-weight:600}
 html body dialog.app-builder #builderReview:focus-visible,html body dialog.app-builder #builderNext:focus-visible,html body dialog.app-builder #builderCancel:focus-visible{outline:3px solid #347ce8!important;outline-offset:3px}
+.builder-no-sources-warning{margin:8px 0 0;padding:8px 10px;border:1px solid #b8860b;border-radius:8px;background:#fbf3dc;color:#4a3500;font-size:13px;line-height:1.4;white-space:normal}
+.builder-no-sources-warning[hidden]{display:none}

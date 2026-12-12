@@ -416,6 +416,15 @@ def _model_base(base, default, version):
     return b
 
 
+_NON_CHAT_MARKERS = ("tts", "whisper", "transcribe", "embedding", "moderation", "dall-e", "gpt-image", "image", "realtime", "audio", "sora", "davinci", "babbage", "search-preview", "computer-use", "codex")
+
+
+def chat_capable_openai_model(model_id):
+    """True for OpenAI model IDs that answer chat requests. Embedding, speech, image and moderation IDs are not offered as answer models."""
+    m = (model_id or "").lower()
+    return bool(m) and not any(x in m for x in _NON_CHAT_MARKERS)
+
+
 def list_models(cfg, kind, base=""):
     """Return real model IDs. Listing never generates an answer or charges tokens."""
     from urllib.parse import urlencode
@@ -476,7 +485,10 @@ def list_models(cfg, kind, base=""):
             headers = {"api-key": _key(pv.key_env, kind)}
         d = _get(b + "/models", headers)
         rows = d if isinstance(d, list) else object_response(d).get("data", [])
-        return sorted(set(ids(rows, "id")))
+        found = sorted(set(ids(rows, "id")))
+        if kind == "openai":
+            found = [m for m in found if chat_capable_openai_model(m)]
+        return found
     except ProviderError as e:
         reasons = {400: "The provider rejected the model-list request. Check the service address and key setup.",
                    401: "The provider refused this key. Save a valid API key, then refresh the list.",
