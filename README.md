@@ -42,7 +42,7 @@ For help, type in **Find a setting** or open **Guide**. **Ask AI** asks your sel
 
 Keep keys out of YAML and Git. Check sources for important answers; citations are not a guarantee of correctness.
 
-[Install options](https://github.com/Harsh23Kashyap/Chatify/blob/main/docs/INSTALL.md) · [Configuration reference](https://github.com/Harsh23Kashyap/Chatify/blob/main/docs/DESIGN.md) · [Hosting](https://github.com/Harsh23Kashyap/Chatify/blob/main/docs/DEPLOY_OPTIONS.md)
+[Install options](https://github.com/Harsh23Kashyap/Chatify/blob/main/docs/INSTALL.md) · [Configuration reference](https://github.com/Harsh23Kashyap/Chatify/blob/main/docs/DESIGN.md) · [Hosting](https://github.com/Harsh23Kashyap/Chatify/blob/main/docs/DEPLOY_OPTIONS.md) · [Agent mode (optional, off by default)](https://github.com/Harsh23Kashyap/Chatify/blob/main/docs/AGENT.md)
 
 MIT license. Harsh Kashyap and Shela Wu. Advisor: Dennis Shasha. Related project: [Custom-Nerd](https://github.com/Harsh23Kashyap/Custom-Nerd).
 
