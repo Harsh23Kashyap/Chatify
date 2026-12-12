@@ -10,7 +10,7 @@ async function api(path, body) { const r = await fetch("/api/settings/build/" + 
 async function getJson(path) { const r = await fetch(path, { headers: headers() }); const d = await r.json().catch(() => ({})); if (!r.ok) throw Error(d.error || "Request failed"); return d; }
 async function postJson(path, body) { const r = await fetch(path, { method: "POST", headers: headers(), body: JSON.stringify(body || {}) }); const d = await r.json().catch(() => ({})); if (!r.ok) throw Error(d.error || "Request failed"); return d; }
 
-const SECTIONS_ALL = ['schema_version','actions','agent','budget','app','provider','sources','retrieval','prompt','memory','citations','auth','storage','server','appearance','pipeline_prompts','helper_drafts','api_suggestions'];
+const SECTIONS_ALL = ['schema_version','actions','budget','app','provider','sources','retrieval','prompt','memory','citations','auth','storage','server','appearance','pipeline_prompts','helper_drafts','api_suggestions'];
 
 const ICONS = {
   book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>',
