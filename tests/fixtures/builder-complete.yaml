@@ -2,6 +2,9 @@ schema_version: 1
 actions:
   allow: null
   writes: false
+agent:
+  enabled: false
+  max_subquestions: 3
 budget:
   daily_questions: 0
   user_daily_questions: 0
