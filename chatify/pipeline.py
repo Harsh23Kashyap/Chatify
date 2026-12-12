@@ -692,10 +692,89 @@ class Engine:
         except providers.ProviderError:
             return question
 
+    _SPLIT = re.compile(r"\?\s+(?=[A-Za-z0-9])|;\s+|\s+and\s+(?=(?:what|why|how|when|where|which|who|does|do|is|are|can|should)\b)", re.I)
+    _LEAD_JOIN = re.compile(r"^(?:and|or|also|plus|then)\b[\s,:;-]*", re.I)
+    _TERMS = re.compile(r"[a-z0-9]{3,}")
+
+    def _content_terms(self, text):
+        return set(self._TERMS.findall((text or "").lower())) - self._STOP
+
+    def _on_topic(self, part, question):
+        """A sub-question has to keep a content term of the question it came from. Shared stop words do not count,
+        so a model rewrite cannot walk off topic and a bare "What is it?" cannot stand in for the real question."""
+        asked = self._content_terms(question)
+        return True if not asked else bool(self._content_terms(part) & asked)
+
+    def agent_plan(self, question):
+        """Optional agent mode: break a compound question into up to agent.max_subquestions focused sub-questions.
+        Off by default. With a real model the model writes them (one per line, checked by the same contract as
+        search queries). With the mock model, or if the model fails or answers badly, the question is split on its
+        own question marks, semicolons and "and <question word>" joins. Returns [] when no useful split exists."""
+        agent = self.cfg.get("agent") or {}
+        if not agent.get("enabled"):
+            return []
+        limit = int(agent.get("max_subquestions", 3))
+        question = (question or "").strip()
+        if limit < 1 or not question:
+            return []
+        if self.cfg["provider"]["type"] != "mock":
+            try:
+                out = self.provider.complete([
+                    {"role": "system", "content": "Break the question into at most %d separate, self-contained sub-questions that together cover everything it asks. One per line, no numbering. If it asks only one thing, return it unchanged." % limit},
+                    {"role": "user", "content": question}])
+                if not stage_contracts.errors("queries", out):
+                    parts = [x.strip() for x in out.strip().splitlines() if x.strip()][:limit]
+                    parts = [x for x in parts if self._on_topic(x, question)]
+                    if parts and any(x.lower() != question.lower() for x in parts):
+                        return parts
+            except providers.ProviderError:
+                pass
+        pieces = [x for x in self._SPLIT.split(question) if x and x.strip(" ?;")]
+        parts = []
+        for i, x in enumerate(pieces):
+            # the join that produced this piece is not part of the sub-question, so drop the comma, colon or
+            # semicolon it left behind, and the conjunction it left in front, before the part is used as a query
+            bare = self._LEAD_JOIN.sub("", x.strip(" \t?;,:.")).strip(" \t?;,:.")
+            if not bare:
+                continue
+            # a part is a question only if it ended with "?" in the original or opens with a question word
+            asked = x.rstrip().endswith("?") or (i == len(pieces) - 1 and question.rstrip().endswith("?")) \
+                or re.match(r"(?:what|why|how|when|where|which|who|does|do|is|are|can|should)\b", bare, re.I)
+            parts.append(bare + "?" if asked else bare)
+        seen, out = set(), []
+        for x in parts:
+            key = self._query_key(x)
+            if key not in seen and len(x) > 3:
+                seen.add(key); out.append(x)
+        return out[:limit] if len(out) > 1 else []
+
     def queries(self, question):
         """Search queries for the question. With a real model and retrieval.query_rewrite, the model writes up to 3
         keyword queries (the CustomNerd idea). Otherwise the question itself is used."""
+        return self._queries_with(question, self.agent_plan(retrieval_topic(question)))
+
+    def _queries_with(self, question, plan):
+        """The queries for a question given the sub-question plan already computed for it, so a search and the
+        relevance gate that follows it judge the same plan without asking the model twice."""
         question = retrieval_topic(question)
+        base = self._base_queries(question)
+        if not plan:
+            return base
+        # Agent mode adds each sub-question on top of the normal queries for the whole question, so turning agents
+        # on never drops the model rewrite or the keyword ladder.
+        seen = {self._query_key(x) for x in base}
+        extra = []
+        for x in plan:
+            k = self._query_key(x)
+            if k and k not in seen:
+                seen.add(k); extra.append(x)
+        return base + extra
+
+    @staticmethod
+    def _query_key(text):
+        return re.sub(r"[\s?;.!]+", " ", (text or "").lower()).strip()
+
+    def _base_queries(self, question):
         if self.cfg["retrieval"].get("query_rewrite") and self.cfg["provider"]["type"] != "mock":
             try:
                 out = self.provider.complete([{"role": "system", "content": self.stage_prompt("queries")},
@@ -741,8 +820,17 @@ class Engine:
         lf.id, lf.label, lf.docs = "uploads", "My uploads", []
         for r in rows:
             doc_date, doc_date_src = document_date(r["text"])
+            digest = hashlib.sha1((r["text"] or "").encode()).hexdigest()[:12]
             for i, c in enumerate(chunks(r["text"])):
-                lf.docs.append({"title": r["name"], "text": c, "tok": tokens(r["name"] + " " + c), "id": "%s#%d" % (r["id"], i),
+                # Carry the document, version and section on the passage, the shape the folder connector
+                # already gives its chunks. Without them every chunk of one upload looked like the same
+                # record to the duplicate check, which kept only the top-scoring section and left a
+                # compound question with half its evidence.
+                head = re.search(r"(?m)^#{1,6}\s+(.+)$", c)
+                section = head.group(1).strip() if head else ""
+                lf.docs.append({"title": r["name"], "text": c, "tok": tokens(r["name"] + " " + c),
+                                "id": "%s#%d" % (r["id"], i), "document": r["name"], "version": digest,
+                                "section": section, "page": None, "ocr": False,
                                 "date": doc_date, "date_src": doc_date_src})
         import math
         n = len(lf.docs) or 1; df = {}
@@ -834,7 +922,9 @@ class Engine:
         found, errors, seen = list(extra), dict(refresh_errors), set()
         rejected = {"denied_count": 0, "unusable_count": 0, "duplicate_count": 0, "below_score_count": 0}
         weights = {s["id"]: float(s.get("weight", 1.0)) for s in self.cfg["sources"]}
-        qs = self.queries(question)
+        # One plan per search, so the queries and the gate below judge the same sub-questions.
+        plan = self.agent_plan(retrieval_topic(question))
+        qs = self._queries_with(question, plan) if plan else self.queries(question)
         recent = bool(self._RECENCY.search(question))
 
         def run(sid):
@@ -917,7 +1007,22 @@ class Engine:
             # the comparison the question asked for.
             found = own_part + pub_part
         else:
-            found = relevance_gate(question, found, public_ids=search_ids)
+            if not plan:
+                found = relevance_gate(question, found, public_ids=search_ids)
+            else:
+                # Agent mode searched once per sub-question, but the gate still judged every passage against
+                # the whole compound question. The passage answering the second part shares less of the
+                # compound vocabulary than the first part's passage, so it fell below the relative bar and
+                # was dropped: the answer was then written (or withheld) from one section, identically with
+                # agents on and off. Judge each sub-question against the same candidate pool and keep the
+                # union in score order, which rescues the second passage without loosening any one gate.
+                kept, order = {}, []
+                for one in [question] + plan:
+                    for e in relevance_gate(one, found, public_ids=search_ids):
+                        if e["id"] not in kept:
+                            kept[e["id"]] = e
+                            order.append(e)
+                found = sorted(order, key=lambda e: -(e.get("score") or 0))
         retrieval_diagnostic("retrieval", "gated", evidence_count=len(found))
         if (not found and _expandable and not scope and search_ids
                 and not corpus_intent(question) and _gate_stems(question)
