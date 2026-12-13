@@ -10,13 +10,63 @@ def tokens(s):
     return [t for t in TOKEN.findall(s.lower()) if t not in STOP]
 
 
-def chunks(text, size=900):
+def _lines_within(line, size):
+    """A single line longer than the budget is split on spaces; shorter lines pass through."""
+    if len(line) <= size:
+        return [line]
+    out, cur = [], ""
+
+    def flush():
+        nonlocal cur
+        if cur:
+            out.append(cur); cur = ""
+
+    for word in line.split(" "):
+        while len(word) > size:          # a token with no spaces: a JSON blob, a base64 line
+            flush()
+            out.append(word[:size]); word = word[size:]
+        if not word:
+            continue
+        if cur and len(cur) + 1 + len(word) > size:
+            flush()
+        cur = (cur + " " + word) if cur else word
+    flush()
+    return out
+
+
+def _split_long(paragraph, size, overlap):
+    """Split one oversized paragraph on line boundaries, keeping every line whole."""
+    lines = []
+    for line in paragraph.split("\n"):
+        lines.extend(_lines_within(line, size))
+    out, cur = [], ""
+    for line in lines:
+        if cur and len(cur) + 1 + len(line) > size:
+            out.append(cur)
+            tail = cur[-overlap:] if overlap else ""
+            if " " in tail:
+                tail = tail.split(" ", 1)[1]
+            if len(tail) + 1 + len(line) > size:
+                tail = ""
+            cur = (tail + "\n" + line) if tail else line
+        else:
+            cur = (cur + "\n" + line) if cur else line
+    if cur:
+        out.append(cur)
+    return out
+
+
+def chunks(text, size=900, overlap=120):
+    """Chunks of at most `size` characters. Paragraphs are grouped while they fit; a paragraph
+    larger than the budget is split on its own lines, because a table or a long section with no
+    blank line used to become a single chunk that was cut before the model could see its rows."""
     paras, cur, out = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()], "", []
     for p in paras:
-        if cur and len(cur) + len(p) > size:
-            out.append(cur); cur = p
-        else:
-            cur = (cur + "\n\n" + p).strip()
+        for piece in ([p] if len(p) <= size else _split_long(p, size, overlap)):
+            if cur and len(cur) + len(piece) + 2 > size:
+                out.append(cur); cur = piece
+            else:
+                cur = (cur + "\n\n" + piece).strip() if cur else piece
     if cur:
         out.append(cur)
     return out
