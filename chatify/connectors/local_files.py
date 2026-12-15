@@ -73,6 +73,21 @@ def chunks(text, size=900, overlap=120):
 
 
 
+def _markdown_section_chunks(text, size=900):
+    """Keep the leading source, fetch date and scope with split excerpt passages."""
+    text = text.strip()
+    header = re.match(
+        r"^(Source: https?://[^\r\n]+\r?\nFetched: [^\r\n]+\r?\nScope: [^\r\n]+)\r?\n",
+        text,
+    )
+    if not header or len(text) <= size:
+        return chunks(text, size=size)
+    prefix = header.group(1) + "\n"
+    if len(prefix) >= size:
+        return chunks(text, size=size)
+    return [prefix + piece for piece in chunks(text[header.end():], size=size - len(prefix))]
+
+
 _MONTHS = {m: i + 1 for i, m in enumerate(
     "january february march april may june july august september october november december".split())}
 
@@ -249,7 +264,8 @@ class LocalFiles:
             h = re.match(r"\s*#{1,3}\s+(.+)", sec)
             sec_title = h.group(1).strip() if h else title
             body = re.sub(r"^\s*#{1,3}\s+.*\n?", "", sec, count=1) if h else sec
-            for c in chunks(body):
+            passages = _markdown_section_chunks(body) if path.endswith(".md") else chunks(body)
+            for c in passages:
                 self.docs.append({"title": sec_title, "text": c, "tok": tokens(sec_title + " " + c),
                                   "id": "%s#%s%d" % (os.path.relpath(path, root), ("page-%d-" % page) if page else "", n), "document": os.path.relpath(path, root), "version": digest, "section": sec_title, "page": page, "ocr": ocr,
                                   "date": doc_date, "date_src": doc_date_src})
