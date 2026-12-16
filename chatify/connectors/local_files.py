@@ -6,8 +6,25 @@ TOKEN = re.compile(r"[a-z0-9]{2,}")
 STOP = set("the of and to in is are for on with that this as by an be or it at from was were which can".split())
 
 
+_REFERENCE = r"\b(fig(?:ure)?|tab(?:le)?)\.?[ \t]*(\d+(?:\.\d+)*)(?![\w]|\.\d)"
+_REFERENCE_RE = re.compile(_REFERENCE, re.IGNORECASE)
+_CAPTION_RE = re.compile(r"^[ \t]*" + _REFERENCE, re.IGNORECASE | re.MULTILINE)
+
+
+def _reference_tokens(text, pattern=_REFERENCE_RE):
+    return {
+        f"@{'figure' if kind.lower().startswith('fig') else 'table'}:{number}"
+        for kind, number in pattern.findall(text)
+    }
+
+
+def caption_reference_tokens(title, text):
+    return _reference_tokens(title + "\n" + text, _CAPTION_RE)
+
+
 def tokens(s):
-    return [t for t in TOKEN.findall(s.lower()) if t not in STOP]
+    return [t for t in TOKEN.findall(s.lower()) if t not in STOP] + sorted(_reference_tokens(s))
+
 
 
 def chunks(text, size=900):
@@ -201,6 +218,7 @@ class LocalFiles:
             body = re.sub(r"^\s*#{1,3}\s+.*\n?", "", sec, count=1) if h else sec
             for c in chunks(body):
                 self.docs.append({"title": sec_title, "text": c, "tok": tokens(sec_title + " " + c),
+                                  "caption_refs": caption_reference_tokens(sec_title, c),
                                   "id": "%s#%s%d" % (os.path.relpath(path, root), ("page-%d-" % page) if page else "", n), "document": os.path.relpath(path, root), "version": digest, "section": sec_title, "page": page, "ocr": ocr,
                                   "date": doc_date, "date_src": doc_date_src})
                 n += 1
@@ -214,6 +232,9 @@ class LocalFiles:
 
     def _search(self, query, k, documents=None):
         q = tokens(query)
+        references = _reference_tokens(query)
+        # A matching caption should outrank prose that only mentions the figure.
+        caption_bonus = 2.2 * (1 + sum(self.idf.get(t, 0) for t in q)) if references else 0.0
         scored = []
         for d in self.docs:
             if documents is not None and d.get("document") not in documents: continue
@@ -224,6 +245,8 @@ class LocalFiles:
             for t in q:
                 if t in tf:
                     s += self.idf.get(t, 0) * tf[t] * 2.2 / (tf[t] + 1.2 * (0.25 + 0.75 * len(d["tok"]) / (self.avg or 1)))
+            if references and references.intersection(d.get("caption_refs", ())):
+                s += caption_bonus
             if s > 0:
                 scored.append((s, d))
         if getattr(self, "semantic_model", "") and self.docs:

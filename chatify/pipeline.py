@@ -736,13 +736,14 @@ class Engine:
         rows = self.store.uploads(owner) if owner else []
         if not rows:
             return []
-        from .connectors.local_files import LocalFiles, tokens, chunks, document_date
+        from .connectors.local_files import LocalFiles, caption_reference_tokens, tokens, chunks, document_date
         lf = LocalFiles.__new__(LocalFiles)
         lf.id, lf.label, lf.docs = "uploads", "My uploads", []
         for r in rows:
             doc_date, doc_date_src = document_date(r["text"])
             for i, c in enumerate(chunks(r["text"])):
                 lf.docs.append({"title": r["name"], "text": c, "tok": tokens(r["name"] + " " + c), "id": "%s#%d" % (r["id"], i),
+                                "caption_refs": caption_reference_tokens(r["name"], c),
                                 "date": doc_date, "date_src": doc_date_src})
         import math
         n = len(lf.docs) or 1; df = {}
