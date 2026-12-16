@@ -7,7 +7,7 @@ does not include" - a wrong refusal rather than an honest abstention.
 """
 import unittest
 
-from chatify.connectors.local_files import chunks
+from chatify.connectors.local_files import _markdown_section_chunks, chunks
 
 BUDGET = 900
 
@@ -107,6 +107,88 @@ class LongParagraphChunkTests(unittest.TestCase):
         self.assertGreater(len(pieces), 1)
         for piece in pieces:
             self.assertLessEqual(len(piece), BUDGET)
+
+
+PROVENANCE = ["Source: https://example.org/constants",
+              "Fetched: 2026-11-01. Exact selected excerpts, not the full source.",
+              "Scope: Demo constants only, not a field prescription."]
+TABLE_HEADER = ["| constant | value |", "|---|---|"]
+MARKDOWN_TABLE = "\n".join(
+    TABLE_HEADER + ["| row%d | %s%d |" % (i, "x " * 20, i) for i in range(30)])
+
+
+class ProvenanceTableAndGuardTests(unittest.TestCase):
+    """Review follow-ups: scope and table headers survive every split piece."""
+
+    def test_provenance_repeated_atop_every_split_piece(self):
+        text = "\n".join(PROVENANCE) + "\n" + MARKDOWN_TABLE
+        for pieces in (chunks(text), _markdown_section_chunks(text)):
+            self.assertGreater(len(pieces), 1)
+            for piece in pieces:
+                self.assertLessEqual(len(piece), BUDGET)
+                self.assertEqual(piece.splitlines()[:3], PROVENANCE)
+
+    def test_table_header_repeated_atop_every_split_piece(self):
+        text = "\n".join(PROVENANCE) + "\n" + MARKDOWN_TABLE
+        for piece in chunks(text):
+            self.assertEqual(piece.splitlines()[3:5], TABLE_HEADER)
+        for piece in chunks(MARKDOWN_TABLE):
+            self.assertEqual(piece.splitlines()[:2], TABLE_HEADER)
+
+    def test_overlap_is_whole_lines_never_a_mid_row_tail(self):
+        rows = ["row%02d " % i + "y" * 60 for i in range(40)]
+        pieces = chunks("\n".join(rows))
+        self.assertGreater(len(pieces), 1)
+        for piece in pieces:
+            for line in piece.splitlines():
+                self.assertIn(line, rows)  # no line is a cut-through row tail
+        for previous, piece in zip(pieces, pieces[1:]):
+            # The last whole row of a piece reappears among the first two
+            # lines of the next: overlap is 1-2 whole lines.
+            self.assertIn(previous.splitlines()[-1], piece.splitlines()[:2])
+
+    def test_crlf_input_leaves_no_carriage_return(self):
+        text = ("\r\n".join(PROVENANCE) + "\r\n"
+                + MARKDOWN_TABLE.replace("\n", "\r\n"))
+        pieces = _markdown_section_chunks(text)
+        self.assertGreater(len(pieces), 1)
+        for piece in pieces:
+            self.assertNotIn("\r", piece)
+            self.assertEqual(piece.splitlines()[:3], PROVENANCE)
+            self.assertEqual(piece.splitlines()[3:5], TABLE_HEADER)
+        for piece in chunks(TABLE.replace("\n", "\r\n")):
+            self.assertNotIn("\r", piece)
+
+    def test_invalid_size_and_overlap_are_rejected(self):
+        for kwargs in ({"size": 0}, {"size": -5},
+                       {"size": 200, "overlap": 200},
+                       {"size": 200, "overlap": 201},
+                       {"size": 200, "overlap": -1}):
+            with self.subTest(**kwargs):
+                with self.assertRaises(ValueError):
+                    chunks("hello world", **kwargs)
+        with self.assertRaises(ValueError):
+            _markdown_section_chunks("hello world", size=0)
+
+    def test_a_single_row_longer_than_the_budget_splits_within_it(self):
+        row = "| wide | " + " ".join("cell%d" % i for i in range(300)) + " |"
+        pieces = chunks(row)
+        self.assertGreater(len(pieces), 1)
+        for piece in pieces:
+            self.assertLessEqual(len(piece), BUDGET)
+        self.assertLessEqual(set(row.split()), set(" ".join(pieces).split()))
+
+    def test_a_single_unspaced_row_longer_than_the_budget_is_cut(self):
+        row = "|" + "z" * 2500 + "|"
+        pieces = chunks(row)
+        self.assertGreater(len(pieces), 1)
+        for piece in pieces:
+            self.assertLessEqual(len(piece), BUDGET)
+        self.assertEqual("".join(pieces).replace(" ", ""), row)
+
+    def test_short_provenance_document_is_unchanged(self):
+        text = "\n".join(PROVENANCE) + "\nOne short excerpt."
+        self.assertEqual(chunks(text), [text])
 
 
 if __name__ == "__main__":
