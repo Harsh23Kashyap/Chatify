@@ -421,7 +421,7 @@ function turnView(t, prev) {
     t.followups.forEach((x) => f.append(el("button", { class: "chip", onclick: () => { $("#q").value = x; send(); } }, x)));
     // After an abstention the suggestions are not a continuation of a question that
     // failed - they are what the sources do cover, so the label says that instead.
-    nodes.push(el("div", { class: "fu-label", text: t.model_status === "abstained" ? "These the sources do answer" : "Related" }), f);
+    nodes.push(el("div", { class: "fu-label", text: t.model_status === "abstained" ? "What the sources do cover" : "Related" }), f);
   }
   meta.append(el("button", { "data-more": "1", class: "chip", onclick: () => branchQuestion(t) }, "Edit + branch"));
   meta.append(el("button", { "data-more": "1", class: "chip del", title: "Delete this answer", onclick: async () => {
