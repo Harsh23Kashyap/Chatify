@@ -454,7 +454,7 @@ async function scopeDialog() {
   for (const row of rows) {
    const choose=(document)=>{S.scope={source:row.source,...(document?{document}:{})};scopeChip();dialog.close()};
    options.append(el("button",{class:"chip",onclick:()=>choose()},"Collection: "+row.label));
-   row.documents.forEach(doc=>options.append(el("button",{class:"chip",onclick:()=>choose(doc)},doc)));
+   row.documents.forEach(doc=>options.append(el("button",{class:"chip",onclick:()=>choose(doc)},doc+(row.details&&row.details[doc]?" \u00b7 "+row.details[doc]:""))));
   }
   if (!rows.length) options.append(el("p",{class:"scope-empty",role:"status",text:"No configured sources"}));
   dialog.append(options,el("footer",{},el("button",{class:"reading-done",onclick:()=>dialog.close()},"Done")));
