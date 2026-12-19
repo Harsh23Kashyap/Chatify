@@ -628,6 +628,14 @@ class Engine:
         if not isinstance(scope, dict) or set(scope) - {"source", "document"}:
             raise ValueError("Scope needs a source and optional local document")
         sid = scope.get("source"); doc = scope.get("document")
+        if sid == "uploads":
+            # The owner's own uploads are not a configured connector: they live in
+            # the owner store, so scope is validated against that store instead.
+            if not permissions.allowed(self.cfg,owner,sid,doc): raise ValueError("Source scope unavailable")
+            names = {r["name"] for r in self.store.uploads(owner)} if owner else set()
+            if doc and (not isinstance(doc,str) or len(doc) > 400 or doc not in names):
+                raise ValueError("Scoped document no longer exists")
+            return {"source": sid, **({"document": doc} if doc else {})}
         if sid not in self.connectors or not permissions.allowed(self.cfg,owner,sid,doc): raise ValueError("Source scope unavailable")
         if doc:
             conn = self.connectors[sid]
@@ -739,9 +747,16 @@ class Engine:
         return [question]
 
     # (2)+(3) retrieval
-    def _uploads_evidence(self, owner, question, k=None):
+    def _uploads_evidence(self, owner, question, k=None, document=None):
         """Search the owner's uploaded text with the same BM25 used for local files."""
         rows = self.store.uploads(owner) if owner else []
+        if document: rows = [r for r in rows if r["name"] == document]
+        # Adding the same file twice stores two rows with the same name. One document
+        # is one source, so keep only the newest row per name instead of returning
+        # the same passage once per copy.
+        latest = {}
+        for r in rows: latest[r["name"]] = r
+        rows = list(latest.values())
         if not rows:
             return []
         from .connectors.local_files import LocalFiles, tokens, chunks, document_date
@@ -833,7 +848,10 @@ class Engine:
                     retrieval_diagnostic("refresh", "os_error")
                     ids.remove(sid); refresh_errors[sid] = ("Source unavailable: %s" % exc)[:160]
                     self._cache.clear()
-        extra = self._uploads_evidence(owner, question, k) if source_ids is None and not scope else []
+        upload_scope = bool(scope) and scope.get("source") == "uploads"
+        extra = []
+        if source_ids is None and (not scope or upload_scope):
+            extra = self._uploads_evidence(owner, question, k, document=(scope or {}).get("document") if upload_scope else None)
         key = (json.dumps(self.cfg["sources"],sort_keys=True),json.dumps(scope, sort_keys=True), question.lower().strip(), k, tuple(sorted(ids)), owner if extra or permissions.restricted(self.cfg) else None, len(extra),
                tuple((sid, getattr(self.connectors[sid], "revision", "")) for sid in sorted(ids)))
         if key in self._cache and not refresh_errors:

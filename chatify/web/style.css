@@ -177,8 +177,8 @@ html.preview #thread{scroll-padding-top:72px}html.preview .bar{background:var(--
 .toolbar{border-bottom-color:var(--line)}
 .send{box-shadow:none}
 
-.more{position:relative;display:inline-block}.more summary{list-style:none;cursor:pointer}.more summary::-webkit-details-marker{display:none}
-.more-box{position:absolute;left:0;bottom:calc(100% + 6px);z-index:5;min-width:150px;background:var(--paper);border:1px solid var(--line);border-radius:calc(10px*var(--rs,1));box-shadow:0 8px 24px rgba(0,0,0,.12);padding:4px;display:flex;flex-direction:column}
+.more{position:relative;display:inline-block}.more[open]{z-index:60}.more summary{list-style:none;cursor:pointer}.more summary::-webkit-details-marker{display:none}
+.more-box{position:absolute;left:0;bottom:calc(100% + 6px);z-index:60;min-width:150px;background:var(--paper);border:1px solid var(--line);border-radius:calc(10px*var(--rs,1));box-shadow:0 8px 24px rgba(0,0,0,.12);padding:4px;display:flex;flex-direction:column}
 .more-box .chip{border:0;background:transparent;text-align:left;border-radius:calc(7px*var(--rs,1));padding:8px 10px}.more-box .chip:hover{background:var(--soft)}.more-box .chip.del{color:var(--danger)}
 .chip.del{border-color:var(--line)}
 .bar select{min-width:128px;padding-right:30px;text-overflow:ellipsis}.bar .title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -839,7 +839,7 @@ html:not(.preview) .composer>.box{width:100%}
 /* Long permission notices must stay readable on a phone. */
 .toast{width:max-content;max-width:calc(100vw - 32px)!important;box-sizing:border-box;white-space:normal;border-radius:12px!important;line-height:1.5;text-decoration:none!important}
 
-.source-upload-row{display:grid;gap:4px;border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}.source-upload-row>b{font-size:13px;color:var(--ink)}.source-upload-state{font-size:13px;line-height:1.5}.source-upload-row[data-state=error] .source-upload-state{color:var(--danger,#a33322)}
+.source-upload-row{display:grid;gap:4px;border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}.source-upload-row>b{font-size:13px;color:var(--ink)}.source-upload-state{font-size:13px;line-height:1.5}.source-upload-row[data-state=error] .source-upload-state{color:var(--danger,#a33322)}.chat-gone-note{position:sticky;top:0;z-index:3;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 14px;background:var(--paper);box-shadow:0 6px 16px rgba(0,0,0,.06);font-size:13px;line-height:1.5}.chat-gone-note p{margin:0 0 6px}.chat-gone-note p:last-child{margin:0}.chat-gone .row:not(.chat-gone-note){opacity:.62}.source-upload-list .source-upload-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.source-upload-list .source-upload-row .btn-out{margin-left:auto}
 @media(prefers-reduced-motion:no-preference){html:not([data-motion=none]) .source-upload-row{animation:cc-panel-in .16s ease-out}}
 
 /* Source inspection must not change the one-column phone chat width. */
