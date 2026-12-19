@@ -61,7 +61,7 @@ class Abstention(unittest.TestCase):
     r,t=self.run_answer(e,stream)
     self.assertEqual(r['answer'],'The sources do not cover which question types are supported.')
     self.assertNotIn('withheld',r['answer'])
-    self.assertEqual(r['model_status'],'ok')
+    self.assertEqual(r['model_status'],'abstained')
     self.assertEqual(r['evidence'],[]);self.assertEqual(r['ledger'],[])
    with self.subTest(stream=stream,outcome='uncited claim'):
     e=self.engine(self.CLAIM_OUT)

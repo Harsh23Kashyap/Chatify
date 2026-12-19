@@ -1,0 +1,24 @@
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const BASE = 'https://chatify-demo-779c.onrender.com';
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true });
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
+  const p = await ctx.newPage();
+  await p.goto(BASE + '/chatify/settings.html', { waitUntil: 'domcontentloaded' });
+  await p.waitForTimeout(2000);
+  console.log('SETTINGS buttons:', (await p.locator('nav a').allTextContents()).join(' | '));
+  const href = await p.locator('a.primary').first().getAttribute('href');
+  console.log('PRIMARY href:', href);
+  await p.screenshot({ path: '/downloads/chatify-fixed-settings.png' });
+  await p.goto(BASE + href, { waitUntil: 'domcontentloaded' });
+  await p.waitForTimeout(2000);
+  console.log('BUILDER url:', p.url(), '| step1 button:', (await p.locator('#buildToSources').textContent() || '').trim());
+  await p.fill('#buildBrief', 'A guide to the papers my lab published on wireless sensing, for new students');
+  await p.click('#buildToSources');
+  await p.waitForSelector('#buildSources:not([hidden])', { timeout: 20000 });
+  await p.locator('.build-cat').first().click();
+  await p.waitForTimeout(600);
+  console.log('STARTER enabled:', !(await p.locator('#buildStarter').isDisabled()));
+  await p.screenshot({ path: '/downloads/chatify-fixed-build.png' });
+  await b.close();
+})().catch(e => { console.log('FAILED', e.message); process.exit(1); });

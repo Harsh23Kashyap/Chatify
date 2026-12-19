@@ -2085,7 +2085,7 @@ class Engine:
             if abstained is not None and not evidence:
                 # The model followed its instructions: the no-evidence outcome,
                 # not a withheld answer. Nothing was claimed that needs a citation.
-                model_status = "ok"
+                model_status = "abstained"
                 answer = abstained or schema.no_evidence_message(self.cfg["prompt"]["no_evidence"], self._selected_sources(sources))
                 ledger = []
                 evidence = []
@@ -2233,7 +2233,7 @@ class Engine:
                 answer, evidence = self.tidy(answer, evidence)
                 abstained = self.abstention(answer)
                 if abstained is not None and not evidence:
-                    model_status = "ok"
+                    model_status = "abstained"
                     answer = abstained or schema.no_evidence_message(self.cfg["prompt"]["no_evidence"], self._selected_sources(sources))
                     ledger = []
                     evidence = []
