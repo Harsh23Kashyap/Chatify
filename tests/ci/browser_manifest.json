@@ -162,6 +162,7 @@
     "config_labels_browser.cjs": "generic",
     "config_layout_browser.cjs": "generic",
     "config_organization_browser.cjs": "generic",
+    "config_sources_nav_browser.cjs": "generic",
     "config_top_views_browser.cjs": "generic",
     "config_utility_browser.cjs": "generic",
     "config_workspace_browser.cjs": "generic",
