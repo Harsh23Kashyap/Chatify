@@ -52,14 +52,15 @@ class Abstention(unittest.TestCase):
  """
  engine=NoCitations.engine
  run_answer=NoCitations.run_answer
- ABSTAIN_OUT='ABSTAIN\nThe sources do not cover which question types are supported.'
+ ABSTAIN_OUT='ABSTAIN\nYou can ask questions that require factual information or specific details that can be supported by evidence.'
  CLAIM_OUT='Earthquakes are safe everywhere today. Earthquakes are safe everywhere today.'
  def test_abstention_is_no_evidence_and_uncited_claim_is_still_withheld(self):
   for stream in (False,True):
    with self.subTest(stream=stream,outcome='abstain'):
     e=self.engine(self.ABSTAIN_OUT)
     r,t=self.run_answer(e,stream)
-    self.assertEqual(r['answer'],'The sources do not cover which question types are supported.')
+    self.assertEqual(r['answer'],e.cfg['prompt']['no_evidence'])
+    self.assertNotIn('The sources do not cover which question types are supported.',r['answer'])
     self.assertNotIn('withheld',r['answer'])
     self.assertEqual(r['model_status'],'abstained')
     self.assertEqual(r['evidence'],[]);self.assertEqual(r['ledger'],[])

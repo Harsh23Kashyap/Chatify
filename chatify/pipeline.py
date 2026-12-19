@@ -2083,10 +2083,11 @@ class Engine:
             answer, evidence = self.tidy(answer, evidence)
             abstained = self.abstention(answer)
             if abstained is not None and not evidence:
-                # The model followed its instructions: the no-evidence outcome,
-                # not a withheld answer. Nothing was claimed that needs a citation.
+                # The model followed its instructions: the no-evidence outcome, not
+                # a withheld answer. The sentence it wrote is not shown - a model that
+                # answers anyway under the sentinel must not read as "not covered".
                 model_status = "abstained"
-                answer = abstained or schema.no_evidence_message(self.cfg["prompt"]["no_evidence"], self._selected_sources(sources))
+                answer = schema.no_evidence_message(self.cfg["prompt"]["no_evidence"], self._selected_sources(sources))
                 ledger = []
                 evidence = []
             elif not evidence and locals().get("buffered_answer"):
@@ -2234,7 +2235,7 @@ class Engine:
                 abstained = self.abstention(answer)
                 if abstained is not None and not evidence:
                     model_status = "abstained"
-                    answer = abstained or schema.no_evidence_message(self.cfg["prompt"]["no_evidence"], self._selected_sources(sources))
+                    answer = schema.no_evidence_message(self.cfg["prompt"]["no_evidence"], self._selected_sources(sources))
                     ledger = []
                     evidence = []
                 elif not evidence and locals().get("normal_generated_answer"):
