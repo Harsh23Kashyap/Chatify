@@ -58,6 +58,23 @@ class UploadScope(unittest.TestCase):
             self.call("/api/ask", {"question": "anything", "scope": {"source": "uploads", "document": "gone.md"}})
         self.assertEqual(caught.exception.code, 400)
 
+    def test_removing_an_upload_takes_it_out_of_the_chooser_and_the_evidence(self):
+        uploads = [r for r in self.call("/api/scopes") if r["source"] == "uploads"][0]
+        self.assertIn("chat.md", uploads["documents"])
+        ident = [u for u in self.e.store.uploads("local") if u["name"] == "chat.md"][0]["id"]
+        self.assertTrue(self.call("/api/remove-upload", {"id": ident})["ok"])
+        after = [r for r in self.call("/api/scopes") if r["source"] == "uploads"]
+        self.assertEqual(len(after), 1)
+        self.assertNotIn("chat.md", after[0]["documents"])
+        self.assertIn("about.md", after[0]["documents"])
+        with self.assertRaises(urllib.error.HTTPError):
+            self.call("/api/ask", {"question": "Angry Red Planet", "scope": {"source": "uploads", "document": "chat.md"}})
+
+    def test_another_owner_cannot_remove_an_upload(self):
+        ident = [u for u in self.e.store.uploads("local") if u["name"] == "chat.md"][0]["id"]
+        self.e.store.delete_upload("someone-else", ident)
+        self.assertIn("chat.md", [u["name"] for u in self.e.store.uploads("local")])
+
     def test_uploads_stay_private_to_their_owner(self):
         other = self.e.store.new_chat("someone-else")
         self.assertEqual(self.e.retrieve("Angry Red Planet", owner="someone-else", scope=None)[0], [])
