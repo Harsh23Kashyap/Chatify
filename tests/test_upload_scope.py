@@ -58,6 +58,16 @@ class UploadScope(unittest.TestCase):
             self.call("/api/ask", {"question": "anything", "scope": {"source": "uploads", "document": "gone.md"}})
         self.assertEqual(caught.exception.code, 400)
 
+    def test_the_same_file_added_twice_is_cited_once(self):
+        self.e.store.add_upload("local", "chat.md", "The Angry Red Planet was released in 1959 and filmed in Cinemagic.")
+        self.e.store.add_upload("local", "chat.md", "The Angry Red Planet was released in 1959 and filmed in Cinemagic.")
+        ev, _ = self.e.retrieve("When was The Angry Red Planet released?", owner="local")
+        from_upload = [e for e in ev if e["source"] == "uploads"]
+        self.assertEqual(len(from_upload), 1, "one document has to produce one citation, got %r" % ([e["title"] for e in from_upload],))
+        scoped = self.call("/api/ask", {"question": "When was The Angry Red Planet released?",
+                                        "scope": {"source": "uploads", "document": "chat.md"}})
+        self.assertEqual(len([e for e in scoped["evidence"] if e["title"] == "chat.md"]), 1)
+
     def test_removing_an_upload_takes_it_out_of_the_chooser_and_the_evidence(self):
         uploads = [r for r in self.call("/api/scopes") if r["source"] == "uploads"][0]
         self.assertIn("chat.md", uploads["documents"])
