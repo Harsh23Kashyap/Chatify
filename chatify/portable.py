@@ -56,6 +56,9 @@ def bundle(cfg, theme_value=None, prompt_value=None,include_keys=False, include_
     hosting app's own documents (live demo 2026-10-25: guest workspaces answered
     domain questions with the host's seeded Chatify guide). Guests add their own
     documents inside the running workspace instead."""
+    # Secret-bearing values are an export refusal first, even when the same
+    # block is also schema-invalid (e.g. an http_json source with no URL).
+    _check_values({k: v for k, v in cfg.items() if k in set(schema.DEFAULTS)|{'appearance','pipeline_prompts','helper_drafts','api_suggestions'}})
     clean = schema.validate({k: copy.deepcopy(v) for k, v in cfg.items() if k in set(schema.DEFAULTS)|{'appearance','pipeline_prompts','helper_drafts','api_suggestions'}})
     if state_folder := _state_folder(cfg):
         budget_path = state_folder / 'budget.json'

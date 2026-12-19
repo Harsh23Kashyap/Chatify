@@ -3,7 +3,7 @@
 Both DietChat (PubMed evidence, accounts, saved conversations) and WirelessChat
 (arXiv/IEEE evidence, source filters, pinned chats) are instances of this schema.
 """
-import copy, json, os, math
+import copy, json, os, math, re
 
 DEFAULTS = {
     "schema_version": 1,
@@ -180,6 +180,29 @@ def validate(raw):
             raise ConfigError("sources[%d].type must be one of %s" % (i, ", ".join(sorted(CONNECTORS))))
         if s['type']=='python' and s.get('execution','inprocess') not in ('inprocess','bounded'):
             raise ConfigError('Python execution must be inprocess or bounded')
+        if s["type"] == "http_json":
+            # A Custom API source without a real endpoint saves silently and
+            # answers nothing (issue #20). Require the exact URL up front;
+            # {query} and {k} placeholders are substituted at search time.
+            from urllib.parse import urlsplit
+            url = s.get("url")
+            parts = urlsplit(url) if isinstance(url, str) else None
+            if (not isinstance(url, str) or url.strip() != url or any(c.isspace() for c in url)
+                    or parts.scheme not in ("http", "https") or not parts.hostname
+                    or parts.username or parts.password):
+                raise ConfigError("sources[%d].url needs the exact http(s) endpoint URL for this Custom API source, "
+                                  "for example https://api.example.com/search?q={query}" % i)
+            header_env = s.get("header_env") or {}
+            if not isinstance(header_env, dict) or any(
+                    not isinstance(h, str) or not re.fullmatch(r"[A-Za-z0-9-]+", h)
+                    or not isinstance(e, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", e)
+                    for h, e in header_env.items()):
+                raise ConfigError("sources[%d].header_env needs header names mapped to environment variable names, never raw keys" % i)
+            if "results_path" in s and not isinstance(s["results_path"], str):
+                raise ConfigError("sources[%d].results_path must be a dotted JSON path" % i)
+            if "fields" in s and (not isinstance(s["fields"], dict)
+                                  or any(not isinstance(v, str) for v in s["fields"].values())):
+                raise ConfigError("sources[%d].fields needs field names mapped to dotted JSON paths" % i)
         if s["type"] == "local_files":
             for key in ("semantic_model", "rerank_model"):
                 value = s.get(key, "")
@@ -227,6 +250,10 @@ def validate(raw):
         if type(value) is not int or not low <= value <= high:
             raise ConfigError("memory.%s must be %s-%s" % (key, low, high))
     cfg.update(extra)
+    if "api_suggestions" in extra:
+        # Recompute against the sources actually saved, on every save path.
+        from .apipicks import annotate_source_status
+        annotate_source_status(cfg)
     return cfg
 
 
