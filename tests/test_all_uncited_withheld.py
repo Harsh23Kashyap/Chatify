@@ -41,3 +41,31 @@ class NoCitations(unittest.TestCase):
   for stream in (False,True):
    with tempfile.TemporaryDirectory() as tmp:
     path=tmp+'/history.db';e=self.engine(output,Store(path));r,t=self.run_answer(e,stream);self.assertNotIn('significant seismic',t);self.assertIn('model answer was withheld',t);reopened=Store(path).turn('u',r['id']);self.assertEqual(reopened['answer'],r['answer']);self.assertEqual(reopened['ledger'],[])
+
+class Abstention(unittest.TestCase):
+ """The model's structured abstention is a different outcome from an uncited claim.
+
+ The prompt tells the model to answer ABSTAIN on its own first line when the
+ evidence does not cover the question. That is the model following its
+ instructions, so it becomes the no-evidence state; an uncited factual claim is
+ still withheld. Both live here so neither can be loosened to fix the other.
+ """
+ engine=NoCitations.engine
+ run_answer=NoCitations.run_answer
+ ABSTAIN_OUT='ABSTAIN\nThe sources do not cover which question types are supported.'
+ CLAIM_OUT='Earthquakes are safe everywhere today. Earthquakes are safe everywhere today.'
+ def test_abstention_is_no_evidence_and_uncited_claim_is_still_withheld(self):
+  for stream in (False,True):
+   with self.subTest(stream=stream,outcome='abstain'):
+    e=self.engine(self.ABSTAIN_OUT)
+    r,t=self.run_answer(e,stream)
+    self.assertEqual(r['answer'],'The sources do not cover which question types are supported.')
+    self.assertNotIn('withheld',r['answer'])
+    self.assertEqual(r['model_status'],'abstained')
+    self.assertEqual(r['evidence'],[]);self.assertEqual(r['ledger'],[])
+   with self.subTest(stream=stream,outcome='uncited claim'):
+    e=self.engine(self.CLAIM_OUT)
+    r,t=self.run_answer(e,stream)
+    self.assertIn('model answer was withheld',r['answer'])
+    self.assertEqual(r['model_status'],'invalid_answer')
+    self.assertEqual(r['evidence'],[]);self.assertEqual(r['ledger'],[])
