@@ -3,7 +3,7 @@
 Both DietChat (PubMed evidence, accounts, saved conversations) and WirelessChat
 (arXiv/IEEE evidence, source filters, pinned chats) are instances of this schema.
 """
-import copy, json, os, math
+import copy, json, os, math, re
 
 DEFAULTS = {
     "schema_version": 1,
@@ -69,6 +69,81 @@ PROVIDERS = {"mock", "ollama", "openai", "openai_compatible", "claude", "gemini"
 CONNECTORS = {"local_files", "http_json", "pubmed", "arxiv", "python", "web_search", "wikipedia", "crossref", "openalex"}
 SOURCE_TYPE_LABELS = {"local_files": "Your documents", "http_json": "Custom API", "pubmed": "PubMed", "arxiv": "arXiv", "python": "Python helper", "web_search": "Live web search", "wikipedia": "Wikipedia", "crossref": "Crossref", "openalex": "OpenAlex"}
 AUTH_MODES = {"none", "token", "accounts"}
+
+_UPLOAD_SENTENCE = re.compile(r"\bupload(?:s|ed|ing)?\b", re.I)
+
+
+def _source_types(sources):
+    """Configured connector types, in order, from source blocks or type names."""
+    types = []
+    for source in sources or []:
+        kind = source.get("type") if isinstance(source, dict) else source
+        if isinstance(kind, str) and kind and kind not in types:
+            types.append(kind)
+    return types
+
+
+def _without_upload_sentences(text):
+    """Drop sentences telling the reader to upload; keep the rest verbatim."""
+    parts = re.split(r"(?<=[.!?])\s+", (text or "").strip())
+    kept = [p for p in parts if p and not _UPLOAD_SENTENCE.search(p)]
+    return " ".join(kept).strip(), len(kept) != len([p for p in parts if p])
+
+
+def clean_answer_note(note, sources):
+    """Footer for an app that searches a configured source itself must not
+    claim its evidence has to be uploaded and indexed (issue #19). Upload
+    copy stays when local_files is the only source (or none is configured
+    yet, e.g. a document app awaiting its first upload)."""
+    note = (note or "").strip()
+    if not note or not [t for t in _source_types(sources) if t != "local_files"]:
+        return note
+    return _without_upload_sentences(note)[0]
+
+
+def _no_evidence_hint(types):
+    external = [t for t in types if t != "local_files"]
+    hints = []
+    if "arxiv" in external:
+        hints.append("try different search terms, or check whether a category "
+                     "filter is narrowing the arXiv search")
+        external = [t for t in external if t != "arxiv"]
+    if external:
+        names = ", ".join(SOURCE_TYPE_LABELS.get(t, t) for t in external)
+        hints.append("try rephrasing the question with different search terms "
+                     "for %s" % names)
+    if "local_files" in types:
+        hints.append("upload a relevant document")
+    if not hints:
+        return ""
+    # Each hint is an imperative clause; join as one "Try ..., or ..." line,
+    # except a lone upload hint, which reads better standing alone.
+    if hints == ["upload a relevant document"]:
+        return "Upload a relevant document, or try different search terms."
+    clauses = [h[4:] if h.startswith("try ") else h for h in hints]
+    return "Try " + ", or ".join(clauses) + "."
+
+
+def no_evidence_message(message, sources):
+    """No-results reply reflecting the configured sources (issue #13).
+
+    A custom message is kept as written, except that upload instructions
+    are removed when the app searches an external source itself; the
+    replacement hint then names what the reader can actually change.
+    The generic default gains that hint whenever sources are configured.
+    """
+    message = (message or "").strip()
+    types = _source_types(sources)
+    if [t for t in types if t != "local_files"]:
+        cleaned, stripped = _without_upload_sentences(message)
+        if stripped:
+            base = cleaned or DEFAULTS["prompt"]["no_evidence"]
+            hint = _no_evidence_hint(types)
+            return base + (" " + hint if hint else "")
+    if message == DEFAULTS["prompt"]["no_evidence"] and types:
+        hint = _no_evidence_hint(types)
+        return message + (" " + hint if hint else "")
+    return message
 
 
 class ConfigError(ValueError):

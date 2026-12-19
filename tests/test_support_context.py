@@ -38,7 +38,7 @@ class SupportContext(unittest.TestCase):
    a,ev,ledger,n=e.repair_support('For your farm apply the F2 recommended NPK dose. [1]',EV,'Farm dose?',NOTE,context=context)
    self.assertEqual(e.provider.complete.call_count,2);repair,check=[x.args[0] for x in e.provider.complete.call_args_list];self.assertIn(context,repair[1]['content']);self.assertIn(context,check[1]['content'])
    if verdict=='OK':self.assertEqual(a,ANSWER);self.assertFalse(n)
-   else:self.assertIn('No recommendation is provided',a);self.assertFalse(ledger);self.assertIn('withheld',n)
+   else:self.assertIn('I could not verify an answer from the retrieved sources',a);self.assertFalse(ledger);self.assertIn('withheld',n)
  def test_disabled_and_invalid_transport_contracts_unchanged(self):
   e=self.engine();e.provider=Mock();e.prompts.save('faithfulness',on=False);self.assertEqual(e.check_support(ANSWER,EV,context='anything'),'');e.provider.complete.assert_not_called();e.prompts.save('faithfulness',on=True)
   e.provider.complete.return_value='OK plus unauthorized extra text';self.assertIn('invalid result',e.check_support(ANSWER,EV,context='q'))

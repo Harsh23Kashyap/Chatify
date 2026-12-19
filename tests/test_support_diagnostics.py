@@ -46,12 +46,12 @@ class Diagnostics(unittest.TestCase):
     a,v,l,n=e.repair_support(ANSWER,EV,'private question',NOTE,context='private context')
     events=self.events(log.return_value);self.assertEqual(events[-1]['outcome'],reason)
     if reason=='accepted':self.assertEqual(a,ANSWER);self.assertEqual(n,'')
-    else:self.assertIn('No recommendation is provided',a);self.assertEqual(l,[]);self.assertIn('withheld',n)
+    else:self.assertIn('I could not verify an answer from the retrieved sources',a);self.assertEqual(l,[]);self.assertIn('withheld',n)
     self.assertNotIn('private',json.dumps(events));self.assertEqual(e.provider.complete.call_count,1)
  def test_diagnostic_failure_does_not_change_safety_result(self):
   e=self.engine();e.provider.complete.side_effect=providers.ProviderError('secret')
   with patch.dict(os.environ,{'CHATIFY_SUPPORT_DIAGNOSTICS':'1'}),patch('chatify.pipeline.logging.getLogger',side_effect=RuntimeError('logger unavailable')):
-   result=e.repair_support(ANSWER,EV,'question',NOTE);self.assertIn('No recommendation is provided',result[0])
+   result=e.repair_support(ANSWER,EV,'question',NOTE);self.assertIn('I could not verify an answer from the retrieved sources',result[0])
  def test_warning_only_does_not_trigger_repair_or_diagnostic(self):
   e=self.engine()
   with patch.dict(os.environ,{'CHATIFY_SUPPORT_DIAGNOSTICS':'1'}),patch('chatify.pipeline.logging.getLogger') as log:
