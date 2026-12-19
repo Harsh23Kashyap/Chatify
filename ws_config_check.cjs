@@ -1,0 +1,36 @@
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const BASE = 'https://chatify-demo-779c.onrender.com';
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', headless: true });
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
+  const p = await ctx.newPage();
+  await p.goto(BASE + '/chatify/build.html', { waitUntil: 'domcontentloaded' });
+  await p.waitForTimeout(1800);
+  await p.fill('#buildBrief', 'A guide to the papers my lab published on wireless sensing, for new students');
+  await p.click('#buildToSources');
+  await p.waitForSelector('#buildSources:not([hidden])', { timeout: 20000 });
+  await p.locator('.build-cat').first().click();
+  await p.click('#buildStarter');
+  await p.waitForSelector('#buildReview:not([hidden])', { timeout: 60000 });
+  await p.click('#reviewSave');
+  await p.waitForSelector('#buildYourApp:not([hidden])', { timeout: 120000 });
+  await p.waitForTimeout(1000);
+  const href = await p.locator('#yourappOpen').getAttribute('href');
+  const wsUrl = new URL(href, BASE + '/').toString();
+  const configHref = wsUrl.replace(/\/?$/, '/') + 'settings.html?setup=1#sec-model';
+  console.log('WS', wsUrl);
+  console.log('CONFIG_URL', configHref);
+  const r1 = await p.goto(wsUrl, { waitUntil: 'domcontentloaded' });
+  await p.waitForTimeout(1500);
+  console.log('WS_HOME', r1 && r1.status(), '|', (await p.title()));
+  const r2 = await p.goto(configHref, { waitUntil: 'domcontentloaded' });
+  await p.waitForTimeout(2500);
+  const body = (await p.locator('body').innerText().catch(() => '')).slice(0, 220).replace(/\s+/g, ' ');
+  console.log('CONFIG', r2 && r2.status(), '|', (await p.title()), '|', body);
+  // also the plain settings route without the query
+  const r3 = await p.goto(wsUrl.replace(/\/?$/, '/') + 'settings.html', { waitUntil: 'domcontentloaded' });
+  await p.waitForTimeout(1500);
+  console.log('CONFIG_PLAIN', r3 && r3.status(), '|', (await p.title()));
+  await p.screenshot({ path: '/downloads/chatify-ws-config.png' });
+  await b.close();
+})().catch(e => { console.log('FAILED', e.message); process.exit(1); });
