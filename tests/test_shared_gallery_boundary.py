@@ -18,8 +18,11 @@ class SharedBoundary(unittest.TestCase):
   try:
    with urllib.request.urlopen(q) as r:return r.status,r.read(),r.headers
   except urllib.error.HTTPError as r:return r.code,r.read(),r.headers
- def test_all_management_families_denied_reads_and_writes(self):
-  families=['configuration-state','settings','settings/build','settings/versions','settings/publish/package','settings/guide','prompts','prompts/save','prompts/reset','prompts/test','prompts/generate','codegen','codegen/draft','codegen/test','websearch/status','websearch/key','catalog/key','source-credentials','provider/status','provider/key','provider/models','provider/test','budget','docs-freshness','app-export','app-export-check','hardware','states','states/save','states/load','states/delete','ollama/setup','ollama/pull','nerds','nerds/review','nerds/load','nerds/recover','workspace/status','workspace/preflight/run','future-admin-route']
+ def test_shared_config_and_key_families_denied_reads_and_writes(self):
+  # Building a visitor's own app is allowed (see test_visitor_build_boundary).
+  # Everything that writes or reveals the shared app's own configuration, keys,
+  # prompts, theme, versions or exports stays denied.
+  families=['configuration-state','settings/versions','settings/publish/package','settings/guide','prompts','prompts/save','prompts/reset','prompts/test','prompts/generate','websearch/status','websearch/key','websearch/source','catalog','catalog/key','source-credentials','provider/key','budget','docs-freshness','app-export','app-export-check','hardware','states','states/save','states/load','states/delete','ollama/setup','ollama/pull','nerds/review','nerds/load','nerds/recover','workspace/status','workspace/preflight/run','codegen/infer','future-admin-route']
   before=self.engine.prompts._load().copy()
   with patch.object(self.engine.provider,'complete',side_effect=AssertionError('no provider invocation')):
    for family in families:
@@ -47,10 +50,15 @@ class SharedBoundary(unittest.TestCase):
    self.assertEqual(self.call('/api/ask',{'chat':chat,'question':'Fixture question'})[0],200);self.assertEqual(ask.call_args.args[0],'visitor:'+'a'*32)
  def test_settings_notice_has_no_editor_or_model_requests(self):
   status,body,headers=self.call('/settings.html',cookie=None);self.assertEqual(status,200);text=body.decode();self.assertIn('This shared app is read-only',text);self.assertNotIn('<script',text);self.assertNotIn('<input',text);self.assertIn('cc_visitor=',headers['Set-Cookie'])
-  for path in ['/foo/../settings.js','/settings.js','/appbuilder.js','/pipeline.js','/codeeditor.js','/shared-settings.html']:self.assertEqual(self.call(path)[0],403)
- def test_build_page_and_aliases_show_readonly_notice(self):
-  for path in ['/build.html','/foo/../settings.html']:
-   self.assertIn(b'This shared app is read-only',self.call(path)[1])
+  # The read-only notice is never served as a file. Builder assets are static
+  # files and are served; the shared configuration they would edit is denied at
+  # the API boundary instead.
+  self.assertEqual(self.call('/shared-settings.html')[0],403)
+  self.assertEqual(self.call('/foo/../shared-settings.html')[0],403)
+ def test_build_page_is_the_real_builder_and_settings_alias_stays_readonly(self):
+  status,body,_=self.call('/build.html');self.assertEqual(status,200)
+  self.assertIn(b'Build your own app',body);self.assertNotIn(b'This shared app is read-only',body)
+  self.assertIn(b'This shared app is read-only',self.call('/foo/../settings.html')[1])
  def test_config_and_deephealth_do_not_resolve_or_expose_key_details(self):
   with patch('chatify.providers._key',side_effect=AssertionError('shared config must not inspect keys')):
    status,body,_=self.call('/api/config');self.assertEqual(status,200)
@@ -133,7 +141,8 @@ class ImportedProxyPreserved(unittest.TestCase):
      self.assertEqual(nerdload.GALLERY_CHILDREN[slug], before.get(slug,before['alpha']))
     status,body=read('a'*32,'/nerd-existing/api/settings');self.assertEqual(status,200);self.assertTrue(json.loads(body)['can_edit'])
     self.assertEqual(read('b'*32,'/nerd-existing/api/settings')[0],403)
-    self.assertEqual(read('a'*32,'/alpha/api/settings')[0],403)
+    status,body=read('a'*32,'/alpha/api/settings');self.assertEqual(status,200);view=json.loads(body)
+    self.assertFalse(view['can_edit']);self.assertTrue(view['can_build']);self.assertNotIn('api_key',json.dumps(view))
    finally:
     imported.shutdown();imported.server_close()
     for srv in reversed(servers):srv.shutdown();srv.server_close()

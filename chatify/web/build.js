@@ -34,7 +34,7 @@ const CONNECTORS = [
 
 const STAGE_NAMES = { question_check: "Question check", standalone: "Follow-up rewrite", queries: "Search queries", relevance: "Relevance filter", answer: "Answer", faithfulness: "Support check", revise: "Revise against the sources", followups: "Follow-up suggestions", summary: "Conversation summary" };
 
-const state = { brief: "", selected: [], provider: null, model: "", canEdit: false, providerOk: false, jobId: null, timer: null, running: false, currentYaml: "", currentSections: [], draftId: "", workspace: null, restoring: "" };
+const state = { brief: "", selected: [], provider: null, model: "", canEdit: false, canBuild: false, providerOk: false, jobId: null, timer: null, running: false, currentYaml: "", currentSections: [], draftId: "", workspace: null, restoring: "" };
 
 const screens = [$("#buildDescribe"), $("#buildSources"), $("#buildProgress"), $("#buildReview"), $("#buildYourApp"), $("#buildPublish")];
 function goStep(i) {
@@ -155,7 +155,7 @@ async function checkProvider() {
   try {
     const s = await getJson("/api/settings");
     const st = s.settings || {};
-    state.provider = st.provider; state.model = st.model; state.canEdit = s.can_edit === true;
+    state.provider = st.provider; state.model = st.model; state.canEdit = s.can_edit === true; state.canBuild = s.can_build === true || state.canEdit;
     $("#buildModelKeySetup").hidden = true;
     const pd = await getJson("/api/provider/status");
     const k = (pd.keys || {})[state.provider] || {};
@@ -165,16 +165,16 @@ async function checkProvider() {
     $("#buildModelKey").placeholder = k.has ? "Saved key present. Enter a new key only to replace it." : "Paste your own provider key";
 
     const hasKey = state.provider === "ollama" || state.provider === "openai_compatible" || k.has || k.needed === false;
-    state.providerOk = !!state.model && state.provider && state.provider !== "mock" && !!hasKey && state.canEdit;
+    state.providerOk = !!state.model && state.provider && state.provider !== "mock" && !!hasKey && state.canBuild;
     if (!state.providerOk) {
-      if (state.canEdit !== true) note.textContent = "Only the app owner can build on this app.";
+      if (state.canBuild !== true) note.textContent = "Open this page in a visitor session to build your own app here.";
       else if (!state.provider || state.provider === "mock") note.textContent = "The offline Demo has no AI model, so the AI build is unavailable. The free starter draft still works.";
       else if (!state.model) note.textContent = "Choose a model in Configuration first - or use the free starter draft below.";
       else note.textContent = "Save an API key for " + state.provider + " below, or use the free starter draft.";
       if (state.canEdit === true) { const go = el("a", null, "Open Configuration"); go.href = BASE + "/settings.html"; go.style.marginLeft = "6px"; note.append(go); }
     }
   } catch (e) { note.textContent = "Could not read model settings: " + e.message; state.providerOk = false; $("#buildModelKeySetup").hidden = true; }
-  $("#buildStarter").disabled = !state.canEdit || !state.selected.length;
+  $("#buildStarter").disabled = !state.canBuild || !state.selected.length;
   paintSourceKeySetup();
   updateStart();
 }
@@ -195,7 +195,7 @@ $("#buildModelKeySave").addEventListener("click", async () => {
 });
 function updateStart() {
   $("#buildStart").disabled = !(state.providerOk && $("#buildConsent").checked);
-  $("#buildStarter").disabled = !(state.canEdit && state.selected.length);
+  $("#buildStarter").disabled = !(state.canBuild && state.selected.length);
 }
 $("#buildConsent").addEventListener("change", updateStart);
 
