@@ -751,6 +751,12 @@ class Engine:
         """Search the owner's uploaded text with the same BM25 used for local files."""
         rows = self.store.uploads(owner) if owner else []
         if document: rows = [r for r in rows if r["name"] == document]
+        # Adding the same file twice stores two rows with the same name. One document
+        # is one source, so keep only the newest row per name instead of returning
+        # the same passage once per copy.
+        latest = {}
+        for r in rows: latest[r["name"]] = r
+        rows = list(latest.values())
         if not rows:
             return []
         from .connectors.local_files import LocalFiles, tokens, chunks, document_date
