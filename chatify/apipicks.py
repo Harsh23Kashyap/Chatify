@@ -32,6 +32,62 @@ def check_description(pick):
   text=str(pick.get(field,'')).strip()
   if len(text)<40 or len(text.split())<7 or re.sub(r'[^a-z0-9]','',text.lower())==service:raise ValueError('API '+field+' must be a useful sentence, not only a service name or short label')
 
+def _norm(value):return re.sub(r'[^a-z0-9]','',str(value or '').lower())
+
+def _configured(pick,sources):
+ """True only when an actual saved source matches this recommendation.
+ A recommendation, helper draft or provider page is never a configured source."""
+ connector=_norm(pick.get('connector'))
+ names={_norm(pick.get('service')),_norm(pick.get('name'))}- {''}
+ for source in sources or []:
+  if not isinstance(source,dict):continue
+  if connector=='brave' and source.get('type')=='web_search' and 'brave' in (source.get('providers') or [source.get('provider')]):return True
+  if connector and connector not in ('httpjson','customapi','python','localfiles') and _norm(source.get('type'))==connector:return True
+  if names & {_norm(source.get('label')),_norm(source.get('id'))}:return True
+ return False
+
+def annotate_source_status(raw):
+ """Server-derived truth about each recommendation, recomputed on validation
+ so a draft cannot claim a recommended service is configured when sources
+ does not contain it (issue #20: sources: [] saved silently)."""
+ if not isinstance(raw,dict) or 'api_suggestions' not in raw:return raw
+ sources=raw.get('sources')
+ for pick in raw.get('api_suggestions') or []:
+  if not isinstance(pick,dict):continue
+  service=str(pick.get('service') or pick.get('name') or 'This service')
+  if not isinstance(sources,list):
+   pick['source_status']='Not checked in this section draft: whether '+service+' is saved as a source is decided by the sources section.'
+  elif _configured(pick,sources):
+   pick['source_status']='Configured as a source in this draft. Access, keys and reachability are not tested.'
+  else:
+   pick['source_status']=('Not configured: '+service+' was recommended but not saved as a usable source, '
+    'and its helper draft is inert. To use it, add it as a Custom API source with the exact endpoint URL '
+    'from the provider documentation (Configuration > Sources and APIs > Add Custom API source), '
+    'or select a built-in connector. Until then this app has no evidence from '+service+'.')
+ return raw
+
+_CONFIGURED_CLAIM=re.compile(r'\bconfigured\s+(?!sources?\b)[A-Za-z]',re.I)
+def scrub_configured_claims(raw):
+ """With no sources saved, generated copy must not claim configured content
+ (issue #20 app 5: 'configured Chicago municipal code sections'). Replace the
+ claim with wording that stays truthful after a source is added later."""
+ if not isinstance(raw,dict) or raw.get('sources'):return raw
+ prompt=raw.get('prompt')
+ if isinstance(prompt,dict):
+  if isinstance(prompt.get('answer_note'),str) and _CONFIGURED_CLAIM.search(prompt['answer_note']):
+   prompt['answer_note']='Answers need a configured source; if none is configured yet, add one in Configuration > Sources and APIs.'
+  if isinstance(prompt.get('no_evidence'),str) and _CONFIGURED_CLAIM.search(prompt['no_evidence']):
+   prompt['no_evidence']='I could not find that. If no source is configured for this app yet, add one in Configuration > Sources and APIs.'
+ texts=(raw.get('pipeline_prompts') or {}).get('text') if isinstance(raw.get('pipeline_prompts'),dict) else None
+ if isinstance(texts,dict):
+  for stage,text in list(texts.items()):
+   if isinstance(text,str) and _CONFIGURED_CLAIM.search(text):
+    sentences=re.split(r'(?<=[.!?])\s+',text)
+    texts[stage]=' '.join(
+     'Answer only from sources that are actually configured; if none is configured, say so plainly.'
+     if _CONFIGURED_CLAIM.search(sentence) else sentence for sentence in sentences)
+ return raw
+
 def complete_drafts(raw,require_helpers=True,activate_sources=True):
  """Complete generated API setup without activating code or making requests."""
  from . import generators
@@ -48,4 +104,8 @@ def complete_drafts(raw,require_helpers=True,activate_sources=True):
   if activate_sources and 'sources' in raw and pick.get('selected',True) and not pick.get('key_required',True):
    info=next((x for x in PAGES.values() if x['page']==pick.get('provider_page')),None)
    if info and info.get('source') and not any(s.get('type')==info['source']['type'] for s in raw['sources']):raw['sources'].append(copy.deepcopy(info['source']))
- return raw
+ # Recommendations outside the known catalog (SEC, city code, ...) have no
+ # verified endpoint to activate, and model-invented URLs stay out of sources.
+ # Say that plainly on each pick instead of silently saving sources: [].
+ scrub_configured_claims(raw)
+ return annotate_source_status(raw)
