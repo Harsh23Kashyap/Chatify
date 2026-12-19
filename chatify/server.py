@@ -431,6 +431,15 @@ def make_handler(cfg, engine):
                         except OSError: pass
                         docs = sorted({d.get("document") for d in conn.docs if d.get("document") and permissions.allowed(cfg,o,sid,d.get("document"))}) if not getattr(conn, "last_error", "") else []
                     rows.append({"source": sid, "label": conn.label, "documents": docs})
+                uploads = store.uploads(o) if o else []
+                if uploads and permissions.allowed(cfg, o, "uploads"):
+                    # Uploaded text is searched as its own source, so it has to appear in
+                    # the chooser or a visitor cannot scope to the document they added.
+                    details = {}
+                    for u in uploads:
+                        details[u["name"]] = "%s text characters, ready to search" % format(len(u["text"]), ",")
+                    rows.append({"source": "uploads", "label": "My uploads",
+                                 "documents": list(details), "details": details})
                 return self._send(200, rows)
             if path == "/api/suggestions" and method == "POST":
                 from .suggestions import starters, recent
