@@ -3,7 +3,12 @@ spec=importlib.util.spec_from_file_location('ci_browser_suite',pathlib.Path(__fi
 suite=importlib.util.module_from_spec(spec);spec.loader.exec_module(suite)
 class BrowserOrchestrationTests(unittest.TestCase):
  def test_every_script_classified(self):
-  m=suite.load_manifest();self.assertEqual(len(m['cases']),521);self.assertEqual(len(m['excluded']),13)
+  # Assert the property, not a count: every script on disk is classified and the
+  # manifest invents nothing. A fixed number turns every new contract into a red job.
+  m=suite.load_manifest()
+  on_disk={p.name for p in (suite.ROOT/'tests').glob('*.cjs')}|{'tour_browser.py','workspace_drop_browser.py'}
+  self.assertEqual(set(m['cases'])|set(m['excluded']),on_disk)
+  self.assertTrue(m['cases']);self.assertTrue(m['excluded'])
  def test_known_fixture_routes(self):
   m=suite.load_manifest()['cases']
   for name,kind in [('question-nav.cjs','strict'),('pickers_browser.cjs','strict'),('builder_apply_saved_e2e_browser.cjs','trip'),('builder_confirmed_split_video_browser.cjs','generic'),('builder_mounted_preview_browser.cjs','mounted'),('builder_brand_retry_e2e_browser.cjs','brand'),('ten_actual_palettes_browser.cjs','self'),('shared_gallery_boundary_browser.cjs','gallery'),('uncited_browser.cjs','self'),('builder_hosted_save_scope_browser.cjs','parent')]:self.assertEqual(m[name],kind)

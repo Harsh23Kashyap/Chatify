@@ -167,6 +167,30 @@ async function api(path, body) {
   return d;
 }
 function centerToast(t) { const m = document.querySelector(".main"); if (m) { const r = m.getBoundingClientRect(); t.style.left = (r.left + r.width / 2) + "px"; } return t; }
+// A chat id the server no longer knows means the workspace was reset under this
+// page, which is what a free host restart does. It is not transient, so it must
+// never be offered as something to retry.
+function isChatGone(message) { return /chat not found/i.test(String(message || "")); }
+function chatGoneNote() {
+  return el("div", { class: "chat-gone-note", role: "status" },
+    el("p", { text: "This chat is no longer saved. The demo restarted and cleared its chats, so what you see below is a read-only copy." }),
+    el("p", { text: "Your question is still in the box. Start a new chat and send it there." }));
+}
+function chatGoneTarget() {
+  // The thread renders its turns inside .wrap; put the note where the turns live.
+  const th = $("#thread");
+  return th ? (th.querySelector(".wrap") || th) : null;
+}
+function markChatGone() {
+  S.gone = true;
+  const th = $("#thread"), target = chatGoneTarget();
+  if (!th || !target) return;
+  th.classList.add("chat-gone");
+  if (!target.querySelector(".chat-gone-note")) { target.prepend(chatGoneNote()); th.scrollTop = 0; }
+  // The saved list is server state too: showing rows that cannot open would just
+  // be the same dead end one click later, so re-read it now.
+  loadList();
+}
 function toast(msg, actionLabel, action) {
   document.querySelectorAll(".toast").forEach(x=>x.dismissNotice ? x.dismissNotice() : x.remove());
   const message=el("span",{class:"toast-message",text:msg});
@@ -357,7 +381,7 @@ function turnView(t, prev) {
     bub.prepend(el("div", { class: "nf-h", text: t.response_kind === "question_refused" ? "Question not answered" : t.model_status === "invalid_answer" ? "Answer withheld" : "No evidence found" }));
     bub.prepend(ill);
     const tip = (txt, fn) => el("button", { class: "tip", onclick: fn }, el("span", { text: txt }), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" }));
-    if (t.response_kind !== "question_refused") bub.append(el("div", { class: "nf-tips" }, tip("Try a different question", () => { $("#q").focus(); }), tip("Use words from your documents", () => { $("#q").focus(); }), tip("See which documents this chat uses", () => { location.href = (window.CC_APP_BASE||"") + "/settings.html"; })));
+    if (t.response_kind !== "question_refused") bub.append(el("div", { class: "nf-tips" }, tip("Try a different question", () => { $("#q").focus(); }), tip("Use words from your documents", () => { $("#q").focus(); }), tip("Choose which documents to search", () => { scopeDialog(); })));
   }
   const srcLabel = (e) => (S.cfg.sources.find((x) => x.id === e.source) || {}).label || e.source || "";
   const srcs = !t.evidence.length ? null : (el("div", { class: "srcs" }, el("div", { class: "srcs-h", text: "Evidence for this answer" }), t.evidence.slice(0, 5).map((e) => el("button", { class: "s", title: plainText(e.title), onclick: (ev) => showSources(t.evidence, e.n, ev.currentTarget, t.question) }, el("span", { class: "n", text: "[" + e.n + "]" }), el("span", { class: "sx" }, el("span", { class: "st", text: srcLabel(e) ? srcLabel(e) + " / " + plainText(e.title) : plainText(e.title) }), el("span", {class:"source-excerpt",text:e.text ? excerptWindow(plainText(e.text), t.question, 240) : "Source excerpt unavailable"}), el("span", { class: "sm", text: [srcLabel(e), e.year, e.page ? "page " + e.page : e.section, e.ocr ? "OCR text, check original" : "", e.content_kind === "title_only" ? "Title only; no abstract or article text" : "", e._demoted ? "loosely related" : ""].filter(Boolean).join(" \u00b7 ") })), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" })))));
@@ -454,7 +478,7 @@ async function scopeDialog() {
   for (const row of rows) {
    const choose=(document)=>{S.scope={source:row.source,...(document?{document}:{})};scopeChip();dialog.close()};
    options.append(el("button",{class:"chip",onclick:()=>choose()},"Collection: "+row.label));
-   row.documents.forEach(doc=>options.append(el("button",{class:"chip",onclick:()=>choose(doc)},doc)));
+   row.documents.forEach(doc=>options.append(el("button",{class:"chip",onclick:()=>choose(doc)},doc+(row.details&&row.details[doc]?" \u00b7 "+row.details[doc]:""))));
   }
   if (!rows.length) options.append(el("p",{class:"scope-empty",role:"status",text:"No configured sources"}));
   dialog.append(options,el("footer",{},el("button",{class:"reading-done",onclick:()=>dialog.close()},"Done")));
@@ -569,7 +593,7 @@ function drawThread(resetScroll = false) {
     w.append(heroView()); const recent = recentQuestions(); if (recent) w.append(recent);
   } else { if (PREVIEW) w.append(heroView()); S.turns.forEach((t, i) => w.append(...turnView(t, S.turns[i - 1]))); if (PREVIEW) w.append(chartCard()); }
   { const rows = [...w.querySelectorAll(".row")], same = th.dataset.chat === String(S.chat), prev = same ? +th.dataset.n || 0 : 0; rows.forEach((r, i) => { if (i >= prev) r.classList.add("fresh"); }); th.dataset.chat = String(S.chat); th.dataset.n = rows.length; }
-  th.append(w); th.scrollTop = PREVIEW || !S.turns.length ? 0 : (keep ? priorScroll : th.scrollHeight);
+  th.append(w); if (S.gone) { th.classList.add("chat-gone"); const goneTarget = w.querySelector(".chat-gone-note") ? null : w; if (goneTarget) { goneTarget.prepend(chatGoneNote()); priorScroll = 0; keep = false; } } th.scrollTop = S.gone && th.querySelector(".chat-gone-note") ? 0 : (PREVIEW || !S.turns.length ? 0 : (keep ? priorScroll : th.scrollHeight));
   $("#pills").replaceChildren(); syncLatest();
 }
 
@@ -658,9 +682,9 @@ async function openTopic(id) {
   S.topic = id; S.newTopic = false;
   S.turns = await api("/api/topic-turns?topic=" + id);
   S.chat = S.turns.length ? S.turns[S.turns.length - 1].chat : null;
-  $("#chatTitle").textContent = "Conversation"; $("#app").classList.remove("menu-open"); drawThread(true); loadList(); $("#q").focus();
+  $("#chatTitle").textContent = "Conversation"; $("#app").classList.remove("menu-open", "src"); closeSources(); drawThread(true); loadList(); $("#q").focus();
 }
-async function newChat() { if (!(await confirmTemporaryExit())) return; S.view = "chat"; setTemp(false); loadSuggestions(); S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("src", "menu-open"); drawThread(); loadList(); $("#q").focus(); }
+async function newChat() { if (!(await confirmTemporaryExit())) return; S.view = "chat"; setTemp(false); loadSuggestions(); S.gone = false; S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("src", "menu-open"); drawThread(); loadList(); $("#q").focus(); }
 
 let aborter = null;
 async function stream(body, onEvent) {
@@ -727,7 +751,8 @@ async function send() {
     S.turns.push(result);
     if (S.turns.length === 1 && !S.temp) $("#chatTitle").textContent = chatTitleFrom(q);
   } else {
-    toast((err || "Something went wrong").replace(/[.?!]+$/, "") + ".", "Retry", async () => { if(S.busy)throw Error("Wait for the current answer or stop it first."); if($("#q").value.trim() && $("#q").value.trim()!==q)throw Error("Your new draft is still here. Send or clear it before retrying the earlier question."); $("#q").value=q;await send(); });
+    if (isChatGone(err)) { markChatGone(); if (!$("#q").value.trim()) { $("#q").value=q; autosize(); } toast("This chat is gone. The demo restarted and cleared its saved chats. Start a new chat to keep going.", "New chat", () => newChat()); }
+    else toast((err || "Something went wrong").replace(/[.?!]+$/, "") + ".", "Retry", async () => { if(S.busy)throw Error("Wait for the current answer or stop it first."); if($("#q").value.trim() && $("#q").value.trim()!==q)throw Error("Your new draft is still here. Send or clear it before retrying the earlier question."); $("#q").value=q;await send(); });
   }
   status.dataset.state=result?"done":"error"; status.textContent = result ? (result.model_status === "output_limit" ? "Incomplete answer: output limit reached" : "Reply ready") : ""; status.hidden = !result; setTimeout(() => { if (!S.busy && result?.model_status !== "output_limit") status.hidden = true; }, 2500);
   const readingEarlier = th.scrollHeight - th.scrollTop - th.clientHeight > 100;
@@ -769,12 +794,20 @@ async function uploadDialog() {
  const upload=async()=>{if(pending)return;const selected=[...files.files];if(!selected.length)return;fileStatus.replaceChildren();setBusy(true);
   const tasks=selected.map(f=>{const row=el('div',{class:'source-upload-row','data-state':'queued'}),name=el('b',{text:f.name}),state=el('span',{class:'source-upload-state',text:'Waiting to add'});row.append(name,state);fileStatus.append(row);return {f,row,state}});
   for(const {f,row,state} of tasks){try{if(f.size>8e6)throw Error('File is over 8 MB');row.dataset.state='reading';state.textContent='Reading file';const bytes=new Uint8Array(await f.arrayBuffer());let bin='';for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));row.dataset.state='saving';state.textContent='Adding source. Waiting for this server to finish.';const result=await api('/api/upload-file',{name:f.name,data:btoa(bin)});state.textContent='Added '+result.name+'. '+result.chars+' text characters.';row.dataset.state='added'}catch(e){state.textContent='Could not add: '+e.message;row.dataset.state='error';if(/\.pdf$/i.test(f.name)&&/No readable text|may be a scan/i.test(e.message)){const help=el('details',{class:'source-pdf-ocr-help'});help.append(el('summary',{text:'Scanned PDF: local OCR option'}),el('p',{text:'This file was not added. Ordinary upload reads existing PDF text; it does not run OCR. You can instead add a reviewed text version, or configure a local-files source on the computer running this app with ocr: true.'}),el('p',{text:'Local OCR needs Poppler (pdftoppm), Tesseract and the documents extra installed there. Keep it off unless needed: processing can take minutes and uses that computer’s resources. No external OCR service is used.'}),el('p',{text:'The local-files route retains the original document name, file version, page number and OCR label. OCR can misread words and clause numbers. Check the original page before relying on a quote; it is not exact extracted text.'}),el('pre',{text:'sources:\n  - id: scanned-documents\n    type: local_files\n    path: /replace/with/your/reviewed/folder\n    ocr: true'}),el('p',{text:'Example only, not applied. Replace the folder path on the app server and review the source configuration before saving. This does not upload or retry the failed file.'}));row.append(help)}}}
-  files.value='';setBusy(false);if(box.isConnected&&(document.activeElement===document.body||document.activeElement===box))files.focus();
+  files.value='';setBusy(false);refreshAdded();if(box.isConnected&&(document.activeElement===document.body||document.activeElement===box))files.focus();
  };
  files.addEventListener('change',upload);addLink.onclick=async()=>{if(pending)return;const text=url.value.trim();let parsed;try{parsed=new URL(/^[a-zA-Z][a-zA-Z0-9+-]*:/.test(text)?text:'https://'+text)}catch{urlStatus.textContent='Enter a full web address, such as https://example.com/article.';url.setAttribute('aria-invalid','true');url.focus();return}if(!['https:','http:'].includes(parsed.protocol)){urlStatus.textContent='Use an HTTP or HTTPS web address.';url.setAttribute('aria-invalid','true');url.focus();return}url.setAttribute('aria-invalid','false');setBusy(true);urlStatus.textContent='Adding link...';try{const r=await api('/api/load-url',{url:parsed.href});urlStatus.textContent='Added '+r.name+'. Ready to use in saved chats.';url.value=''}catch(e){urlStatus.textContent='Could not add this link: '+e.message+'. Check the address and try again.';url.setAttribute('aria-invalid','true')}finally{setBusy(false);if(box.isConnected&&(document.activeElement===document.body||document.activeElement===box))addLink.focus()}};
  const fileGroup=el('section',{class:'source-entry-group'},el('h3',{text:'Upload files'}),el('p',{class:'mut',text:'PDF, Word, text and spreadsheets. Up to 8 MB per file.'}),el('label',{for:'sourceFiles',text:'Choose source files'}),files,fileStatus,el('p',{class:'mut',text:'Images use text recognition, not visual analysis.'}));
+ const addedList=el('div',{class:'source-upload-list'});
+ const refreshAdded=async()=>{addedList.replaceChildren();let rows=[];try{rows=await api('/api/uploads')}catch(e){addedList.append(el('p',{class:'mut',text:'Could not load added sources: '+e.message}));return}
+  if(!rows.length){addedList.append(el('p',{class:'mut',text:'No files added yet.'}));return}
+  for(const u of rows){const row=el('div',{class:'source-upload-row','data-state':'added'}),state=el('span',{class:'source-upload-state',text:u.chars+' text characters'});
+   const rm=el('button',{class:'btn-out',type:'button',text:'Remove','aria-label':'Remove '+u.name,onclick:async()=>{rm.disabled=true;try{await api('/api/remove-upload',{id:u.id});if(S.scope&&S.scope.source==='uploads'&&S.scope.document===u.name){S.scope=null;scopeChip()}await refreshAdded();toast('Removed '+u.name)}catch(e){rm.disabled=false;toast('Could not remove: '+e.message)}}});
+   row.append(el('b',{text:u.name}),state,rm);addedList.append(row)}};
+ refreshAdded();
+ const addedGroup=el('section',{class:'source-entry-group'},el('h3',{text:'Added files'}),el('p',{class:'mut',text:'Remove a file to stop it being searchable.'}),addedList);
  const linkGroup=el('section',{class:'source-entry-group'},el('h3',{text:'Add a web page'}),el('label',{for:'sourceUrl',text:'Web address'}),url,addLink,urlStatus);
- const content=el('div',{class:'source-add-content'},el('p',{class:'mut',text:S.temp?'Added sources are saved, but not used in temporary chats.':'Each source is saved when added. Done closes this dialog.'}),fileGroup,linkGroup);box.append(el('h2',{text:'Add sources'}),content,el('div',{class:'modal-act'},close));modal.append(box);mountModal(modal);files.focus();
+ const content=el('div',{class:'source-add-content'},el('p',{class:'mut',text:S.temp?'Added sources are saved, but not used in temporary chats.':'Each source is saved when added. Done closes this dialog.'}),fileGroup,addedGroup,linkGroup);box.append(el('h2',{text:'Add sources'}),content,el('div',{class:'modal-act'},close));modal.append(box);mountModal(modal);files.focus();
 }
 
 function contextDialog(t) {
@@ -880,7 +913,14 @@ async function init() {
   $("#hint").textContent = "Answers cite their sources. Check important facts.";
   $("#q").addEventListener("input", autosize);
   $("#q").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
-  $("#exportChat").addEventListener("click", () => S.chat && S.turns.length ? download("/api/export?chat=" + S.chat, "chat.md") : toast("Nothing to export yet"));
+  $("#exportChat").addEventListener("click", async () => {
+    if (!S.chat || !S.turns.length) return toast("Nothing to export yet");
+    const headers = S.token ? { Authorization: "Bearer " + S.token } : {};
+    let r; try { r = await fetch("/api/export?chat=" + S.chat, { headers }); } catch (_) { return toast("Could not reach the app, so nothing was exported."); }
+    if (r.status === 404) { markChatGone(); return toast("This chat is no longer on the server, so there is nothing to export.", "New chat", () => newChat()); }
+    if (!r.ok) { const failure = await r.json().catch(() => ({})); return toast(typeof failure.error === "string" ? failure.error : "Download failed"); }
+    const a = el("a", { href: URL.createObjectURL(await r.blob()), download: "chat.md" }); a.click();
+  });
   $("#q").addEventListener("input", rdy); rdy(); $("#send").addEventListener("click", () => (S.busy ? aborter && aborter.abort() : send())); $("#newChat").addEventListener("click", newChat);
   const sidebarOverlay = () => matchMedia("(max-width:860px)").matches || document.documentElement.dataset.sidebar === "hidden";
   const syncSidebar = () => {

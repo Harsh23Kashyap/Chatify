@@ -431,6 +431,15 @@ def make_handler(cfg, engine):
                         except OSError: pass
                         docs = sorted({d.get("document") for d in conn.docs if d.get("document") and permissions.allowed(cfg,o,sid,d.get("document"))}) if not getattr(conn, "last_error", "") else []
                     rows.append({"source": sid, "label": conn.label, "documents": docs})
+                uploads = store.uploads(o) if o else []
+                if uploads and permissions.allowed(cfg, o, "uploads"):
+                    # Uploaded text is searched as its own source, so it has to appear in
+                    # the chooser or a visitor cannot scope to the document they added.
+                    details = {}
+                    for u in uploads:
+                        details[u["name"]] = "%s text characters, ready to search" % format(len(u["text"]), ",")
+                    rows.append({"source": "uploads", "label": "My uploads",
+                                 "documents": list(details), "details": details})
                 return self._send(200, rows)
             if path == "/api/suggestions" and method == "POST":
                 from .suggestions import starters, recent
@@ -1049,6 +1058,11 @@ def make_handler(cfg, engine):
                 if not name or not text.strip() or len(text) > 150_000:
                     raise ValueError("Upload needs a name and text up to 150,000 characters")
                 engine._cache.clear(); return self._send(200, {"id": store.add_upload(o, name, text)})
+            if path == "/api/remove-upload" and method == "POST":
+                upload = str(b.get("id", "")).strip()
+                if not upload: raise ValueError("Choose an added source to remove")
+                engine._cache.clear(); store.delete_upload(o, upload)
+                return self._send(200, {"ok": True, "uploads": [{"id": u["id"], "name": u["name"], "chars": len(u["text"])} for u in store.uploads(o)]})
             if path == "/api/upload-file" and method == "POST":
                 from . import fileread
                 name = str(b.get("name", "document")).strip()[:120] or "document"
