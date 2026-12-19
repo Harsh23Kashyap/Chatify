@@ -72,13 +72,11 @@ class NavigationMapTest(unittest.TestCase):
             "Workspace group must offer Sources and APIs so the section is findable from setup",
         )
 
-    def test_answers_group_keeps_sources_and_apis(self):
-        """The original Answers home for the section must not be removed by the fix."""
-        self.assertIn(("search", SOURCES_LABEL), _entries("config"))
-
-    def test_sources_label_is_identical_in_both_groups(self):
-        labels = {label for group in ("start", "config") for sec, label in _entries(group) if sec == "search"}
-        self.assertEqual(labels, {SOURCES_LABEL})
+    def test_sources_and_apis_is_listed_exactly_once(self):
+        """One nav entry only: a second #sec-search link breaks strict locators,
+        duplicates the mobile picker option, and splits aria-current."""
+        entries = [(group, label) for group in GROUP_ORDER for sec, label in _entries(group) if sec == "search"]
+        self.assertEqual(entries, [("start", SOURCES_LABEL)])
 
     def test_navigation_groups_are_the_four_named_groups(self):
         chunks = _group_chunks()
