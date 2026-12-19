@@ -18,7 +18,7 @@ class FailClosed(unittest.TestCase):
    with self.subTest(result=result):
     e=self.engine();e.provider.complete.return_value=result;e.check_support=Mock()
     a,ev,led,n=e.repair_support(BAD,EV,'Farm dosage?',NOTE)
-    self.assertNotIn('apply the F2',a);self.assertIn('No recommendation is provided',a);self.assertEqual(ev,EV);self.assertEqual(led,[]);self.assertEqual(n,WITHHELD);e.check_support.assert_not_called();self.assertEqual(e.provider.complete.call_count,1)
+    self.assertNotIn('apply the F2',a);self.assertIn('I could not verify an answer from the retrieved sources',a);self.assertEqual(ev,EV);self.assertEqual(led,[]);self.assertEqual(n,WITHHELD);e.check_support.assert_not_called();self.assertEqual(e.provider.complete.call_count,1)
  def test_transport_failure_withholds(self):
   e=self.engine();e.provider.complete.side_effect=providers.ProviderError('unavailable')
   a,ev,led,n=e.repair_support(BAD,EV,'Farm dosage?',NOTE);self.assertNotIn(BAD,a);self.assertEqual(led,[]);self.assertEqual(n,WITHHELD)
@@ -34,7 +34,7 @@ class FailClosed(unittest.TestCase):
    e=self.engine();chat=e.store.new_chat('u');e.provider.complete.return_value='{"replacements":{}}';e.provider.stream.return_value=iter([BAD[:25],BAD[25:]])
    with patch.object(e,'retrieve',return_value=(EV,{})),patch.object(e,'filter_relevant',side_effect=lambda q,x:x),patch.object(e,'revise',side_effect=lambda a,*args,**kw:a),patch.object(e,'_fix',side_effect=lambda a,v,l,*args,**kw:(a,v,l)),patch.object(e,'check_support',return_value=NOTE),patch.object(e,'followups',return_value=[]):
     if streaming:
-     events=list(e.ask_stream('u',chat,'Farm dosage?'));r=next(v for k,v in events if k=='done');tokens=''.join(v for k,v in events if k=='token');self.assertNotIn('apply the F2',tokens);self.assertIn('No recommendation is provided',tokens)
+     events=list(e.ask_stream('u',chat,'Farm dosage?'));r=next(v for k,v in events if k=='done');tokens=''.join(v for k,v in events if k=='token');self.assertNotIn('apply the F2',tokens);self.assertIn('I could not verify an answer from the retrieved sources',tokens)
     else:
      # Generation and repair use the same provider method in synchronous mode.
      e.provider.complete.side_effect=[BAD,'{"replacements":{}}'];r=e.ask('u',chat,'Farm dosage?')
