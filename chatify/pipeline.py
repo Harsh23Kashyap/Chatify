@@ -606,6 +606,12 @@ def _accepts_recent(conn):
             _ACCEPTS_RECENT[t] = False
     return _ACCEPTS_RECENT[t]
 
+# The model is told to answer ABSTAIN on its own first line when the evidence does
+# not cover the question. Structural, not a phrase match: prose varies with the
+# model and the prompt, so wording-based detection would silently stop working.
+ABSTAIN_SENTINEL = re.compile(r"^\s*ABSTAIN\b[.:]?\s*", re.IGNORECASE)
+
+
 class Engine:
     def __init__(self, cfg, store, provider=None, connectors=None):
         self.cfg, self.store = cfg, store
@@ -1276,6 +1282,8 @@ class Engine:
     @staticmethod
     def tidy(answer, evidence):
         """Space before a citation that follows punctuation, keep only cited sources and number them 1, 2, 3 in order of use."""
+        if ABSTAIN_SENTINEL.match(answer or ""):
+            return answer, []
         def expand(m):
             nums = []
             for part in re.split(r"\s*,\s*", m.group(1)):
@@ -1883,6 +1891,11 @@ class Engine:
             lines.append("%d retrieved sources omitted because of display limits or missing text." % preview['omitted_sources'])
         return "\n\n".join(lines)
 
+    def abstention(self, answer):
+        """The model's structural "the sources do not cover this" reply, if it gave one."""
+        match = ABSTAIN_SENTINEL.match(answer or "")
+        return None if not match else (answer[match.end():] or "").strip()
+
     @staticmethod
     def fallback_answer(evidence, why="", question=""):
         """No model answer: show the best passages as a clearly labeled source preview, never as a model answer."""
@@ -2068,7 +2081,15 @@ class Engine:
             # show only the sources the answer cites; a refusal cites nothing, so it shows none
             original_evidence=evidence
             answer, evidence = self.tidy(answer, evidence)
-            if not evidence and locals().get("buffered_answer"):
+            abstained = self.abstention(answer)
+            if abstained is not None and not evidence:
+                # The model followed its instructions: the no-evidence outcome,
+                # not a withheld answer. Nothing was claimed that needs a citation.
+                model_status = "abstained"
+                answer = abstained or schema.no_evidence_message(self.cfg["prompt"]["no_evidence"], self._selected_sources(sources))
+                ledger = []
+                evidence = []
+            elif not evidence and locals().get("buffered_answer"):
                 model_status = "invalid_answer"
                 answer = ("I could not verify an answer from the retrieved sources.\n\n"
                           "Note: the model answer was withheld because it did not cite any retrieved sources.")
@@ -2210,7 +2231,13 @@ class Engine:
             if self.cfg["provider"]["type"] != "mock" and not degraded:
                 original_evidence=evidence
                 answer, evidence = self.tidy(answer, evidence)
-                if not evidence and locals().get("normal_generated_answer"):
+                abstained = self.abstention(answer)
+                if abstained is not None and not evidence:
+                    model_status = "abstained"
+                    answer = abstained or schema.no_evidence_message(self.cfg["prompt"]["no_evidence"], self._selected_sources(sources))
+                    ledger = []
+                    evidence = []
+                elif not evidence and locals().get("normal_generated_answer"):
                     model_status = "invalid_answer"
                     answer = ("I could not verify an answer from the retrieved sources.\n\n"
                               "Note: the model answer was withheld because it did not cite any retrieved sources.")
