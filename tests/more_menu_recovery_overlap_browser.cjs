@@ -27,11 +27,14 @@ const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=requ
     const m=r(menu);
     return {menu:m,inline:menu.classList.contains('inline'),tips:tips.map(t=>{const g=r(t),x=g.left+8,y=(g.top+g.bottom)/2,el=document.elementFromPoint(x,y);return {rect:g,overlaps:overlap(m,g),hitIsTip:!!(el&&el.closest&&el.closest('.tip'))}})};
   });
+  // Let the placement settle, then capture before the assertions so a failing
+  // run still leaves the evidence.
+  await p.waitForTimeout(300);
+  await p.screenshot({path:'/downloads/chatify-details-menu-1024.png'});
   for(const t of geo.tips){
     assert.equal(t.overlaps,false,'Details menu overlaps a recovery link at 1024x664: '+JSON.stringify({menu:geo.menu,tip:t.rect,inline:geo.inline}));
     assert.equal(t.hitIsTip,true,'recovery link is not the topmost element at its own left edge');
   }
-  await p.screenshot({path:'/downloads/chatify-details-menu-1024.png'});
   console.log('PASS Details menu clears the recovery links at 1024x664'+(geo.inline?' (opened in the flow of the answer)':''));
   await b.close();
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});
