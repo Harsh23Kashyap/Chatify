@@ -167,7 +167,7 @@ async function checkProvider() {
     const hasKey = state.provider === "ollama" || state.provider === "openai_compatible" || k.has || k.needed === false;
     state.providerOk = !!state.model && state.provider && state.provider !== "mock" && !!hasKey && state.canBuild;
     if (!state.providerOk) {
-      if (state.canBuild !== true) note.textContent = "Open this page in a visitor session to build your own app here.";
+      if (state.canBuild !== true) note.textContent = "Only the app owner can build on this app. On the shared demo, open this page from a chat session to build your own app.";
       else if (!state.provider || state.provider === "mock") note.textContent = "The offline Demo has no AI model, so the AI build is unavailable. The free starter draft still works.";
       else if (!state.model) note.textContent = "Choose a model in Configuration first - or use the free starter draft below.";
       else note.textContent = "Save an API key for " + state.provider + " below, or use the free starter draft.";
