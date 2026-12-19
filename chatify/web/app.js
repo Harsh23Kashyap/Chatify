@@ -658,7 +658,7 @@ async function openTopic(id) {
   S.topic = id; S.newTopic = false;
   S.turns = await api("/api/topic-turns?topic=" + id);
   S.chat = S.turns.length ? S.turns[S.turns.length - 1].chat : null;
-  $("#chatTitle").textContent = "Conversation"; $("#app").classList.remove("menu-open"); drawThread(true); loadList(); $("#q").focus();
+  $("#chatTitle").textContent = "Conversation"; $("#app").classList.remove("menu-open", "src"); closeSources(); drawThread(true); loadList(); $("#q").focus();
 }
 async function newChat() { if (!(await confirmTemporaryExit())) return; S.view = "chat"; setTemp(false); loadSuggestions(); S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("src", "menu-open"); drawThread(); loadList(); $("#q").focus(); }
 
