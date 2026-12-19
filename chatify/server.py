@@ -157,7 +157,40 @@ def make_handler(cfg, engine):
             u = acc.user_for(h._cookie())
             first = store.q("SELECT id FROM users ORDER BY created LIMIT 1", one=True)
             return bool(u and first and first["id"] == u["id"])
+        owner = os.environ.get("CHATIFY_OWNER", "")
+        if owner and cfg.get("server", {}).get("public"):
+            # A hosted guest workspace knows the visitor that launched it. The
+            # proxy's loopback peer is not that visitor, so it never authorizes
+            # an edit on its own.
+            return h._owner() == owner
         return h.client_address[0] in ("127.0.0.1", "::1")
+
+    def can_build(h):
+        """May this caller create a configuration of their own?
+
+        On the shared demo a visitor session may draft, build, save and launch
+        its own app. It still may not edit the shared app's configuration, keys,
+        prompts or theme: those endpoints keep asking can_edit.
+        """
+        if can_edit(h):
+            return True
+        if cfg.get("_shared_gallery_builtin"):
+            return bool(re.fullmatch(r"[0-9a-f]{32}", h._cookie_named("cc_visitor") or ""))
+        return False
+
+    def visitor_folder(h):
+        """Per-visitor state folder. Shared demos never write one visitor's
+        helper drafts where another visitor, or the shared app, can read them."""
+        if not cfg.get("_shared_gallery_builtin"):
+            return state_folder
+        owner = h._owner()
+        key = re.sub(r"[^0-9a-f]", "", owner.split(":", 1)[-1])[:32] or "anonymous"
+        folder = os.path.join(state_folder, "visitors", key)
+        try:
+            os.makedirs(folder, exist_ok=True)
+        except OSError:
+            return state_folder
+        return folder
 
     def apply_settings(v):
         import copy
@@ -260,9 +293,9 @@ def make_handler(cfg, engine):
             if cfg.get("_shared_gallery_builtin"):
                 from . import shared_access
                 path = "/" + os.path.normpath(path).lstrip("/")
-                if path in ("/settings.html", "/build.html") and method == "GET":
+                if path == "/settings.html" and method == "GET":
                     return self._static("/shared-settings.html")
-                if path in LOCKED_PAGES or path == "/shared-settings.html":
+                if path == "/shared-settings.html":
                     return self._send(403, {"error": "Shared gallery configuration is read-only."})
                 if path.startswith("/api/"):
                     if not shared_access.allowed(path, method):
@@ -335,13 +368,14 @@ def make_handler(cfg, engine):
                 return self._send(200,{'config':saved_config,'runtime_config':editstate.view(cfg),'restart_required':saved_config!=editstate.view(cfg),'defaults':schema.DEFAULTS,'revision':editstate.revision(cfg),'helpers':editstate.helper_state(saved_config,state_folder),'connector_keys':{k:websearch.has_key(k) for k in websearch.PROVIDERS}})
             if path == "/api/codegen/draft" and method == "POST":
                 self._owner()
-                if not can_edit(self):raise PermissionError('Only the app owner can save helper drafts')
+                if not can_build(self):raise PermissionError('Only the app owner can save helper drafts')
                 b=self._body()
-                return self._send(200,editstate.save_draft(state_folder,str(b.get('kind','')),b.get('brief'),b.get('code')))
+                return self._send(200,editstate.save_draft(visitor_folder(self),str(b.get('kind','')),b.get('brief'),b.get('code')))
             if path == "/api/config":
                 view=schema.public_view(cfg)
                 view['app']=effective_app()
                 view['configuration_readonly']=bool(cfg.get('_shared_gallery_builtin'))
+                view['can_build']=can_build(self)
                 _p=cfg['provider']
                 if not cfg.get('_shared_gallery_builtin'):
                     view['provider']['key_present']= _p['type'] in ('mock','ollama') or (_p['type']=='openai_compatible' and not _p.get('api_key_env')) or bool(providers._key(_p.get('api_key_env',''),_p['type'],required=False))
@@ -379,7 +413,7 @@ def make_handler(cfg, engine):
                 if not can_edit(self): raise PermissionError('Only the app owner can manage this workspace')
                 return self._send(200,management.handle(o,path,method,b,qs))
             if path in ('/api/nerds','/api/nerds/stop','/api/nerds/remove'):
-                if not can_edit(self) or self.client_address[0] not in ('127.0.0.1','::1'): raise PermissionError('Only the local app owner can manage imported Nerds')
+                if not can_build(self) or self.client_address[0] not in ('127.0.0.1','::1'): raise PermissionError('Only the local app owner can manage imported Nerds')
                 if path=='/api/nerds' and method=='GET': return self._send(200,{'workspaces':loader.list(owner=o)})
                 if method=='POST' and path.endswith('/stop'): return self._send(200,loader.stop(str(b.get('id','')),owner=o))
                 if method=='POST' and path.endswith('/remove'): return self._send(200,loader.remove(str(b.get('id','')),b.get('confirmed'),owner=o))
@@ -463,7 +497,11 @@ def make_handler(cfg, engine):
                     return self._send(200,{'id':record['id'],'notice':'New recovered draft kept for this visitor, not a resumed AI job. Nothing applied, launched or sent to a model. Hosted copies can disappear; keep the original ZIP outside this demo.'})
                 return self._send(200, loader.load(str(b.get("token", "")), b.get("allow_code") is True, owner=o))
             if path == "/api/settings" and method == "GET":
-                return self._send(200, {"settings": settings_view(), "can_edit": can_edit(self), "providers": sorted(schema.PROVIDERS)})
+                # A hosted guest workspace answers only its own visitor: the
+                # proxy's loopback peer is not proof of ownership.
+                if not can_build(self):
+                    return self._send(403, {"error": "This configuration belongs to another visitor"})
+                return self._send(200, {"settings": settings_view(), "can_edit": can_edit(self), "can_build": can_build(self), "providers": sorted(schema.PROVIDERS)})
             if path == "/api/settings" and method == "POST":
                 if not can_edit(self):
                     return self._send(403, {"error": "Settings can only be changed from this computer or with the access token"})
@@ -485,9 +523,16 @@ def make_handler(cfg, engine):
                     return self._send(200, {"credentials": result,"diagnostics":management.status(o)})
                 return self._send(405, {"error": "Method not allowed"})
             if path.startswith("/api/provider/"):
-                if not can_edit(self):
+                # Building needs to see and test the host's configured model, but
+                # a visitor session can never write a key: that stays with the
+                # app owner (can_edit), and the host key never leaves the server.
+                writable = path == "/api/provider/key"
+                if not (can_edit(self) if writable else can_build(self)):
                     return self._send(403, {"error": "Provider settings can only be changed from this computer or by the admin"})
                 if path == "/api/provider/status":
+                    if cfg.get("_shared_gallery_builtin"):
+                        only = cfg["provider"]["type"]
+                        return self._send(200, {"keys": {only: providers.has_key(only)}, "demo": True})
                     return self._send(200, {"keys": {k: providers.has_key(k) for k in sorted(schema.PROVIDERS)}})
                 kind = str(b.get("provider") or qs.get("provider") or "")
                 if kind not in schema.PROVIDERS:
@@ -512,7 +557,7 @@ def make_handler(cfg, engine):
                     from .management import diagnosis
                     return self._send(200, {'ok':ok,'message':msg} if ok else {'ok':False,**diagnosis(msg)})
             if path.startswith('/api/settings/build/') and method in ('POST','GET'):
-                if not can_edit(self):raise PermissionError('Only the app owner can build configuration')
+                if not can_build(self):raise PermissionError('Only the app owner or a visitor session can build configuration')
                 from . import appbuilder,buildjobs as buildjobs_mod
                 if path.endswith('/default'):
                     from . import workspace_default
@@ -694,7 +739,8 @@ def make_handler(cfg, engine):
                     return self._send(403, {"error": "Only the admin can see this computer's details"})
                 return self._send(200, hardware.report(str(qs.get("base_url") or "http://localhost:11434")))
             if path.startswith("/api/prompts") or path.startswith("/api/codegen") or path.startswith("/api/websearch") or path.startswith("/api/catalog"):
-                if not can_edit(self):
+                visitor_codegen = path.startswith("/api/codegen") and path != "/api/codegen/infer"
+                if not (can_build(self) if visitor_codegen else can_edit(self)):
                     return self._send(403, {"error": "Only the admin can change prompts or generate code"})
                 try:
                     if path == "/api/prompts" and method == "GET":
