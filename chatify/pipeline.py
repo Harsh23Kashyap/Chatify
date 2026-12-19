@@ -1654,7 +1654,7 @@ class Engine:
         """Opt-in fixed metadata only. Never record prompts, text or provider errors."""
         if os.environ.get("CHATIFY_SUPPORT_DIAGNOSTICS") != "1":
             return
-        if stage not in {"check", "repair"} or outcome not in {"provider_error", "invalid_contract", "unsupported", "accepted", "started", "short_candidate", "no_selected_evidence", "ledger_counts", "local_ledger_rejected", "recheck_rejected"}:
+        if stage not in {"check", "repair"} or outcome not in {"provider_error", "invalid_contract", "unsupported", "accepted", "started", "short_candidate", "no_selected_evidence", "ledger_counts", "local_ledger_rejected", "recheck_rejected", "fallback_original", "fallback_subset"}:
             return
         allowed = {"evidence_count", "contract_errors", "flagged_rows", "unsupported_rows", "uncited_rows"}
         payload = {"stage": stage, "outcome": outcome}
@@ -1684,13 +1684,74 @@ class Engine:
         self._support_diagnostic("check", "accepted", evidence_count=len(evidence))
         return ""
 
-    def repair_support(self, answer, evidence, question, note, context="", style="standard"):
-        """One bounded repair for an actual unsupported verdict; withhold on failure."""
+    def repair_support(self, answer, evidence, question, note, context="", style="standard", local_flags_only=False):
+        """One bounded repair for an actual unsupported verdict; withhold on failure.
+
+        A failed repair must not by itself convert a supported answer into a
+        refusal (issue #18), so two bounded fallbacks run before withholding.
+        The semantic fallback never runs after the repaired candidate itself
+        was rejected by the support recheck (a second semantic rejection):
+
+        - Semantic flag: the original answer is deterministic-ledger clean
+          (every sentence cited, no invented numbers or citation IDs) and a
+          fresh support check of the original passes. The checker is a model
+          call and its verdict varies between runs; one flag plus a failed
+          repair is not proof the original was unsupported. If the fresh
+          check flags it again, or cannot run, the answer stays withheld.
+        - Local-flags-only (the semantic check passed or is off and only the
+          local ledger flagged uncited/precision rows): return the
+          ledger-supported sentences and drop the flagged ones, unless any
+          row invented a number or citation ID, which stays fail-closed.
+        """
         if not note.startswith("Note: the sources may not fully support this:"):
             return answer, evidence, self.ledger(answer, evidence, question), note
+        # The displayed warning is deliberately short, but the repair must see every
+        # local violation, including uncited introductions and closing summaries.
+        original_ledger = self.ledger(answer, evidence, question)
+        def fallback(reason):
+            if not original_ledger:
+                return None
+            if local_flags_only:
+                # The subset comes from the original the semantic check already
+                # passed (or did not run on), so even a rejected repair
+                # candidate does not taint it.
+                if any(row.get("bad_numbers") or row.get("invalid") for row in original_ledger):
+                    return None
+                kept = []
+                for row in original_ledger:
+                    cites = [c for c in row.get("cites") or [] if c not in (row.get("weak_cites") or [])]
+                    if row.get("supported") and not row.get("uncited") and cites:
+                        kept.append(row["claim"].strip() + "".join(" [%d]" % c for c in cites))
+                if not kept or len(kept) == len(original_ledger):
+                    return None
+                subset, selected = self.tidy("\n\n".join(kept), evidence)
+                if not selected:
+                    return None
+                ledger = self.ledger(subset, selected, question)
+                if not ledger or any(not row.get("supported") or row.get("uncited") for row in ledger):
+                    return None
+                self._support_diagnostic("repair", "fallback_subset", evidence_count=len(selected))
+                return (subset, selected, ledger,
+                        "Note: part of the answer could not be verified against the sources and was removed.")
+            if reason == "recheck_rejected":
+                return None
+            clean = all(row.get("supported") and not row.get("uncited") and row.get("cites")
+                        and not row.get("bad_numbers") and not row.get("invalid")
+                        for row in original_ledger)
+            # check_support() returns "" when the stage is disabled; only an
+            # enabled checker's fresh pass can overturn the earlier flag.
+            if not clean or not self._llm_on("faithfulness"):
+                return None
+            if self.check_support(answer, evidence, context=context):
+                return None
+            self._support_diagnostic("repair", "fallback_original", evidence_count=len(evidence))
+            return answer, evidence, original_ledger, ""
         # Do not return a known unsupported draft if its bounded repair fails.
         # Keep source cards available without presenting them as an answer/preview.
         def withheld(reason):
+            salvaged = fallback(reason)
+            if salvaged is not None:
+                return salvaged
             self._support_diagnostic("repair", reason, evidence_count=len(evidence))
             # Always retain a fixed, content-free reason for a withheld answer.
             # No question, title, passage, identifier or provider exception is logged.
@@ -1701,9 +1762,6 @@ class Engine:
             return ("I could not verify a supported answer from the retrieved sources. "
                     "No recommendation is provided.", evidence, [],
                     "Note: an unsupported answer was withheld because its repair could not be verified against the sources.")
-        # The displayed warning is deliberately short, but the repair must see every
-        # local violation, including uncited introductions and closing summaries.
-        original_ledger = self.ledger(answer, evidence, question)
         flagged = [row["claim"] for row in original_ledger if not row.get("supported") or row.get("uncited")]
         self._support_diagnostic("repair", "started", evidence_count=len(evidence), flagged_rows=len(flagged))
         ev = "\n".join(evidence_record(e) for e in evidence)
@@ -2003,14 +2061,16 @@ class Engine:
         # Diagnostic warnings remain visible but are not factual answer claims.
         if preview_only: ledger = []
         support_context = self.support_context(q, standalone, history, summary, locals().get("profile", ""))
+        local_flags_only = False
         support_note = self.check_support(answer, evidence, context=support_context) if evidence and not locals().get("degraded") and not blocked and not preview_only else ""
         if not support_note and evidence and self.cfg["provider"]["type"] != "mock" and not locals().get("degraded") and not blocked and not preview_only:
             final_flags = [row["claim"] for row in ledger if not row.get("supported") or row.get("uncited")]
             if final_flags:
+                local_flags_only = True
                 support_note = "Note: the sources may not fully support this: missing citations or unsupported precision in " + "; ".join(final_flags)[:300]
         if support_note:
             yield "progress", {"stage": "support", "label": "Checking answer against sources"}
-            answer, evidence, ledger, support_note = self.repair_support(answer, evidence, standalone, support_note, context=support_context, style=style)
+            answer, evidence, ledger, support_note = self.repair_support(answer, evidence, standalone, support_note, context=support_context, style=style, local_flags_only=local_flags_only)
         if locals().get("buffered_answer"):
             yield "token", answer
         if support_note:
@@ -2142,13 +2202,15 @@ class Engine:
         ledger = self.ledger(answer, evidence, standalone) if evidence else []
         if preview_only: ledger = []
         support_context = self.support_context(q, standalone, history, summary, locals().get("profile", ""))
+        local_flags_only = False
         support_note = self.check_support(answer, evidence, context=support_context) if evidence and not locals().get("degraded") and not blocked and not preview_only else ""
         if not support_note and evidence and self.cfg["provider"]["type"] != "mock" and not locals().get("degraded") and not blocked and not preview_only:
             final_flags = [row["claim"] for row in ledger if not row.get("supported") or row.get("uncited")]
             if final_flags:
+                local_flags_only = True
                 support_note = "Note: the sources may not fully support this: missing citations or unsupported precision in " + "; ".join(final_flags)[:300]
         if support_note:
-            answer, evidence, ledger, support_note = self.repair_support(answer, evidence, standalone, support_note, context=support_context, style=style)
+            answer, evidence, ledger, support_note = self.repair_support(answer, evidence, standalone, support_note, context=support_context, style=style, local_flags_only=local_flags_only)
         if support_note: answer += "\n\n" + support_note
         app_note = (self.cfg["prompt"].get("answer_note") or "").strip()
         if evidence and not preview_only and app_note and app_note not in answer: answer += "\n\n" + app_note
