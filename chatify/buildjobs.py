@@ -205,7 +205,19 @@ class BuildJobs:
   if key=='config:provider':
    spec['defaults']=copy.deepcopy(job['cfg']['provider'])
    spec['requirements']='These are the language-model connection settings, not a source API. Preserve the supplied provider defaults exactly. Source addresses, source headers and source credential names belong only in sources, never provider. A brief mentioning another API does not authorize changing the working model connection.'
-  if key=='config:prompt':spec['requirements']='Fill answer behavior for this domain. answer_note is a reader-facing footer, not a description of this prompt or instruction. Leave answer_note empty unless the app needs a short truthful reader limitation. Never state a temporary setup fact such as the handbook has not been uploaded in a permanent answer footer. Use conditional wording: answers require relevant uploaded documents. Never write This prompt supports or other metadata in reader-facing fields.'
+  if key=='config:prompt':
+   confirmed=job.get('confirmed_sources') or []
+   external=[x for x in confirmed if x!='local_files']
+   spec['confirmed_sources']=confirmed
+   if external and 'local_files' not in confirmed:
+    # The app searches its configured source itself; upload copy would be
+    # false on every answer (issue #19) and useless on no results (#13).
+    source_wording='This app searches its configured source itself ('+', '.join(external)+'), so never tell the reader to upload anything and never claim answers require documents, abstracts or papers to be uploaded or indexed. Leave answer_note empty unless the app needs a short truthful reader limitation unrelated to uploading. no_evidence must suggest what the reader can change, such as different search terms'+(' or checking the arXiv category filter' if 'arxiv' in external else '')+', never uploading.'
+   elif external:
+    source_wording='This app searches configured sources itself ('+', '.join(external)+') as well as uploaded documents, so never claim answers require uploaded documents: uploaded documents are only one of its sources. no_evidence may mention uploading a document as one option beside different search terms.'
+   else:
+    source_wording='Use conditional wording only for a document app: answers require relevant uploaded documents. no_evidence may tell the reader to upload a relevant document.'
+   spec['requirements']='Fill answer behavior for this domain. answer_note is a reader-facing footer, not a description of this prompt or instruction. Leave answer_note empty unless the app needs a short truthful reader limitation. Never state a temporary setup fact such as the handbook has not been uploaded in a permanent answer footer. '+source_wording+' Never write This prompt supports or other metadata in reader-facing fields.'
   if key=='config:actions':
    from .actions import REGISTRY
    spec['registered_action_ids']=sorted(REGISTRY)
@@ -217,7 +229,7 @@ class BuildJobs:
    spec['design_direction']='Give this app a distinctive vibrant domain-specific palette, not the default Chatify chat palette. Use saturated accents with readable neutral text and surfaces, accessible contrast, and distinct success, attention and error colors. Preserve explicit color choices in the brief. Avoid purple-blue gradients and looping shiny animations.'
    if 'font' in spec['defaults']:spec['fonts']=list(theme.FONTS)
    if key=='appearance:wording_motion':spec['text_limits']={'txt_title':60,'txt_tagline':160,'txt_examples':600,'txt_placeholder':80,'txt_footer':200,'txt_disclaimer':120,'txt_hint':120,'txt_sidebar':40}
-   if key=='appearance:wording_motion':spec['requirements']='Return every field. Setup instructions must be conditional and remain truthful after setup: say Add documents to answer questions about them, never say setup is still required or no handbook exists. All txt_ interface copy must be nonempty and tailored to the app, including txt_disclaimer (a truthful short limitation, no invented credentials or legal promises) and txt_sidebar (a short chat-list heading). Empty optional assets and numeric defaults remain valid.'
+   if key=='appearance:wording_motion':spec['requirements']='Return every field. Never claim answers require uploaded documents or tell the reader to upload evidence unless the app is a document app; an app searching a configured source itself must not carry upload-required copy in txt_disclaimer, txt_hint or txt_footer. Setup instructions must be conditional and remain truthful after setup: say Add documents to answer questions about them, never say setup is still required or no handbook exists. All txt_ interface copy must be nonempty and tailored to the app, including txt_disclaimer (a truthful short limitation, no invented credentials or legal promises) and txt_sidebar (a short chat-list heading). Empty optional assets and numeric defaults remain valid.'
   if key=='api':
    from .apipicks import PAGES
    spec['verified_provider_pages']={info['name']:{'documentation':info.get('docs',info['page']),'key_page':info.get('key_page',''),'key_required':info['key_required']} for info in PAGES.values()}
@@ -402,6 +414,11 @@ class BuildJobs:
   if not raw.get('api_suggestions') and 'api' not in job.get('defaulted',[]) and not (no_external_api_recommendations(job['brief']) and 'api' in job['parts'] and job['parts']['api']==[]):raise ValueError('API recommendations missing')
   from .apipicks import complete_drafts
   raw=complete_drafts(raw,activate_sources=False)
+  # Deterministic guard, not just prompt wording: a source-backed draft must
+  # not ship upload-required footer/no-results copy (issues #19, #13).
+  wording_sources=raw.get('sources') or [{'type':t} for t in job.get('confirmed_sources') or []]
+  raw['prompt']['answer_note']=schema.clean_answer_note(raw['prompt'].get('answer_note'),wording_sources)
+  raw['prompt']['no_evidence']=schema.no_evidence_message(raw['prompt'].get('no_evidence'),wording_sources)
   raw=appbuilder.validate(yaml.safe_dump(raw,sort_keys=False))
   raw['provider']=copy.deepcopy(job['cfg']['provider'])
   raw['budget']=copy.deepcopy(job['cfg'].get('budget',schema.DEFAULTS['budget']))

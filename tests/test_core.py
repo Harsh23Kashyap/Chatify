@@ -64,7 +64,10 @@ class Pipeline(unittest.TestCase):
     def test_no_evidence_message(self):
         e, cfg = engine()
         r = e.ask("local", e.store.new_chat("local"), "xyzzy plugh")
-        self.assertEqual(r["answer"], cfg["prompt"]["no_evidence"])
+        # Issue #13: the generic default gains a source-aware hint; minimal
+        # is a local_files app, so the hint is the upload one.
+        self.assertEqual(r["answer"], cfg["prompt"]["no_evidence"] +
+                         " Upload a relevant document, or try different search terms.")
 
     def test_ledger_flags_invalid_citation(self):
         led = Engine.ledger("A claim [9]. Another [1].", [{"n": 1}])
