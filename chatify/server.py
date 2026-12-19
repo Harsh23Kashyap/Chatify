@@ -1285,7 +1285,7 @@ def serve_gallery(path, host=None, port=None):
                 f_sub = ""
                 f_label = "Build with AI" if featured.get("url") else "Open public chat"
                 f_eyebrow = "Build your own" if featured.get("url") else "Public demo"
-                f_note = "One YAML file plus your sources - every app below was built this way." if featured.get("url") else "Try this shared app. Configuration and app building are read-only here."
+                f_note = "One YAML file plus your sources - every app below was built this way." if featured.get("url") else "Try this shared app. Its own configuration is read-only - build your own app to change sources, prompts or design."
                 featured_html = ('<section class="g-feature"><div class="g-f-copy"><span class="g-f-eyebrow">%s</span><span class="g-f-name">%s</span><span class="g-f-tag">%s</span><span class="g-f-note">%s</span></div><div class="g-f-actions"><a class="g-f-cta" href="%s">%s</a>%s</div></section>'
                     % (_esc(f_eyebrow), _esc(f_title), _esc(f_tagline), _esc(f_note), _esc(f_cta), _esc(f_label), f_sub))
             page = page.replace("{{FEATURED}}", featured_html).replace("{{CARDS}}", cards_html).replace("{{TITLE}}", _esc(g["title"])).replace("{{TAGLINE}}", _esc(g["tagline"])).replace("{{COUNT}}", str(len(others)))
