@@ -2114,7 +2114,7 @@ class Engine:
             if self.store.chat(owner, chat)["title"] == "New chat":
                 self.store.rename_chat(owner, chat, _chat_title(q))
         yield "progress", {"stage": "followups", "label": "Finding related questions"}
-        fu = [] if locals().get("weather_contract_used") or preview_only or isinstance(locals().get("provider_error"), providers.OutputLimitReached) else self.followups(q, answer, evidence, [t.get("question", "") for t in history[-6:]])
+        fu = [] if locals().get("weather_contract_used") or preview_only or isinstance(locals().get("provider_error"), providers.OutputLimitReached) else self.followups(q, answer, evidence, [t.get("question", "") for t in history[-6:]], owner, scope)
         yield "done", {"seconds": round(time.time() - t0, 1), "model_status": locals().get("model_status", "ok"), "followups": fu, "id": tid, "chat": chat, "topic": topic, "question": q, "standalone": standalone, "answer": answer,
                        "evidence": evidence, "ledger": ledger, "style": style, "source_errors": errors, "response_kind": "question_refused" if blocked else ("source_preview" if preview_only else "answer"), "answer_verified": False, "temporary": temporary, "scope": scope}
 
@@ -2300,7 +2300,44 @@ class Engine:
                 break
         return out
 
-    def followups(self, question, answer, evidence, asked=None):
+    def suggestion_supported(self, candidate, owner=None, scope=None):
+        """A suggested question has to find evidence in the scope the reader is in.
+
+        Offering a question the app then answers with "no evidence" is a broken
+        promise, so every suggestion, model-written or templated, is checked with
+        its own retrieval before it is shown. Expansion is off here: this is a
+        gate, not an answer, and it must not cost a model call.
+        """
+        sid = (scope or {}).get("source")
+        if sid == "uploads":
+            try:
+                return bool(self._uploads_evidence(owner, candidate, 3, document=(scope or {}).get("document")))
+            except (ValueError, OSError):
+                return False
+        connectors = getattr(self, "connectors", {}) or {}
+        if not connectors and not (owner and self.store.uploads(owner)):
+            # Nothing to check a suggestion against: the evidence in hand is the corpus.
+            return True
+        ids = [sid] if sid in connectors else [s for s in connectors if permissions.allowed(self.cfg, owner, s)]
+        document = (scope or {}).get("document")
+        for source in ids:
+            if not permissions.allowed(self.cfg, owner, source, document):
+                continue
+            conn = connectors[source]
+            try:
+                if hasattr(conn, "refresh"):
+                    conn.refresh()
+                docs = permissions.documents(self.cfg, owner, source, conn)
+                if document:
+                    docs = [document] if docs is None or document in docs else []
+                kw = {"documents": docs} if docs is not None else {}
+                if conn.search(candidate, 3, **kw):
+                    return True
+            except Exception:
+                continue
+        return False
+
+    def followups(self, question, answer, evidence, asked=None, owner=None, scope=None):
         """Up to three short follow-up questions that are new and answerable from the evidence."""
         cands = []
         if self.cfg["provider"]["type"] != "mock" and evidence:
@@ -2312,6 +2349,7 @@ class Engine:
             except providers.ProviderError:
                 pass
         picked = self.pick_followups(cands, question, asked, evidence)
+        picked = [c for c in picked if self.suggestion_supported(c, owner, scope)]
         if len(picked) >= 3:
             return picked
         # fill from the sources: ask about titles the answer and the question have not touched, with varied wording
@@ -2323,7 +2361,7 @@ class Engine:
             if not tw or len(tw & used) / len(tw) >= 0.6:
                 continue
             c = forms[len(picked) % 3] % t
-            if c not in picked and self.pick_followups([c], question, list(asked or []) + picked, []):
+            if c not in picked and self.pick_followups([c], question, list(asked or []) + picked, []) and self.suggestion_supported(t, owner, scope):
                 picked.append(c)
             if len(picked) == 3:
                 break
