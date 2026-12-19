@@ -66,5 +66,8 @@ class NoAPIContract(unittest.TestCase):
    with self.assertRaises(ValueError):buildjobs.BuildJobs()._draft_part(j,'helper:search',dict(buildjobs.PARTS)['helper:search'])
  def test_enabled_search_still_needs_request_safety(self):
   from chatify import generators
-  ok,problems=generators.review_code('search','def search(query, limit=6):\n    return request(query)\n')
+  # A real request without a timeout is rejected; a helper that makes no
+  # request at all (local conversion) is not failed for lacking one (#14).
+  code='import urllib.request\ndef search(query, limit=6):\n    try:\n        return urllib.request.urlopen(query).read()\n    except Exception:\n        return []\n'
+  ok,problems=generators.review_code('search',code)
   self.assertFalse(ok);self.assertTrue(any('timeout' in x for x in problems))
