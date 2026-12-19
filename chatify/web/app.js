@@ -187,6 +187,9 @@ function markChatGone() {
   if (!th || !target) return;
   th.classList.add("chat-gone");
   if (!target.querySelector(".chat-gone-note")) { target.prepend(chatGoneNote()); th.scrollTop = 0; }
+  // The saved list is server state too: showing rows that cannot open would just
+  // be the same dead end one click later, so re-read it now.
+  loadList();
 }
 function toast(msg, actionLabel, action) {
   document.querySelectorAll(".toast").forEach(x=>x.dismissNotice ? x.dismissNotice() : x.remove());
