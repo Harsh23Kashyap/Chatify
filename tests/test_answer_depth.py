@@ -52,7 +52,9 @@ class AnswerDepth(unittest.TestCase):
     def test_deep_mode_reaches_stream_and_fresh(self):
         e,c=self.engine()
         list(e.ask_stream('local',None,'Explain aerodynamics',style='deep',temporary=True))
-        self.assertTrue(c.calls and all(k == 24 for k in c.calls))
+        # 3 is the suggestion gate's own small search; every retrieval call is still deep-sized.
+        self.assertTrue(c.calls and all(k == 24 for k in c.calls if k != 3))
+        self.assertTrue(all(k == 3 for k in c.calls if k == 3))
         e._fresh('aerodynamics',None,style='deep');self.assertEqual(c.calls[-1],24)
     def test_expanded_prompt_fits_default_budget(self):
         e,c=self.engine();ev=c.search('aerodynamics',50)
