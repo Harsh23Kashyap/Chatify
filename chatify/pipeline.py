@@ -2081,6 +2081,21 @@ class Engine:
             # show only the sources the answer cites; a refusal cites nothing, so it shows none
             original_evidence=evidence
             answer, evidence = self.tidy(answer, evidence)
+            if not evidence and locals().get("buffered_answer"):
+                # One silent retry: identical messages, identical verification, no
+                # instruction to cite. A second generation under the same rules is a
+                # retry, not coaching; if it is uncited too, the answer is withheld.
+                retry_parts = []
+                try:
+                    for piece in self.provider.stream(messages):
+                        retry_parts.append(piece)
+                except providers.ProviderError:
+                    retry_parts = []
+                retry_answer = "".join(retry_parts).strip()
+                if retry_answer:
+                    if not degraded:
+                        retry_answer = self.revise(retry_answer, original_evidence, q, style=style)
+                    answer, evidence = self.tidy(retry_answer, original_evidence)
             abstained = self.abstention(answer)
             if abstained is not None and not evidence:
                 # The model followed its instructions: the no-evidence outcome,
@@ -2231,6 +2246,16 @@ class Engine:
             if self.cfg["provider"]["type"] != "mock" and not degraded:
                 original_evidence=evidence
                 answer, evidence = self.tidy(answer, evidence)
+                if not evidence and locals().get("normal_generated_answer"):
+                    # One silent retry with the same messages and the same checks.
+                    try:
+                        retry_answer = self.provider.complete(messages)
+                    except providers.ProviderError:
+                        retry_answer = ""
+                    if retry_answer:
+                        if not degraded:
+                            retry_answer = self.revise(retry_answer, original_evidence, q, style=style)
+                        answer, evidence = self.tidy(retry_answer, original_evidence)
                 abstained = self.abstention(answer)
                 if abstained is not None and not evidence:
                     model_status = "abstained"
