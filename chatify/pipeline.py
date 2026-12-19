@@ -10,7 +10,7 @@ question -> (1) resolve follow-up into a standalone question using memory
 import collections, copy, inspect, math, re, time, json, hashlib, logging, os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-from . import permissions, stage_contracts, generator_design, rerank as rerankmod
+from . import permissions, schema, stage_contracts, generator_design, rerank as rerankmod
 from . import providers, prompts as promptmod
 from .diagnostics import retrieval_diagnostic
 from .connectors import make_connector
@@ -615,6 +615,14 @@ class Engine:
         self._cache = {}
         self.prompts = promptmod.PromptStore("")
 
+    def _selected_sources(self, source_ids=None):
+        """Configured source blocks for this question, for source-aware wording."""
+        blocks = self.cfg.get("sources") or []
+        if source_ids is None:
+            return blocks
+        selected = [s for s in blocks if s.get("id") in set(source_ids)]
+        return selected or blocks
+
     def validate_scope(self, scope, owner=None):
         if not scope: return None
         if not isinstance(scope, dict) or set(scope) - {"source", "document"}:
@@ -1172,7 +1180,7 @@ class Engine:
             return " Preserve the reader's explicit word-count request: " + word_count_request(question) + "."
         if not concise_request(question, style):
             return ""
-        note = (self.cfg["prompt"].get("answer_note") or "").strip()
+        note = schema.clean_answer_note(self.cfg["prompt"].get("answer_note"), self.cfg.get("sources"))
         room = max(1, 120 - len(note.split()))
         return (" Preserve the reader's simplification request through every rewrite. "
                 "Keep the generated answer at most %d words, including source labels, links and citations. "
@@ -1759,8 +1767,7 @@ class Engine:
                 logging.getLogger("chatify.support").warning("answer_withheld %s", json.dumps({"stage": "repair", "outcome": reason, "evidence_count": len(evidence)}, sort_keys=True))
             except Exception:
                 pass
-            return ("I could not verify a supported answer from the retrieved sources. "
-                    "No recommendation is provided.", evidence, [],
+            return ("I could not verify an answer from the retrieved sources.", evidence, [],
                     "Note: an unsupported answer was withheld because its repair could not be verified against the sources.")
         flagged = [row["claim"] for row in original_ledger if not row.get("supported") or row.get("uncited")]
         self._support_diagnostic("repair", "started", evidence_count=len(evidence), flagged_rows=len(flagged))
@@ -1989,7 +1996,7 @@ class Engine:
             answer = blocked
             yield "token", answer
         elif not evidence:
-            answer = self.cfg["prompt"]["no_evidence"]
+            answer = schema.no_evidence_message(self.cfg["prompt"]["no_evidence"], self._selected_sources(sources))
             yield "token", answer
         elif self.cfg["prompt"].get("source_preview_only"):
             answer = self.source_preview(evidence)
@@ -2045,8 +2052,7 @@ class Engine:
             answer, evidence = self.tidy(answer, evidence)
             if not evidence and locals().get("buffered_answer"):
                 model_status = "invalid_answer"
-                answer = ("I could not verify a supported answer from the retrieved sources. "
-                          "No recommendation is provided.\n\n"
+                answer = ("I could not verify an answer from the retrieved sources.\n\n"
                           "Note: the model answer was withheld because it did not cite any retrieved sources.")
                 ledger = []
             else:
@@ -2076,7 +2082,7 @@ class Engine:
         if support_note:
             answer += "\n\n" + support_note
             yield "token", "\n\n" + support_note
-        app_note = (self.cfg["prompt"].get("answer_note") or "").strip()
+        app_note = schema.clean_answer_note(self.cfg["prompt"].get("answer_note"), self._selected_sources(sources))
         if evidence and not preview_only and app_note and app_note not in answer: answer += "\n\n" + app_note
         yield "progress", {"stage": "history", "label": "Finishing temporary reply" if temporary else "Saving reply"}
         if temporary:
@@ -2137,7 +2143,7 @@ class Engine:
         if blocked:
             answer,ledger=blocked,[]
         elif not evidence:
-            answer, ledger = self.cfg["prompt"]["no_evidence"], []
+            answer, ledger = schema.no_evidence_message(self.cfg["prompt"]["no_evidence"], self._selected_sources(sources)), []
         elif self.cfg["prompt"].get("source_preview_only"):
             answer, ledger = self.source_preview(evidence), []
         elif re.search(r"\b(disagree|disagreement|conflict)\b", q, re.I) and len({e.get("venue") or e.get("source") for e in evidence}) < 2:
@@ -2188,8 +2194,7 @@ class Engine:
                 answer, evidence = self.tidy(answer, evidence)
                 if not evidence and locals().get("normal_generated_answer"):
                     model_status = "invalid_answer"
-                    answer = ("I could not verify a supported answer from the retrieved sources. "
-                              "No recommendation is provided.\n\n"
+                    answer = ("I could not verify an answer from the retrieved sources.\n\n"
                               "Note: the model answer was withheld because it did not cite any retrieved sources.")
                     ledger = []
                 else:
@@ -2212,7 +2217,7 @@ class Engine:
         if support_note:
             answer, evidence, ledger, support_note = self.repair_support(answer, evidence, standalone, support_note, context=support_context, style=style, local_flags_only=local_flags_only)
         if support_note: answer += "\n\n" + support_note
-        app_note = (self.cfg["prompt"].get("answer_note") or "").strip()
+        app_note = schema.clean_answer_note(self.cfg["prompt"].get("answer_note"), self._selected_sources(sources))
         if evidence and not preview_only and app_note and app_note not in answer: answer += "\n\n" + app_note
         tid = self.store.add_turn(chat, topic, q, standalone, answer, evidence, ledger, style, source_errors=errors, model_status="output_limit" if isinstance(locals().get("provider_error"), providers.OutputLimitReached) else locals().get("model_status"))
         if blocked: self.store.save_state(owner, "reply-kind-" + tid, "question_refused")
