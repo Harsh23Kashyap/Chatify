@@ -22,7 +22,7 @@ KINDS = {
                      "retry up to 2 more times on timeouts, HTTP 429 and 5xx with a short time.sleep back-off; send a User-Agent header; "
                      "decode bytes with errors='replace'; if the body is not valid JSON (or XML if that is what the API returns) return []; "
                      "For XML use xml.etree.ElementTree.fromstring, find/findall and itertext; preserve elements with attributes and nested inline text. Never parse XML using literal opening-tag string searches. Build each result URL from that same parsed item's actual ID, never its list position or a parallel ID list after filtering; skip a row whose identity is missing and deduplicate by real item ID/URL. "
-                     "read every field with .get() or a safe helper because fields can be missing, null, a list instead of a string, or nested differently; "
+                     "Never call getattr(), open(), eval(), exec(), print() or setattr(): helpers cannot read local files, so embed any needed constants in the code or rely on a configured local_files source instead of opening a file. Read dict fields with .get() and object fields by direct attribute access. Read every field with .get() or a safe helper because fields can be missing, null, a list instead of a string, or nested differently; "
                      "skip items that have no usable text. Return a list of at most `limit` dicts, each with exactly these keys: "
                      "title (str), text (str, the passage, at most 1500 chars), url (str), year (int or None). Never raise: return [] on any error. "
                      "Read any key from os.environ by name, never write a key into the code."),
@@ -32,7 +32,7 @@ KINDS = {
         "label": "Query cleaning", "filename": "clean_query.py", "func": "clean_query",
         "sig": "clean_query(query: str) -> str",
         "contract": ("Define clean_query(query) that takes the reader's question and returns a better search string. Use only the standard "
-                     "library (re, string, unicodedata). No network, no files. For a nonempty input return a nonempty string; if cleaning leaves nothing, return the original query. For empty input return an empty string. Never invent topic words or a search query."),
+                     "library (re, string, unicodedata). No network, no files: never call open() or getattr(). For a nonempty input return a nonempty string; if cleaning leaves nothing, return the original query. For empty input return an empty string. Never invent topic words or a search query."),
         "allowed": {"re", "string", "unicodedata", "html", "json"},
     },
 }
@@ -176,8 +176,10 @@ def review_marks(kind, code):
                     add(n.lineno, "Parse XML with ElementTree, not literal opening-tag string searches.")
         if not any(isinstance(n, ast.Try) for n in ast.walk(tree)):
             add(1, "It has no try/except, so one odd response could crash a question. Wrap the request and the parsing.")
-        if "timeout" not in code:
-            add(1, "A request has no timeout, so a slow server could hang a question.")
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Call) and ((isinstance(n.func, ast.Attribute) and n.func.attr == "urlopen") or (isinstance(n.func, ast.Name) and n.func.id == "urlopen")):
+                if not any(k.arg == "timeout" or k.arg is None for k in n.keywords):
+                    add(n.lineno, "A request has no timeout, so a slow server could hang a question.")
     return sorted(set(problems))
 
 
@@ -201,6 +203,116 @@ def is_disabled_search(code):
 def review_code(kind, code):
     marks = review_marks(kind, code)
     return not marks, sorted({m for _, m in marks})
+
+
+# Deterministic repair for the contract violations generated helpers keep
+# emitting (issue #14). The banned calls stay banned: getattr()/open() are
+# rewritten away, never allowed through, because the contract is what keeps
+# an inert draft from reaching the filesystem or dynamic attributes when a
+# user later reviews and runs it. Anything that cannot be rewritten safely
+# (dynamic getattr, other banned calls) is left untouched so review still
+# rejects it and the caller can report an actionable failure.
+_NO_FILE_STUB = "_chatify_no_local_file"
+
+
+class _ContractRepair(ast.NodeTransformer):
+    def __init__(self):
+        self.repairs = []
+
+    def _note(self, repair):
+        if repair not in self.repairs:
+            self.repairs.append(repair)
+
+    @staticmethod
+    def _pure_receiver(node):
+        # Only a plain name/attribute chain may be evaluated twice (once for
+        # hasattr, once for the attribute) without repeating side effects.
+        while isinstance(node, ast.Attribute):
+            if node.attr.startswith("__"):
+                return False
+            node = node.value
+        return isinstance(node, ast.Name)
+
+    def visit_Call(self, node):
+        self.generic_visit(node)
+        f = node.func
+        if isinstance(f, ast.Name) and f.id == "getattr" and not node.keywords and 2 <= len(node.args) <= 3:
+            receiver, name = node.args[0], node.args[1]
+            if (isinstance(name, ast.Constant) and isinstance(name.value, str)
+                    and name.value.isidentifier() and not name.value.startswith("__")
+                    and self._pure_receiver(receiver)):
+                self._note("rewrote getattr() as direct attribute access")
+                attribute = ast.Attribute(value=receiver, attr=name.value, ctx=ast.Load())
+                if len(node.args) == 2:
+                    return attribute
+                import copy as _copy
+                check = ast.Call(func=ast.Name(id="hasattr", ctx=ast.Load()),
+                                 args=[_copy.deepcopy(receiver), ast.Constant(value=name.value)],
+                                 keywords=[])
+                return ast.IfExp(test=check, body=attribute, orelse=node.args[2])
+        if isinstance(f, ast.Name) and f.id == "open":
+            self._note("removed local file reading (helpers cannot open files)")
+            return ast.Call(func=ast.Name(id=_NO_FILE_STUB, ctx=ast.Load()), args=[], keywords=[])
+        if (isinstance(f, ast.Attribute) and f.attr == "urlopen") or (isinstance(f, ast.Name) and f.id == "urlopen"):
+            if not any(k.arg == "timeout" or k.arg is None for k in node.keywords):
+                self._note("added timeout=15 to a request that had none")
+                node.keywords.append(ast.keyword(arg="timeout", value=ast.Constant(value=15)))
+        return node
+
+
+def repair_helper_contract(kind, code):
+    """Rewrite repairable generated-helper violations; returns (code, repairs).
+
+    Code with nothing to repair is returned byte-for-byte unchanged. Repaired
+    code carries a header saying what changed, because ast.unparse normalizes
+    formatting and drops comments: the draft stays inert and reviewable, and
+    the file-reading removal in particular must not be silent.
+    """
+    if kind not in KINDS or not isinstance(code, str):
+        return code, []
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, ValueError):
+        return code, []
+    repair = _ContractRepair()
+    tree = repair.visit(tree)
+    if not repair.repairs:
+        return code, []
+    if any("cannot open files" in r for r in repair.repairs):
+        defined = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
+        if _NO_FILE_STUB not in defined:
+            stub = ast.parse(
+                "def %s():\n"
+                "    # Helpers cannot open files. Embed constants in the code\n"
+                "    # or use a configured local_files source instead.\n"
+                "    return []\n" % _NO_FILE_STUB).body[0]
+            at = 1 if (tree.body and isinstance(tree.body[0], ast.Expr)
+                       and isinstance(tree.body[0].value, ast.Constant)
+                       and isinstance(tree.body[0].value.value, str)) else 0
+            tree.body.insert(at, stub)
+    ast.fix_missing_locations(tree)
+    header = ("# Chatify repaired this generated helper before review: "
+              + "; ".join(repair.repairs) + ".")
+    if any("cannot open files" in r for r in repair.repairs):
+        header += (" Embed constants in the code or use a local_files source"
+                   " instead of reading a file.")
+    header += " Review the repaired draft before use.\n"
+    return header + ast.unparse(tree) + "\n", repair.repairs
+
+
+def helper_contract_message(prefix, step, problems):
+    """User-facing helper failure: which step, what was wrong, what to change.
+
+    Kept within the 400-character display truncation build jobs apply, so the
+    actionable advice is never cut off (issue #14).
+    """
+    detail = "; ".join(problems)
+    if len(detail) > 150:
+        detail = detail[:147].rstrip() + "..."
+    return ("%s failed (%s step): %s. Retry this step; if it keeps failing, "
+            "simplify the description or remove any local-file-reading "
+            "requirement (helpers cannot open files - embed constants or "
+            "use a local_files source)." % (prefix, step, detail))
 
 
 def code_template(kind, brief):
@@ -293,12 +405,13 @@ def generate_code(provider, cfg, kind, brief, sample="", research=""):
             raise ValueError(str(e))
         m = re.search(r"```(?:python)?\s*(.*?)```", out or "", flags=re.S)
         code = (m.group(1) if m else out or "").strip() + "\n"
+        code, _repairs = repair_helper_contract(kind, code)
         ok, probs = review_code(kind, code)
         if ok:
             return {"code": code, "ok": True, "problems": [], "filename": spec["filename"], "model_used": True, "note": ""}
         err = "; ".join(probs)
     return {"code": code, "ok": False, "problems": probs, "filename": spec["filename"], "model_used": True,
-            "note": "The model's code did not pass the static review after 3 tries. Review the notes, edit it, or add detail to your description."}
+            "note": helper_contract_message("Helper safety contract", spec["label"], probs)}
 
 
 RUNNER = r"""
