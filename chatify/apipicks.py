@@ -41,8 +41,9 @@ def complete_drafts(raw,require_helpers=True,activate_sources=True):
   helper=pick.get('helper')
   if require_helpers and not helper:raise ValueError('Missing independent code helper for API '+pick['service'])
   if helper:
+   helper['code'],_repairs=generators.repair_helper_contract('search',helper['code'])
    ok,problems=generators.review_code('search',helper['code'])
-   if not ok:raise ValueError('API helper contract failed: '+'; '.join(problems))
+   if not ok:raise ValueError(generators.helper_contract_message('API helper contract','API recommendations',problems))
    if 'helper_drafts' in raw and pick.get('selected',True):raw['helper_drafts']['search_api_'+str(i+1)]=copy.deepcopy(helper)
   if activate_sources and 'sources' in raw and pick.get('selected',True) and not pick.get('key_required',True):
    info=next((x for x in PAGES.values() if x['page']==pick.get('provider_page')),None)
