@@ -167,6 +167,27 @@ async function api(path, body) {
   return d;
 }
 function centerToast(t) { const m = document.querySelector(".main"); if (m) { const r = m.getBoundingClientRect(); t.style.left = (r.left + r.width / 2) + "px"; } return t; }
+// A chat id the server no longer knows means the workspace was reset under this
+// page, which is what a free host restart does. It is not transient, so it must
+// never be offered as something to retry.
+function isChatGone(message) { return /chat not found/i.test(String(message || "")); }
+function chatGoneNote() {
+  return el("div", { class: "chat-gone-note", role: "status" },
+    el("p", { text: "This chat is no longer saved. The demo restarted and cleared its chats, so what you see below is a read-only copy." }),
+    el("p", { text: "Your question is still in the box. Start a new chat and send it there." }));
+}
+function chatGoneTarget() {
+  // The thread renders its turns inside .wrap; put the note where the turns live.
+  const th = $("#thread");
+  return th ? (th.querySelector(".wrap") || th) : null;
+}
+function markChatGone() {
+  S.gone = true;
+  const th = $("#thread"), target = chatGoneTarget();
+  if (!th || !target) return;
+  th.classList.add("chat-gone");
+  if (!target.querySelector(".chat-gone-note")) { target.prepend(chatGoneNote()); th.scrollTop = 0; }
+}
 function toast(msg, actionLabel, action) {
   document.querySelectorAll(".toast").forEach(x=>x.dismissNotice ? x.dismissNotice() : x.remove());
   const message=el("span",{class:"toast-message",text:msg});
@@ -569,7 +590,7 @@ function drawThread(resetScroll = false) {
     w.append(heroView()); const recent = recentQuestions(); if (recent) w.append(recent);
   } else { if (PREVIEW) w.append(heroView()); S.turns.forEach((t, i) => w.append(...turnView(t, S.turns[i - 1]))); if (PREVIEW) w.append(chartCard()); }
   { const rows = [...w.querySelectorAll(".row")], same = th.dataset.chat === String(S.chat), prev = same ? +th.dataset.n || 0 : 0; rows.forEach((r, i) => { if (i >= prev) r.classList.add("fresh"); }); th.dataset.chat = String(S.chat); th.dataset.n = rows.length; }
-  th.append(w); th.scrollTop = PREVIEW || !S.turns.length ? 0 : (keep ? priorScroll : th.scrollHeight);
+  th.append(w); if (S.gone) { th.classList.add("chat-gone"); const goneTarget = w.querySelector(".chat-gone-note") ? null : w; if (goneTarget) { goneTarget.prepend(chatGoneNote()); priorScroll = 0; keep = false; } } th.scrollTop = S.gone && th.querySelector(".chat-gone-note") ? 0 : (PREVIEW || !S.turns.length ? 0 : (keep ? priorScroll : th.scrollHeight));
   $("#pills").replaceChildren(); syncLatest();
 }
 
@@ -660,7 +681,7 @@ async function openTopic(id) {
   S.chat = S.turns.length ? S.turns[S.turns.length - 1].chat : null;
   $("#chatTitle").textContent = "Conversation"; $("#app").classList.remove("menu-open", "src"); closeSources(); drawThread(true); loadList(); $("#q").focus();
 }
-async function newChat() { if (!(await confirmTemporaryExit())) return; S.view = "chat"; setTemp(false); loadSuggestions(); S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("src", "menu-open"); drawThread(); loadList(); $("#q").focus(); }
+async function newChat() { if (!(await confirmTemporaryExit())) return; S.view = "chat"; setTemp(false); loadSuggestions(); S.gone = false; S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("src", "menu-open"); drawThread(); loadList(); $("#q").focus(); }
 
 let aborter = null;
 async function stream(body, onEvent) {
@@ -727,7 +748,8 @@ async function send() {
     S.turns.push(result);
     if (S.turns.length === 1 && !S.temp) $("#chatTitle").textContent = chatTitleFrom(q);
   } else {
-    toast((err || "Something went wrong").replace(/[.?!]+$/, "") + ".", "Retry", async () => { if(S.busy)throw Error("Wait for the current answer or stop it first."); if($("#q").value.trim() && $("#q").value.trim()!==q)throw Error("Your new draft is still here. Send or clear it before retrying the earlier question."); $("#q").value=q;await send(); });
+    if (isChatGone(err)) { markChatGone(); if (!$("#q").value.trim()) { $("#q").value=q; autosize(); } toast("This chat is gone. The demo restarted and cleared its saved chats. Start a new chat to keep going.", "New chat", () => newChat()); }
+    else toast((err || "Something went wrong").replace(/[.?!]+$/, "") + ".", "Retry", async () => { if(S.busy)throw Error("Wait for the current answer or stop it first."); if($("#q").value.trim() && $("#q").value.trim()!==q)throw Error("Your new draft is still here. Send or clear it before retrying the earlier question."); $("#q").value=q;await send(); });
   }
   status.dataset.state=result?"done":"error"; status.textContent = result ? (result.model_status === "output_limit" ? "Incomplete answer: output limit reached" : "Reply ready") : ""; status.hidden = !result; setTimeout(() => { if (!S.busy && result?.model_status !== "output_limit") status.hidden = true; }, 2500);
   const readingEarlier = th.scrollHeight - th.scrollTop - th.clientHeight > 100;
@@ -888,7 +910,14 @@ async function init() {
   $("#hint").textContent = "Answers cite their sources. Check important facts.";
   $("#q").addEventListener("input", autosize);
   $("#q").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
-  $("#exportChat").addEventListener("click", () => S.chat && S.turns.length ? download("/api/export?chat=" + S.chat, "chat.md") : toast("Nothing to export yet"));
+  $("#exportChat").addEventListener("click", async () => {
+    if (!S.chat || !S.turns.length) return toast("Nothing to export yet");
+    const headers = S.token ? { Authorization: "Bearer " + S.token } : {};
+    let r; try { r = await fetch("/api/export?chat=" + S.chat, { headers }); } catch (_) { return toast("Could not reach the app, so nothing was exported."); }
+    if (r.status === 404) { markChatGone(); return toast("This chat is no longer on the server, so there is nothing to export.", "New chat", () => newChat()); }
+    if (!r.ok) { const failure = await r.json().catch(() => ({})); return toast(typeof failure.error === "string" ? failure.error : "Download failed"); }
+    const a = el("a", { href: URL.createObjectURL(await r.blob()), download: "chat.md" }); a.click();
+  });
   $("#q").addEventListener("input", rdy); rdy(); $("#send").addEventListener("click", () => (S.busy ? aborter && aborter.abort() : send())); $("#newChat").addEventListener("click", newChat);
   const sidebarOverlay = () => matchMedia("(max-width:860px)").matches || document.documentElement.dataset.sidebar === "hidden";
   const syncSidebar = () => {
