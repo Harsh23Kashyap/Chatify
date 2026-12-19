@@ -647,9 +647,12 @@ class GalleryFeaturedBuildCta(unittest.TestCase):
     def tearDownClass(cls):
         cls.proc.terminate(); cls.proc.wait()
 
-    def get(self, path):
+    def get(self, path, cookie=None, method=None, body=None):
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request("http://127.0.0.1:%d%s" % (self.port, path), data=data, method=method,
+                                     headers=({'Cookie': 'cc_visitor=' + cookie} if cookie else {}))
         try:
-            r = urllib.request.urlopen("http://127.0.0.1:%d%s" % (self.port, path), timeout=10)
+            r = urllib.request.urlopen(req, timeout=10)
             return r.status, r.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
             return e.code, e.read().decode("utf-8", "replace")
@@ -663,9 +666,20 @@ class GalleryFeaturedBuildCta(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn('This shared app is read-only', settings)
         self.assertNotIn('settingstop.js', settings)
+        # The build page is the builder now: it offers a visitor their own app,
+        # and carries none of the shared configuration editor.
         status, body = self.get('/alpha/build.html')
-        self.assertEqual(status,200);self.assertIn('This shared app is read-only',body)
-        status, body = self.get('/alpha/api/settings')
+        self.assertEqual(status,200)
+        self.assertIn('id="buildBrief"', body)
+        self.assertNotIn('settingstop.js', body)
+        self.assertNotIn('api/configuration-state', body)
+        # The security property: the shared settings are readable, never writable.
+        status, body = self.get('/alpha/api/settings', cookie='a'*32)
+        self.assertEqual(status,200)
+        view=json.loads(body)
+        self.assertFalse(view['can_edit'])
+        self.assertTrue(view['can_build'])
+        status, body = self.get('/alpha/api/settings', cookie='a'*32, method='POST', body={'settings':{'model':'must-not-save'}})
         self.assertEqual(status,403)
 
 
@@ -693,11 +707,33 @@ class GalleryContainmentContract(GalleryWorkspaceHandoff):
         self.assert_denied_unchanged('nerds/load', {'token':'no-ticket'})
     def test_shared_python_import_blocked_without_execution(self):
         self.assert_denied_unchanged('nerds/review', {'name':'codeapp.zip','data':'invalid-is-never-parsed'})
-    def test_shared_build_save_launch_blocked_before_write(self):
-        for path,body in [('settings/build/review',{'yaml':GUEST_YAML}),('settings/build/save',{'ticket':'no-ticket','confirmed':True}),('settings/build/launch',{'ticket':'no-ticket'})]:
-            self.assert_denied_unchanged(path,body)
-    def test_shared_nested_bootstrap_and_management_blocked(self):
-        for path in ('nerds/load','nerds/recover','nerds/stop','nerds/remove'):
+    def test_shared_build_save_launch_never_writes_shared_state(self):
+        # A visitor may build, but no build call may change the shared app or
+        # start anything from a ticket it did not earn.
+        from pathlib import Path
+        root = Path(self.base)
+        def snapshot():
+            return {str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*') if p.is_file() and p.suffix not in ('.db', '.db-wal', '.db-shm')}
+        before = snapshot()
+        status, text, _ = self.req('POST', '/alpha/api/settings/build/review', cookie='a'*32, body={'yaml':GUEST_YAML,'sections':['app','provider','sources']}, accept='application/json')
+        self.assertEqual(status, 200, text[:300])
+        for path in ('settings/build/save', 'settings/build/launch'):
+            status, text, _ = self.req('POST', '/alpha/api/' + path, cookie='a'*32, body={'ticket':'no-ticket','confirmed':True}, accept='application/json')
+            self.assertNotEqual(status, 200, path + ' ' + text[:200])
+            self.assertNotIn('read-only', json.loads(text).get('error','') if text.strip().startswith('{') else '')
+        self.assertEqual(snapshot(), before)
+    def test_shared_nested_bootstrap_blocked_and_management_cannot_touch_shared_state(self):
+        # Importing a bundle stays owner-only.
+        for path in ('nerds/load','nerds/recover'):
             self.assert_denied_unchanged(path,{'id':'nerd-existing','token':'no-ticket','confirmed':True})
+        # Stopping or removing only ever reaches the caller's own workspaces:
+        # an id the caller does not own is refused and nothing on disk changes.
+        from pathlib import Path
+        root = Path(self.base)
+        before = {str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*') if p.is_file() and p.suffix not in ('.db', '.db-wal', '.db-shm')}
+        for path in ('nerds/stop','nerds/remove'):
+            status, text, _ = self.req('POST', '/alpha/api/' + path, cookie='a'*32, body={'id':'nerd-existing','confirmed':True}, accept='application/json')
+            self.assertNotEqual(status, 200, path + ' ' + text[:200])
+        self.assertEqual({str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*') if p.is_file() and p.suffix not in ('.db', '.db-wal', '.db-shm')}, before)
         status,text,_=self.req('GET','/alpha/settings.html',cookie='a'*32)
         self.assertEqual(status,200);self.assertIn('This shared app is read-only',text)
