@@ -208,6 +208,10 @@ class NerdLoader:
     if os.environ.get('CHATIFY_GALLERY_REGISTER'):child_env['CHATIFY_GALLERY_REGISTER']=os.environ['CHATIFY_GALLERY_REGISTER']
     if os.environ.get('CHATIFY_GALLERY_TOKEN'):child_env['CHATIFY_GALLERY_TOKEN']=os.environ['CHATIFY_GALLERY_TOKEN']
    child_env['CHATIFY_NERD_SLUG']=slug
+   # The guest workspace knows which visitor launched it, so a configuration
+   # edit inside it is authorized by that visitor and not by the proxy's
+   # loopback peer address alone.
+   if hosted and owner:child_env['CHATIFY_OWNER']=owner
    child_env['CHATIFY_NERD_DEPTH']=str(depth+1)
   with self.lock:
    if sum(p.poll() is None for p in self.children)>=_nerd_limit():
