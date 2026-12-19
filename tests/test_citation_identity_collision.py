@@ -67,7 +67,7 @@ class CitationIdentityCollision(unittest.TestCase):
                 for turn in (result, saved):
                     self.assertEqual(turn['ledger'], [])
                     self.assertNotIn('Invented claim.', turn['answer'])
-                    self.assertIn('No recommendation is provided', turn['answer'])
+                    self.assertIn('I could not verify an answer from the retrieved sources', turn['answer'])
                     self.assertIn('unsupported answer was withheld', turn['answer'])
                     self.assertEqual(turn['evidence'][0]['id'], 'real-study')
                     self.assertEqual(turn['evidence'][0]['n'], 2)
