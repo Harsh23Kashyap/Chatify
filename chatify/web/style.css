@@ -179,6 +179,9 @@ html.preview #thread{scroll-padding-top:72px}html.preview .bar{background:var(--
 
 .more{position:relative;display:inline-block}.more[open]{z-index:60}.more summary{list-style:none;cursor:pointer}.more summary::-webkit-details-marker{display:none}
 .more-box{position:absolute;left:0;bottom:calc(100% + 6px);z-index:60;min-width:150px;background:var(--paper);border:1px solid var(--line);border-radius:calc(10px*var(--rs,1));box-shadow:0 8px 24px rgba(0,0,0,.12);padding:4px;display:flex;flex-direction:column}
+/* A no-evidence answer greys its text; the menu inside it holds real actions. */
+.bubble.none .more-box,.bubble.none .more-box .chip{color:var(--ink)}
+.more-box.inline{position:static;left:auto;top:auto;bottom:auto;max-height:none;overflow:visible;margin-top:6px;min-width:0;align-self:flex-start;box-shadow:none}
 .more-box .chip{border:0;background:transparent;text-align:left;border-radius:calc(7px*var(--rs,1));padding:8px 10px}.more-box .chip:hover{background:var(--soft)}.more-box .chip.del{color:var(--danger)}
 .chip.del{border-color:var(--line)}
 .bar select{min-width:128px;padding-right:30px;text-overflow:ellipsis}.bar .title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
