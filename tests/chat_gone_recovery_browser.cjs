@@ -75,6 +75,9 @@ const stop = (proc) => { try { process.kill(-proc.pid, 'SIGTERM'); } catch (_) {
     assert.ok(/Chatify/.test(stillThere), 'the previous answer has to stay on screen');
     const spent = await p.locator('#thread').evaluate((n) => getComputedStyle(n).getPropertyValue('--x') !== null && n.classList.contains('chat-gone'));
     assert.ok(spent, 'the thread has to carry the spent state');
+    // A saved row that cannot open is the same dead end one click later.
+    await p.waitForFunction(() => document.querySelectorAll('#list .item').length === 0, null, { timeout: 10000 });
+    assert.strictEqual(await p.locator('#list .item').count(), 0, 'the saved list must not keep rows for chats the server no longer has');
 
     await p.screenshot({ path: '/downloads/chatify-chat-gone-state.png' });
 
