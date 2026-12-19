@@ -7,7 +7,7 @@ from chatify.store import Store
 EV=[{'n':1,'id':'event','title':'USGS event','text':'USGS event. Magnitude 4.6. Depth 103.682 km.','year':'2026','url':'fixture:usgs'}]
 class NoCitations(unittest.TestCase):
  def engine(self,output,store=None):
-  e=Engine(schema.validate({'provider':{'type':'openai','model':'gpt-4o-mini'},'memory':{'enabled':False},'prompt':{'model_followups':False,'revise':False},'sources':[]}),store or Store(':memory:'));e._llm_on=lambda key:False;e.provider=Mock();e.provider.complete.return_value=output;e.provider.stream.return_value=iter([output[:20],output[20:]]);e.followups=lambda *a:[];e.retrieve=lambda *a,**kw:(EV,{});e.filter_relevant=lambda q,x:x;return e
+  e=Engine(schema.validate({'provider':{'type':'openai','model':'gpt-4o-mini'},'memory':{'enabled':False},'prompt':{'model_followups':False,'revise':False},'sources':[]}),store or Store(':memory:'));e._llm_on=lambda key:False;e.provider=Mock();e.provider.complete.return_value=output;e.provider.stream.side_effect=lambda *a,**k: iter([output[:20],output[20:]]);e.followups=lambda *a:[];e.retrieve=lambda *a,**kw:(EV,{});e.filter_relevant=lambda q,x:x;return e
  def run_answer(self,e,stream):
   c=e.store.new_chat('u')
   if stream:
@@ -21,7 +21,11 @@ class NoCitations(unittest.TestCase):
     with self.subTest(stream=stream,output=output):
      e=self.engine(output)
      with patch.object(e,'_fix',side_effect=AssertionError('No repair/model call after no citations')),patch.object(e,'check_support',side_effect=AssertionError('No semantic support claim for withheld text')):r,tokens=self.run_answer(e,stream)
-     self.assertIn('model answer was withheld',r['answer']);self.assertEqual(r['model_status'],'invalid_answer');self.assertEqual(tokens,r['answer']);self.assertEqual(r['evidence'],[]);self.assertEqual(r['ledger'],[]);self.assertFalse(r['answer_verified']);self.assertEqual(e.store.turn('u',r['id'])['answer'],r['answer']);self.assertEqual(e.provider.stream.call_count+e.provider.complete.call_count,1)
+     self.assertIn('model answer was withheld',r['answer']);self.assertEqual(r['model_status'],'invalid_answer');self.assertEqual(tokens,r['answer']);self.assertEqual(r['evidence'],[]);self.assertEqual(r['ledger'],[]);self.assertFalse(r['answer_verified']);self.assertEqual(e.store.turn('u',r['id'])['answer'],r['answer']);# One silent retry with identical instructions is allowed; nothing more.
+     total=e.provider.stream.call_count+e.provider.complete.call_count
+     self.assertEqual(total,2,'exactly one silent retry, never a third attempt')
+     for calls in (e.provider.stream.call_args_list,e.provider.complete.call_args_list):
+      if len(calls)==2:self.assertEqual(calls[0].args,calls[1].args,'the retry must repeat the same instructions, never add citation coaching')
  def test_cited_answer_preserved(self):
   output='USGS event magnitude was 4.6. [1]'
   for stream in (False,True):
