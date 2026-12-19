@@ -434,9 +434,40 @@ function turnView(t, prev) {
 function positionAnswerMore(d) {
   if(!d.open)return;
   const box=d.querySelector('.more-box'),summary=d.querySelector('summary'),thread=d.closest('.thread');if(!box||!thread)return;
+  box.classList.remove('inline');
   const bounds=thread.getBoundingClientRect(),r=summary.getBoundingClientRect(),above=Math.max(0,r.top-bounds.top-22),below=Math.max(0,bounds.bottom-r.bottom-22),up=above>=box.scrollHeight||above>=below;
-  box.style.maxHeight=Math.max(44,up?above:below)+'px';box.style.overflowY='auto';box.style.boxSizing='border-box';box.style.bottom=up?'calc(100% + 6px)':'auto';box.style.top=up?'auto':'calc(100% + 6px)';
-  box.style.left='0px';const br=box.getBoundingClientRect();box.style.left=Math.min(0,bounds.right-8-br.right)+'px';
+  const place=(dir)=>{
+    box.style.maxHeight=Math.max(44,dir==='up'?above:below)+'px';box.style.overflowY='auto';box.style.boxSizing='border-box';
+    box.style.bottom=dir==='up'?'calc(100% + 6px)':'auto';box.style.top=dir==='up'?'auto':'calc(100% + 6px)';
+    box.style.left='0px';const br=box.getBoundingClientRect();box.style.left=Math.min(0,bounds.right-8-br.right)+'px';
+    return box.getBoundingClientRect();
+  };
+  // The recovery links and the suggestions are what a reader uses when the answer
+  // gave them nothing, so the menu must never sit on top of them: try the other
+  // side, and if that covers them too, open in the flow of the answer instead.
+  const bubble=d.closest('.bubble.bb')||d.closest('.bubble')||d.parentElement;
+  const keep=[...bubble.querySelectorAll('.nf-tips,.fu')];
+  const hits=(q)=>keep.some(x=>{const k=x.getBoundingClientRect();return !(q.bottom<=k.top||k.bottom<=q.top||q.right<=k.left||k.right<=q.left)});
+  const need=box.scrollHeight,spaceUp=above,spaceDown=below;
+  const fits=(dir)=>(dir==='up'?spaceUp:spaceDown)>=need;
+  // The recovery links and the suggestions are what a reader uses when the answer
+  // gave them nothing, so the menu must not sit on top of them. A recovery block
+  // above the trigger rules out opening upward; if neither side has room for the
+  // whole menu, open it in the flow of the answer instead of squeezing it.
+  const blocked=keep.some(x=>x.getBoundingClientRect().bottom<=r.top+2);
+  let dir=blocked?'down':(up?'up':'down');
+  const inline=()=>{box.classList.add('inline');box.style.cssText='';requestAnimationFrame(()=>{
+    if(!d.open)return;
+    // Keep the opened menu inside the visible thread rather than below the fold.
+    // The composer is pinned over the bottom of the thread, so the visible band
+    // ends where the composer starts, not where the thread box does.
+    const tb=thread.getBoundingClientRect(),bb=box.getBoundingClientRect();
+    const bar=document.querySelector('.composer');const limit=bar?Math.min(tb.bottom,bar.getBoundingClientRect().top):tb.bottom;
+    if(bb.bottom>limit)thread.scrollTop+=Math.ceil(bb.bottom-limit)+8;
+    else if(bb.top<tb.top)thread.scrollTop-=Math.ceil(tb.top-bb.top)+8;
+  });};
+  if(!fits(dir)){const other=dir==='up'?'down':'up';if(fits(other)&&!(other==='up'&&blocked))dir=other;else{inline();return;}}
+  if(hits(place(dir)))inline();
 }
 window.addEventListener('resize',()=>document.querySelectorAll('.more[open]').forEach(positionAnswerMore));
 document.addEventListener('scroll',e=>{if(e.target.classList?.contains('thread'))e.target.querySelectorAll('.more[open]').forEach(positionAnswerMore)},true);
