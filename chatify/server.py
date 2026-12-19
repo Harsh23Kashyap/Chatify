@@ -1058,6 +1058,11 @@ def make_handler(cfg, engine):
                 if not name or not text.strip() or len(text) > 150_000:
                     raise ValueError("Upload needs a name and text up to 150,000 characters")
                 engine._cache.clear(); return self._send(200, {"id": store.add_upload(o, name, text)})
+            if path == "/api/remove-upload" and method == "POST":
+                upload = str(b.get("id", "")).strip()
+                if not upload: raise ValueError("Choose an added source to remove")
+                engine._cache.clear(); store.delete_upload(o, upload)
+                return self._send(200, {"ok": True, "uploads": [{"id": u["id"], "name": u["name"], "chars": len(u["text"])} for u in store.uploads(o)]})
             if path == "/api/upload-file" and method == "POST":
                 from . import fileread
                 name = str(b.get("name", "document")).strip()[:120] or "document"
