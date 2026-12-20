@@ -319,6 +319,23 @@
           "type": "boolean"
         }
       }
+    },
+    "agent": {
+      "type": "object",
+      "description": "Optional agent mode. Off by default. When on, a compound question is split into focused sub-questions that are each searched, in addition to the whole question.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "max_subquestions": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "default": 3
+        }
+      },
+      "additionalProperties": false
     }
   }
 }

@@ -46,7 +46,27 @@ jobs:
         env:
           PLAYWRIGHT_MODULE: /tmp/cc-ui-tools/node_modules/playwright-core
           PYTHONUNBUFFERED: '1'
-        run: python tests/ci/browser_suite.py --shard ${{ matrix.shard }} --shards 12
+        run: |
+          set -o pipefail
+          python tests/ci/browser_suite.py --shard ${{ matrix.shard }} --shards 12 2>&1 | tee /tmp/chatify-suite.log
+      - name: Publish the failing cases for this shard
+        if: always()
+        run: |
+          test -f /tmp/chatify-suite.log || exit 0
+          {
+            echo "### Offline browser shard ${{ matrix.shard }} of 12"
+            echo '```'
+            grep -E '^CASE .* FAIL' /tmp/chatify-suite.log || echo 'no failing case recorded'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the case log for this shard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-case-log-shard-${{ matrix.shard }}
+          path: /tmp/chatify-suite.log
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Owner build reload recovery contract
         if: matrix.shard == 0
         env:
