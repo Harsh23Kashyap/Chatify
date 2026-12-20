@@ -20,15 +20,16 @@ class ShorterIsShorter(unittest.TestCase):
         e = Engine(schema.validate({}), Store(":memory:"))
         s = e.prompt("Why does Mars look red?", [], "quick", [], "")[0]["content"]
         for phrase in ("This is a Shorter answer", "never restate the question",
-                       "at most 60 words", "Drop the list", "single most important supporting fact"):
+                       "90 words", "Drop the list", "single most important supporting fact"):
             self.assertIn(phrase, s)
         self.assertNotIn("at most 120 words", s)
+        self.assertNotIn("60 words", s)
 
     def test_standard_prompt_is_not_forced_short(self):
         e = Engine(schema.validate({}), Store(":memory:"))
         s = e.prompt("Why does Mars look red?", [], "standard", [], "")[0]["content"]
         self.assertNotIn("This is a Shorter answer", s)
-        self.assertNotIn("at most 60 words", s)
+        self.assertNotIn("90 words", s)
 
     def test_explicit_word_count_still_wins_over_quick(self):
         self.assertFalse(concise_request("Explain the Mars colour in 300 words.", "quick"))
@@ -37,7 +38,7 @@ class ShorterIsShorter(unittest.TestCase):
         e = Engine(schema.validate({}), Store(":memory:"))
         for text in (e.answer_constraints("Why does Mars look red?", "quick"),
                      e.response_length_constraints("Why does Mars look red?", "quick")):
-            self.assertIn("60 words", text)
+            self.assertIn("90 words", text)
 
 
 if __name__ == "__main__":
