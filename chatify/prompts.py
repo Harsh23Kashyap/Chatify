@@ -54,6 +54,9 @@ STAGES = {
         "default": ("You verify an answer against its evidence. Each evidence passage has a number in square brackets.\n"
                     "If every claim in the answer is supported by the evidence, reply with exactly OK.\n"
                     "Otherwise reply with UNSUPPORTED followed by a colon and a short list of the claims that the evidence does not support. "
+                    "A claim that asserts the opposite of what its cited passage says is not supported, even when the citation number is "
+                    "valid: if the passage says an event happened and the answer says it has not, or the passage gives a date or a status "
+                    "and the answer states a different one, report that claim.\n"
                     "Do not rewrite the answer."),
     },
     "revise": {
