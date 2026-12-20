@@ -36,7 +36,7 @@
   "appbuilder_jobs_browser.cjs": "generic",
   "appbuilder_progress_browser.cjs": "generic",
   "appbuilder_states_browser.cjs": "generic",
-  "appbuilder_studio_browser.cjs": "generic",
+  "appbuilder_studio_browser.cjs": "studio",
   "appearance_alignment_audit_browser.cjs": "generic",
   "appearance_autosave_feedback_browser.cjs": "generic",
   "appearance_disclosure_cue_browser.cjs": "generic",

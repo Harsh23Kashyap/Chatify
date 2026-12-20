@@ -1,0 +1,32 @@
+# Fixture for the builder studio contract: a real provider and model, so the page
+# and the saved configuration agree and the leave prompt can be tested honestly.
+# Every build endpoint is routed in the contract, so nothing here reaches a model.
+app:
+  id: studio-fixture
+  title: Studio fixture
+  tagline: Builder studio contract fixture
+  examples:
+    - What is here?
+provider:
+  type: openai
+  model: gpt-4o-mini
+  api_key_env: FIXTURE_KEY
+  base_url: ''
+  temperature: 0.2
+  max_output_tokens: 4096
+sources:
+  - id: docs
+    type: local_files
+    label: Fixture docs
+    path: docs
+retrieval:
+  top_k: 6
+  query_rewrite: false
+prompt:
+  system: Answer from the numbered passages.
+memory:
+  enabled: false
+storage:
+  path: data/state.db
+server:
+  public: false
