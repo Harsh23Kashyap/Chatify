@@ -571,7 +571,15 @@ async function probeYourApp(ws) {
   $("#checkResults").replaceChildren();
 }
 $("#iterSources").addEventListener("click", () => goStep(0));
-$("#iterBuilder").addEventListener("click", () => { location.href = BASE + "/settings.html?parent=1"; });
+// The full builder for this draft is the workspace's own Configuration. On the
+// shared demo the parent app's Configuration is read-only, so sending the
+// visitor there read as a broken link (live report 2026-12-21, Step 5), while
+// the neighbouring "Change how it answers" link opened the right workspace.
+function fullBuilderUrl() {
+  const ws = state.workspace;
+  return (ws && ws.url ? String(ws.url).replace(/\/$/, "") : BASE) + "/settings.html?parent=1";
+}
+$("#iterBuilder").addEventListener("click", () => { location.href = fullBuilderUrl(); });
 
 $("#checkSources").addEventListener("click", async () => {
   const btn = $("#checkSources"), busy = $("#checkBusy"), out = $("#checkResults");
