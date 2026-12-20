@@ -632,7 +632,27 @@ async function loadVersions() {
       list.append(row);
     });
     if (d.pending_restart) note.textContent = "Saved changes are waiting for a restart of this app.";
-  } catch (e) { list.replaceChildren(el("p", "build-note", "Could not load versions: " + e.message)); }
+  } catch (e) {
+    const msg = String((e && e.message) || "");
+    if (/read-only/i.test(msg)) {
+      // On the shared demo this panel asks a read-only app for a per-workspace store,
+      // so a 403 here is not a failure the reader can act on. Say where versions live.
+      const p = el("p", "build-note");
+      const ws = state.workspace;
+      if (ws && ws.url) {
+        p.append(document.createTextNode("Versions are saved in your app's workspace. Open the builder there to see and restore them: "));
+        const a = el("a", null, "Open versions in " + (ws.title || "your workspace"));
+        a.href = String(ws.url).replace(/\/$/, "") + "/build.html";
+        a.target = "_blank"; a.rel = "noopener";
+        p.append(a, document.createTextNode("."));
+      } else {
+        p.textContent = "Versions are saved in a workspace when you start one. Nothing has been saved for this app yet.";
+      }
+      list.replaceChildren(p);
+      return;
+    }
+    list.replaceChildren(el("p", "build-note", "Could not load versions: " + msg));
+  }
 }
 
 $("#toPublish").addEventListener("click", () => { goStep(5); });

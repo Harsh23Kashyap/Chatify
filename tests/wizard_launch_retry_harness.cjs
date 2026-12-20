@@ -35,7 +35,11 @@ global.fetch=async(url,opts={})=>{
  // mutation-order contract. Model their real GET payload without consuming a
  // save/launch scripted response; never hide default-clear POST mutations.
  if(String(url).endsWith('/api/settings/build/default')&&(!opts.method||opts.method==='GET'))return respond(true,{default:null});
- if(String(url).includes('/api/settings/versions'))return respond(true,{versions:[]}); // a read, not part of the mutation contract
+ if(String(url).includes('/api/settings/versions')){
+  // A read, not part of the mutation contract. The shared demo answers a read-only 403.
+  if(scenario.startsWith('versions-readonly'))return respond(false,{error:'Shared gallery configuration is read-only. Public chat remains available.'},403);
+  return respond(true,{versions:[]});
+ }
  if(/\/w\/[^/]+\/api\/config/.test(String(url))){
   // The step-5 liveness probe. Only this harness answers it deliberately.
   probes.push(String(url));
@@ -63,6 +67,11 @@ global.fetch=async(url,opts={})=>{
  if(scenario==='workspace-unavailable'||scenario==='workspace-live'){
   if(ep==='save')return respond(true,{launch_ticket:'L5'});
   if(ep==='launch'&&body.ticket==='L5')return respond(true,{workspace:'ws-5',title:'Garden',url:'/w/ws-5/'});
+  return respond(false,{error:'unexpected '+ep});
+ }
+ if(scenario.startsWith('versions-readonly')){
+  if(ep==='save')return respond(true,{launch_ticket:'L7'});
+  if(ep==='launch'&&body.ticket==='L7')return respond(true,{workspace:'ws-7',title:'Garden',url:'/w/ws-7/'});
   return respond(false,{error:'unexpected '+ep});
  }
  if(scenario==='base-prefixed-live'||scenario==='base-prefixed-dead'){
@@ -134,6 +143,24 @@ eval(src);
   assert.equal(qs('#yourappOpen').getAttribute('aria-disabled'),'true','the dead open link is marked unavailable');
   assert.equal(qs('#iterPrompts').href,'','the dead configuration link loses its href');
   assert(qs('#yourappSub').textContent.includes('not answering'),'the reader is told why: '+qs('#yourappSub').textContent);
+ }
+ if(scenario.startsWith('versions-readonly')){
+  if(scenario==='versions-readonly-workspace'){
+   await save.listeners.click();
+   await new Promise(r=>setTimeout(r,200));
+  }
+  await qs('#publishBack').listeners.click();
+  await new Promise(r=>setTimeout(r,150));
+  const box=qs('#versionList');const p=box.children[0];assert(p,'the versions panel rendered a message');
+  const flat=((p.textContent||'')+((p.children||[]).map(c=>(c.textContent||'')).join('')));
+  assert(!/read-only/i.test(flat),'the shared-gallery sentence is not printed in the builder: '+flat);
+  if(scenario==='versions-readonly-workspace'){
+   const link=(p.children||[]).find(c=>c.href);
+   assert(link,'a link to the workspace builder is offered: '+flat);
+   assert.equal(link.href,'/w/ws-7/build.html','the link opens the builder inside the workspace');
+  } else {
+   assert.equal(p.textContent,'Versions are saved in a workspace when you start one. Nothing has been saved for this app yet.','the no-workspace wording is used when there is nothing to link to');
+  }
  }
  if(baseScenario){
   await save.listeners.click();
