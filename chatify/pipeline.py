@@ -771,7 +771,7 @@ class Engine:
         for r in rows:
             doc_date, doc_date_src = document_date(r["text"])
             for i, c in enumerate(chunks(r["text"])):
-                lf.docs.append({"title": r["name"], "text": c, "tok": tokens(r["name"] + " " + c), "id": "%s#%d" % (r["id"], i),
+                lf.docs.append({"title": r["name"], "document": r["name"], "text": c, "tok": tokens(r["name"] + " " + c), "id": "%s#%d" % (r["id"], i),
                                 "date": doc_date, "date_src": doc_date_src})
         import math
         n = len(lf.docs) or 1; df = {}
@@ -783,6 +783,7 @@ class Engine:
         found = lf.search(question, k or self.cfg["retrieval"]["top_k"])
         for item in found:
             item["url"] = origins.get(item["id"].rsplit("#", 1)[0], "")
+            item.setdefault("document", item["title"])
         return found
 
     def retrieval_limit(self, style="standard"):
@@ -834,7 +835,7 @@ class Engine:
         preserved = all((_gate_variants(w) & expanded_stems) for w in original_words)
         return out, preserved
 
-    def retrieve(self, question, source_ids=None, owner=None, scope=None, style="standard", _expandable=True):
+    def retrieve(self, question, source_ids=None, owner=None, scope=None, style="standard", _expandable=True, include_uploads=True):
         k = self.retrieval_limit(style)
         ids = [s for s in (list(self.connectors) if source_ids is None else source_ids) if s in self.connectors]
         ids = [sid for sid in ids if permissions.allowed(self.cfg,owner,sid)]
@@ -855,10 +856,16 @@ class Engine:
                     ids.remove(sid); refresh_errors[sid] = ("Source unavailable: %s" % exc)[:160]
                     self._cache.clear()
         upload_scope = bool(scope) and scope.get("source") == "uploads"
+        # A scope the reader picked must retrieve even when the request also
+        # carries an explicit configured-source list (the composer sends both);
+        # likewise an explicit "uploads" entry in that list means the uploads.
+        # A configured-source scope still excludes them, and temporary chats
+        # pass include_uploads=False so saved uploads stay unread there.
         extra = []
-        if source_ids is None and (not scope or upload_scope):
+        if include_uploads and permissions.allowed(self.cfg, owner, "uploads", (scope or {}).get("document") if upload_scope else None) and (
+                upload_scope or (not scope and (source_ids is None or "uploads" in source_ids))):
             extra = self._uploads_evidence(owner, question, k, document=(scope or {}).get("document") if upload_scope else None)
-        key = (json.dumps(self.cfg["sources"],sort_keys=True),json.dumps(scope, sort_keys=True), question.lower().strip(), k, tuple(sorted(ids)), owner if extra or permissions.restricted(self.cfg) else None, len(extra),
+        key = (json.dumps(self.cfg["sources"],sort_keys=True),json.dumps(scope, sort_keys=True), question.lower().strip(), k, tuple(sorted(ids)), owner if extra or permissions.restricted(self.cfg) else None, len(extra), include_uploads,
                tuple((sid, getattr(self.connectors[sid], "revision", "")) for sid in sorted(ids)))
         if key in self._cache and not refresh_errors:
             retrieval_diagnostic("retrieval", "memory_cache", evidence_count=len(self._cache[key][0]), error_count=len(self._cache[key][1]))
@@ -1081,10 +1088,18 @@ class Engine:
         return self.cfg["memory"].get("context_chars", 60000)
 
     def conversation_history(self, owner, chat, topic, question):
+        # Chat/topic creation is deferred until the turn is saved, so a
+        # first question arrives with chat and/or topic still None; there
+        # is no saved history to read yet (and the store cannot be queried
+        # for a topic that does not exist).
+        if not chat or not topic:
+            return []
         rows = self.store.history_turns(owner, chat, topic, " ".join(sorted(self._words(question))))
         return self.pack_history(rows, question, self.context_budget(), self.cfg["memory"]["recent_turns"])
 
     def conversation_summary(self, owner, chat, topic):
+        if not chat or not topic:
+            return ""
         # Topic summaries are shared across chats, so they are not safe answer context.
         # A chat-local summary is usable only while its exact source turns still exist.
         try:
@@ -1589,6 +1604,8 @@ class Engine:
 
     def simplification_evidence(self, owner, chat, topic, question, sources=None):
         """A pure rewording uses the last accepted passages, not a fresh search."""
+        if not chat or not topic:
+            return []
         pattern = r"(?:please\s+)?(?:explain|summari[sz]e|rephrase|make)\s+(?:(?:the|that|this)\s+)?(?:previous\s+)?(?:answer|explanation|response|that)(?:\s+(?:more\s+)?(?:simply|simpler|shorter))?(?:\s+(?:using|with|based on)\s+(?:only\s+)?(?:the\s+)?same\s+(?:cited\s+)?sources)?[.!?]*"
         returning = re.fullmatch(r"(?:please\s+)?return to (?:the )?earlier ([\w -]{3,160}?) (?:and )?(?:explain|summari[sz]e|rephrase) (?:it|that|the answer) (?:more )?(?:simply|simpler|shorter) using (?:the )?same (?:cited )?sources[.!?]*", question.strip(), re.I)
         if not returning and not re.fullmatch(pattern,question.strip(),re.I):
@@ -1616,6 +1633,7 @@ class Engine:
         Rejudge the earlier passages against the current question. This does not
         establish that new facts exist, or reuse across owner/topic/source scope.
         """
+        if not chat or not topic:return []
         target=re.match(r"(?:please\s+)?return to (?:our |the |earlier )*([\w -]{3,160}?) (?:comparison|discussion|answer)\b",question.strip(),re.I)
         if not target:return []
         terms={w for w in re.findall(r"[a-z]{3,}",target.group(1).lower()) if w not in self._STOP}
@@ -2031,15 +2049,17 @@ class Engine:
             standalone = self.standalone(q, history, summary)
             blocked = self.check_question(standalone, history)
             yield "progress", {"stage": "sources", "label": "Checking selected sources"}
-            evidence, errors = ([], []) if blocked else self.retrieve(standalone, list(self.connectors) if sources is None else sources, owner, scope, style)
+            evidence, errors = ([], []) if blocked else self.retrieve(standalone, list(self.connectors) if sources is None else sources, owner, scope, style, include_uploads=False)
         else:
-            self.store.chat(owner, chat)
+            # A brand-new chat/topic is only created when the turn is saved
+            # (below), so a stopped, disconnected or invalid first question
+            # leaves no empty "New chat" row or empty topic behind.
+            if chat:
+                self.store.chat(owner, chat)
             if topic:
                 self.store.topic(owner, topic)
-            elif not new_topic:
+            elif chat and not new_topic:
                 topic = self.store.last_topic(chat)
-            if not topic:
-                topic = self.store.new_topic(owner, q[:80])
             history = self.conversation_history(owner, chat, topic, q) if mem_on else []
             summary = self.conversation_summary(owner, chat, topic) if mem_on else ""
             if scope or permissions.restricted(self.cfg): history = []; summary = ""
@@ -2054,7 +2074,7 @@ class Engine:
             evidence, errors = (reused,{}) if reused else (([], []) if blocked else (self.retrieve(standalone, sources, owner, scope, style) if use_cache else self._fresh(standalone, sources, owner, scope, style)))
         yield "progress", {"stage": "ranking", "label": "Selecting relevant passages"}
         reuse_relevant=bool(reused) if not temporary else False
-        if not blocked and not reuse_relevant and not temporary and history and not new_topic and re.search(r"\b(those|these|that|same|above|previous)\b",q,re.I) and not scope and not permissions.restricted(self.cfg):
+        if not blocked and not reuse_relevant and not temporary and history and chat and topic and not new_topic and re.search(r"\b(those|these|that|same|above|previous)\b",q,re.I) and not scope and not permissions.restricted(self.cfg):
             eligible=set(self.store.history_ids(owner,chat,topic))
             previous=[t for t in self.store.turns(owner,chat) if t["id"] in eligible]
             if previous and previous[-1].get("evidence"):
@@ -2193,6 +2213,10 @@ class Engine:
         if temporary:
             tid = None
         else:
+            if not chat:
+                chat = self.store.new_chat(owner)
+            if not topic:
+                topic = self.store.new_topic(owner, q[:80])
             tid = self.store.add_turn(chat, topic, q, standalone, answer, evidence, ledger, style, source_errors=errors, model_status="output_limit" if isinstance(locals().get("provider_error"), providers.OutputLimitReached) else locals().get("model_status"))
             if blocked: self.store.save_state(owner, "reply-kind-" + tid, "question_refused")
             if scope: self.store.save_state(owner, "scope-" + tid, scope)
@@ -2213,13 +2237,12 @@ class Engine:
         q = str(question or "").strip()
         if not q or len(q) > 2000:
             raise ValueError("Question must be 1-2000 characters")
-        self.store.chat(owner, chat)
+        if chat:
+            self.store.chat(owner, chat)
         if topic:
             self.store.topic(owner, topic)
-        elif not new_topic:
+        elif chat and not new_topic:
             topic = self.store.last_topic(chat)
-        if not topic:
-            topic = self.store.new_topic(owner, q[:80])
         mem_on = self.cfg["memory"]["enabled"]
         history = self.conversation_history(owner, chat, topic, q) if mem_on else []
         summary = self.conversation_summary(owner, chat, topic) if mem_on else ""
@@ -2230,7 +2253,7 @@ class Engine:
         reused=self.simplification_evidence(owner,chat,topic,q,sources) if history and not new_topic and not blocked else []
         evidence, errors = (reused,{}) if reused else (([], {}) if blocked else (self.retrieve(standalone, sources, owner, style=style) if use_cache else self._fresh(standalone, sources, owner, style=style)))
         reuse_relevant=bool(reused)
-        if not blocked and not reuse_relevant and history and not new_topic and re.search(r"\b(those|these|that|same|above|previous)\b",q,re.I):
+        if not blocked and not reuse_relevant and history and chat and topic and not new_topic and re.search(r"\b(those|these|that|same|above|previous)\b",q,re.I):
             eligible=set(self.store.history_ids(owner,chat,topic))
             previous=[t for t in self.store.turns(owner,chat) if t["id"] in eligible]
             if previous and previous[-1].get("evidence"):
@@ -2342,6 +2365,10 @@ class Engine:
         if support_note: answer += "\n\n" + support_note
         app_note = schema.clean_answer_note(self.cfg["prompt"].get("answer_note"), self._selected_sources(sources))
         if evidence and not preview_only and app_note and app_note not in answer and "unsupported answer was withheld" not in (support_note or ""): answer += "\n\n" + app_note
+        if not chat:
+            chat = self.store.new_chat(owner)
+        if not topic:
+            topic = self.store.new_topic(owner, q[:80])
         tid = self.store.add_turn(chat, topic, q, standalone, answer, evidence, ledger, style, source_errors=errors, model_status="output_limit" if isinstance(locals().get("provider_error"), providers.OutputLimitReached) else locals().get("model_status"))
         if blocked: self.store.save_state(owner, "reply-kind-" + tid, "question_refused")
         if mem_on and not locals().get("weather_contract_used") and not isinstance(locals().get("provider_error"), providers.OutputLimitReached):
