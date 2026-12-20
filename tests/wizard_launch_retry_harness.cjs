@@ -3,17 +3,19 @@
 // Usage: node wizard_launch_retry_harness.cjs <retry-ticket|expired-review>
 const fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const scenario=process.argv[2]||'retry-ticket';
-const calls=[];let saveN=0;
+const calls=[],probes=[];let saveN=0;
 const elements=new Map();
-function mkEl(sel){return{sel,listeners:{},children:[],hidden:false,disabled:false,textContent:'',innerText:'',href:'',value:'',open:false,style:{},dataset:{},className:'',
+function mkEl(sel){return trackClasses({sel,listeners:{},children:[],hidden:false,disabled:false,textContent:'',innerText:'',href:'',value:'',open:false,style:{},dataset:{},className:'',attrs:{},classes:new Set(),
  addEventListener(t,f){this.listeners[t]=f},removeEventListener(){},append(...c){this.children.push(...c)},replaceChildren(...c){this.children=c},appendChild(c){this.children.push(c)},
- setAttribute(){},removeAttribute(){},getAttribute(){return null},classList:{add(){},remove(){},toggle(){},contains(){return false}},querySelector(){return mkEl('q')},querySelectorAll(){return[]},
- click(){},focus(){},blur(){},scrollIntoView(){},closest(){return null},remove(){},dispatchEvent(){return true}};}
+ setAttribute(k,v){this.attrs[k]=String(v);if(k==='href')this.href=String(v)},removeAttribute(k){delete this.attrs[k];if(k==='href')this.href=''},getAttribute(k){return Object.prototype.hasOwnProperty.call(this.attrs,k)?this.attrs[k]:null},
+ classList:{add(){},remove(){},toggle(){},contains(){return false}},querySelector(){return mkEl('q')},querySelectorAll(){return[]},
+ click(){},focus(){},blur(){},scrollIntoView(){},closest(){return null},remove(){},dispatchEvent(){return true}});}
 function qs(sel){if(!elements.has(sel))elements.set(sel,mkEl(sel));return elements.get(sel);}
+function trackClasses(node){node.classes=new Set();node.classList={add:(...c)=>c.forEach(x=>node.classes.add(x)),remove:(...c)=>c.forEach(x=>node.classes.delete(x)),toggle(){},contains:c=>node.classes.has(c)};return node;}
 global.window=global;
 global.addEventListener=()=>{};
 global.removeEventListener=()=>{};
-global.document={getElementById:()=>null,querySelector:qs,querySelectorAll:sel=>/build-step$|build-screen/.test(sel)?Array.from({length:6},()=>mkEl(sel)):[] ,createElement:t=>mkEl(t),addEventListener(){},removeEventListener(){},body:mkEl('body'),documentElement:mkEl('html'),hidden:false,visibilityState:'visible'};
+global.document={getElementById:()=>null,querySelector:qs,querySelectorAll:sel=>/build-step$|build-screen/.test(sel)?Array.from({length:6},()=>mkEl(sel)):[] ,createElement:t=>mkEl(t),createTextNode:t=>({nodeValue:String(t),textContent:String(t)}),addEventListener(){},removeEventListener(){},body:mkEl('body'),documentElement:mkEl('html'),hidden:false,visibilityState:'visible'};
 global.localStorage={getItem:()=>null,setItem(){},removeItem(){}};
 global.sessionStorage={_d:{},getItem(k){return this._d[k]||null},setItem(k,v){this._d[k]=v},removeItem(k){delete this._d[k]}};
 global.location={href:'',hash:'',reload(){}};
@@ -30,6 +32,12 @@ global.fetch=async(url,opts={})=>{
  // mutation-order contract. Model their real GET payload without consuming a
  // save/launch scripted response; never hide default-clear POST mutations.
  if(String(url).endsWith('/api/settings/build/default')&&(!opts.method||opts.method==='GET'))return respond(true,{default:null});
+ if(String(url).includes('/api/settings/versions'))return respond(true,{versions:[]}); // a read, not part of the mutation contract
+ if(/\/w\/[^/]+\/api\/config/.test(String(url))){
+  // The step-5 liveness probe. Only this harness answers it deliberately.
+  probes.push(String(url));
+  return scenario==='workspace-unavailable'?respond(false,{error:'not found'},404):respond(true,{});
+ }
  calls.push({url:String(url),body});
  if(!String(url).includes('/api/settings/build/'))return respond(true,{});
  const ep=String(url).split('/api/settings/build/')[1];
@@ -48,6 +56,11 @@ global.fetch=async(url,opts={})=>{
   if(ep==='start')return respond(true,{id:'cccccccccccccccccccccccccccccccc',state:'running',calls:1,completed:0,total:30,parts:[]});
   if(ep==='job')return respond(true,{id:'cccccccccccccccccccccccccccccccc',state:'running',calls:1,completed:0,total:30,parts:[]});
   return respond(true,{});
+ }
+ if(scenario==='workspace-unavailable'||scenario==='workspace-live'){
+  if(ep==='save')return respond(true,{launch_ticket:'L5'});
+  if(ep==='launch'&&body.ticket==='L5')return respond(true,{workspace:'ws-5',title:'Garden',url:'/w/ws-5/'});
+  return respond(false,{error:'unexpected '+ep});
  }
  if(scenario==='expired-review'){
   if(ep==='save'){saveN++;if(saveN===1)return respond(false,{error:'Review expired or unavailable'});}
@@ -101,6 +114,24 @@ eval(src);
   await new Promise(r=>setTimeout(r,50));
   assert.equal(calls.filter(c=>c.url.endsWith('/review')).length,2,'return re-opens the review without a rebuild');
   assert.equal(calls.filter(c=>c.url.endsWith('/start')).length,0,'no new model build started');
+ }
+ if(scenario==='workspace-unavailable'){
+  await save.listeners.click();
+  await new Promise(r=>setTimeout(r,400));
+  assert.equal(probes.length,1,'the workspace is probed once: '+JSON.stringify(probes));
+  assert.equal(qs('#yourappTitle').textContent,'Garden is not available','a workspace that does not answer is not called running');
+  assert.equal(qs('#yourappOpen').href,'','the dead open link loses its href');
+  assert.equal(qs('#yourappOpen').getAttribute('aria-disabled'),'true','the dead open link is marked unavailable');
+  assert.equal(qs('#iterPrompts').href,'','the dead configuration link loses its href');
+  assert(qs('#yourappSub').textContent.includes('not answering'),'the reader is told why: '+qs('#yourappSub').textContent);
+ }
+ if(scenario==='workspace-live'){
+  await save.listeners.click();
+  await new Promise(r=>setTimeout(r,400));
+  assert.equal(probes.length,1,'the workspace is probed once: '+JSON.stringify(probes));
+  assert.equal(qs('#yourappTitle').textContent,'Garden is running','a workspace that answers is called running');
+  assert.equal(qs('#yourappOpen').href,'/w/ws-5/','the open link keeps its href');
+  assert.equal(qs('#yourappOpen').getAttribute('aria-disabled'),null,'no unavailable marking on a live workspace');
  }
  console.log(JSON.stringify(calls.map(c=>c.url)));console.log('PASS',scenario,calls.map(c=>c.url.split('/').pop()+'('+(c.body.ticket||'')+')').join(' '));
 })().catch(e=>{console.error(e);console.error('CALLS:',JSON.stringify(calls.map(c=>c.url)));process.exit(1)});
