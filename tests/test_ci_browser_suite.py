@@ -15,7 +15,9 @@ class BrowserOrchestrationTests(unittest.TestCase):
  def test_expanded_contracts(self):
   self.assertEqual(len(suite.variants('button_press_feedback_inventory_browser.cjs')),4)
   self.assertTrue(all(v[2]['RELEASE_LEVEL']=='full' for v in suite.variants('button_press_feedback_inventory_browser.cjs')))
-  self.assertEqual(len(suite.variants('wizard_launch_retry_harness.cjs')),4)
+  wizard=suite.variants('wizard_launch_retry_harness.cjs')
+  self.assertEqual(len(wizard),6)
+  self.assertEqual({v[0] for v in wizard},{'retry-ticket','expired-review','start-wires-url','back-and-return','base-prefixed-live','base-prefixed-dead'})
   self.assertEqual(len(suite.variants('advanced_all_sections_group_motion_browser.cjs')),4)
  def test_no_credential_forwarding(self):
   import os
