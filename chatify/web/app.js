@@ -458,7 +458,7 @@ function turnView(t, prev) {
     meta.append(el("button", { "data-more": "1", class: "chip", onclick: () => download("/api/bibtex?turn=" + t.id, "references.bib") }, "BibTeX"));
     meta.append(el("button", {"data-more":"1",class:"chip",onclick:()=>download("/api/answer-markdown?turn="+t.id,"answer.md")},"Markdown"));
     meta.append(el("button", { "data-more": "1", class: "chip", onclick: () => download("/api/pdf?turn=" + t.id, "answer.pdf") }, "PDF"));
-    if (usable) for (const s of ["quick", "deep"]) if (S.cfg.styles.includes(s)) meta.append(el("button", { "data-more": "1", class: "chip", onclick: () => regen(t.id, s) }, s === "quick" ? "Shorter" : "Deeper"));
+    if (usable) for (const s of ["quick", "deep"]) if (S.cfg.styles.includes(s)) meta.append(el("button", { "data-more": "1", class: "chip", onclick: (e) => regen(t.id, s, e.currentTarget) }, s === "quick" ? "Shorter" : "Deeper"));
   }
   if (srcs) bub.append(srcs);
   bub.append(meta);if(answerCopyStatus)bub.append(answerCopyStatus);
@@ -981,13 +981,34 @@ function contextDialog(t) {
     el("div", { class: "modal-act" }, el("button", { class: "btn-out", onclick: () => m.remove() }, "Close"))));
   mountModal(m);
 }
-async function regen(turn, style) {
-  // One click must show it is working: a pending row in place, removed when
-  // the variant lands (drawThread rebuilds the thread) or the call fails.
+// Inside the viewport is not the same as visible: the composer is sticky over the
+// bottom of the thread, so a row scrolled to the viewport edge sits behind it.
+function scrollClear(el) {
+  el.scrollIntoView({ block: "center" });
+  const composer = document.querySelector(".composer");
+  const limit = (composer ? composer.getBoundingClientRect().top : window.innerHeight) - 12;
+  const box = el.getBoundingClientRect();
+  const delta = box.bottom > limit ? box.bottom - limit : (box.top < 8 ? box.top - 8 : 0);
+  if (!delta) return;
+  let sc = el.parentElement;
+  while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+  if (sc && sc !== document.body) sc.scrollTop += delta; else window.scrollBy(0, delta);
+}
+async function regen(turn, style, from) {
+  // One click must show it is working: a pending row where the variant will
+  // land, in view, removed when the variant lands (drawThread rebuilds the
+  // thread) or the call fails. Live report 2026-12-21: the row was appended
+  // past the Related suggestions and below the fold, and the open menu hid it,
+  // so the click looked like nothing happened.
   const wrap = $("#thread .wrap");
+  document.querySelectorAll("details.more[open]").forEach((d) => { d.open = false; });
   const pending = wrap ? el("div", { class: "row variant pending", id: "regenPending" },
     el("div", { class: "variant-label", text: (style === "quick" ? "Shorter answer" : "Deeper answer") + " - writing..." })) : null;
-  if (pending) { wrap.append(pending); pending.scrollIntoView({ block: "nearest" }); }
+  if (pending) {
+    const row = from && from.closest ? from.closest(".row") : null;
+    if (row && row.parentNode === wrap) row.after(pending); else wrap.append(pending);
+    scrollClear(pending);
+  }
   try { const r = await api("/api/regenerate", { turn, style }); S.turns.push(r); resetSources(); drawThread(); anchorLatestAnswer(); }
   catch (e) { if (pending) pending.remove(); toast(e.message); }
 }
