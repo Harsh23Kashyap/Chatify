@@ -520,13 +520,44 @@ $("#reviewSave").addEventListener("click", async () => {
 });
 
 /* ---------- Step 5: your app ---------- */
+let yourAppProbe = 0;
 function paintYourApp() {
   const ws = state.workspace; if (!ws) return;
   paintDefault();
-  $("#yourappTitle").textContent = (ws.title || "Your app") + " is running";
+  const title = ws.title || "Your app";
+  // Never claim a workspace is running before it answers: a cleared or expired
+  // workspace used to read as running with a link that returned 404.
+  $("#yourappTitle").textContent = title + " is starting…";
+  $("#yourappSub").textContent = "Checking that this workspace is answering…";
   $("#yourappOpen").href = ws.url;
-  $("#yourappOpen").replaceChildren(document.createTextNode("Open " + (ws.title || "your app") + " "), el("span", null, "→"));
+  $("#yourappOpen").replaceChildren(document.createTextNode("Open " + title + " "), el("span", null, "→"));
   $("#yourappUrl").textContent = ws.url;
+  $("#iterPrompts").href = ws.url + "/settings.html#sec-prompts";
+  $("#checkResults").replaceChildren();
+  probeYourApp(ws);
+}
+
+async function probeYourApp(ws) {
+  const token = ++yourAppProbe;
+  const title = ws.title || "Your app";
+  let ok = false;
+  try {
+    const r = await fetch(String(ws.url).replace(/\/$/, "") + "/api/config", { credentials: "include", cache: "no-store" });
+    ok = r.ok;
+  } catch (e) { ok = false; }
+  if (token !== yourAppProbe || state.workspace !== ws) return;
+  if (!ok) {
+    $("#yourappTitle").textContent = title + " is not available";
+    $("#yourappSub").textContent = "This workspace is not answering right now. It may have expired, or the demo may have restarted. Start a new draft to get a fresh one - your saved data and the parent app are unchanged.";
+    for (const id of ["#yourappOpen", "#iterPrompts"]) {
+      const link = $(id);
+      link.removeAttribute("href");
+      link.setAttribute("aria-disabled", "true");
+      link.classList.add("disabled");
+    }
+    return;
+  }
+  $("#yourappTitle").textContent = title + " is running";
   if(ws.default_for_owner)$("#yourappSub").textContent="This is your default chat and configuration for this app while its workspace is running. Other visitors and saved data stay unchanged. Use Build to create another app or return to the parent app.";
   else $("#yourappSub").textContent="Your workspace is separate from the parent app. Opening it does not change your current default. Saved data stay unchanged.";
   $("#iterPrompts").href = ws.url + "/settings.html#sec-prompts";
