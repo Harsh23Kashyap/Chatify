@@ -614,6 +614,10 @@ def _accepts_recent(conn):
 # not cover the question. Structural, not a phrase match: prose varies with the
 # model and the prompt, so wording-based detection would silently stop working.
 ABSTAIN_SENTINEL = re.compile(r"^\s*ABSTAIN\b[.:]?\s*", re.IGNORECASE)
+# The one honest non-answer the pipeline writes itself: it could not check the
+# draft, so it shows the cited passages instead. Its own opening sentence is how
+# later stages recognise it, so it is defined once here.
+_DEGRADED_WHY = "The answer could not be fully checked. Here are the cited source passages instead."
 
 
 class Engine:
@@ -1407,7 +1411,7 @@ class Engine:
         mid_thought = bool(re.match(r"\s*(additionally|moreover|furthermore|in addition|also|secondly|thirdly|finally|however|but|and|so)\b", new, re.I))
         if not ev2 or len(new.split()) < 6 or new.count(chr(34)) % 2 or gutted or mid_thought:
             keep = full or evidence  # never promise passages and show none: fall back to the full retrieval set
-            new = self.fallback_answer(keep, why="The answer could not be fully checked. Here are the cited source passages instead.", question=asked)
+            new = self.fallback_answer(keep, why=_DEGRADED_WHY, question=asked)
             new, ev2 = self.tidy(new,keep)
         return new, ev2, self.ledger(new, ev2, asked)
 
@@ -1893,6 +1897,17 @@ class Engine:
         }, ensure_ascii=False)
 
     @staticmethod
+    def _degraded_answer(answer):
+        """True when the pipeline already replaced the draft with the passage list.
+
+        That text is not a set of factual claims to verify: it says it could not
+        be checked and shows the cited passages. Verifying it flagged passage
+        fragments as unsupported claims, and the repair then withheld the answer
+        on a question whose evidence was fine.
+        """
+        return (answer or "").lstrip().startswith(_DEGRADED_WHY)
+
+    @staticmethod
     def _support_diagnostic(stage, outcome, **counts):
         """Opt-in fixed metadata only. Never record prompts, text or provider errors."""
         if os.environ.get("CHATIFY_SUPPORT_DIAGNOSTICS") != "1":
@@ -2349,7 +2364,7 @@ class Engine:
                 ledger = []
             else:
                 if not evidence and len(answer.split())<12 and not re.search(r"cannot|could not|no (?:data|evidence|publication|dates?)|not (?:provided|available|specified)|insufficient|not establish|unavailable",answer,re.I):
-                    answer=self.fallback_answer(original_evidence, why="The answer could not be fully checked. Here are the cited source passages instead.", question=standalone);answer,evidence=self.tidy(answer,original_evidence)
+                    answer=self.fallback_answer(original_evidence, why=_DEGRADED_WHY, question=standalone);answer,evidence=self.tidy(answer,original_evidence);degraded=True
                 ledger = self.ledger(answer, evidence, standalone)
                 answer, evidence, ledger = self._fix(answer, evidence, ledger, standalone, full=original_evidence, style=style)
         preview_only = bool(evidence and not blocked and self.cfg["prompt"].get("source_preview_only"))
@@ -2360,8 +2375,8 @@ class Engine:
         if preview_only: ledger = []
         support_context = self.support_context(q, standalone, history, summary, locals().get("profile", ""))
         local_flags_only = False
-        support_note = self.check_support(answer, evidence, context=support_context) if evidence and not locals().get("degraded") and not blocked and not preview_only else ""
-        if not support_note and evidence and self.cfg["provider"]["type"] != "mock" and not locals().get("degraded") and not blocked and not preview_only:
+        support_note = self.check_support(answer, evidence, context=support_context) if evidence and not locals().get("degraded") and not blocked and not preview_only and not self._degraded_answer(answer) else ""
+        if not support_note and evidence and self.cfg["provider"]["type"] != "mock" and not locals().get("degraded") and not blocked and not preview_only and not self._degraded_answer(answer):
             final_flags = [row["claim"] for row in ledger if not row.get("supported") or row.get("uncited")]
             if final_flags:
                 local_flags_only = True
@@ -2518,7 +2533,7 @@ class Engine:
                     ledger = []
                 else:
                     if not evidence and len(answer.split())<12 and not re.search(r"cannot|could not|no (?:data|evidence|publication|dates?)|not (?:provided|available|specified)|insufficient|not establish|unavailable",answer,re.I):
-                        answer=self.fallback_answer(original_evidence, why="The answer could not be fully checked. Here are the cited source passages instead.", question=standalone);answer,evidence=self.tidy(answer,original_evidence)
+                        answer=self.fallback_answer(original_evidence, why=_DEGRADED_WHY, question=standalone);answer,evidence=self.tidy(answer,original_evidence);degraded=True
                     ledger = self.ledger(answer, evidence, standalone)
                     answer, evidence, ledger = self._fix(answer, evidence, ledger, standalone, full=original_evidence, style=style)
         preview_only = bool(evidence and not blocked and self.cfg["prompt"].get("source_preview_only"))
@@ -2527,8 +2542,8 @@ class Engine:
         if preview_only: ledger = []
         support_context = self.support_context(q, standalone, history, summary, locals().get("profile", ""))
         local_flags_only = False
-        support_note = self.check_support(answer, evidence, context=support_context) if evidence and not locals().get("degraded") and not blocked and not preview_only else ""
-        if not support_note and evidence and self.cfg["provider"]["type"] != "mock" and not locals().get("degraded") and not blocked and not preview_only:
+        support_note = self.check_support(answer, evidence, context=support_context) if evidence and not locals().get("degraded") and not blocked and not preview_only and not self._degraded_answer(answer) else ""
+        if not support_note and evidence and self.cfg["provider"]["type"] != "mock" and not locals().get("degraded") and not blocked and not preview_only and not self._degraded_answer(answer):
             final_flags = [row["claim"] for row in ledger if not row.get("supported") or row.get("uncited")]
             if final_flags:
                 local_flags_only = True
