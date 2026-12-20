@@ -412,10 +412,11 @@ def make_handler(cfg, engine):
             if path.startswith('/api/workspace/'):
                 if not can_edit(self): raise PermissionError('Only the app owner can manage this workspace')
                 return self._send(200,management.handle(o,path,method,b,qs))
-            if path in ('/api/nerds','/api/nerds/stop','/api/nerds/remove'):
+            if path in ('/api/nerds','/api/nerds/stop','/api/nerds/start','/api/nerds/remove'):
                 if not can_build(self) or self.client_address[0] not in ('127.0.0.1','::1'): raise PermissionError('Only the local app owner can manage imported Nerds')
                 if path=='/api/nerds' and method=='GET': return self._send(200,{'workspaces':loader.list(owner=o)})
                 if method=='POST' and path.endswith('/stop'): return self._send(200,loader.stop(str(b.get('id','')),owner=o))
+                if method=='POST' and path.endswith('/start'): return self._send(200,loader.start(str(b.get('id','')),owner=o))
                 if method=='POST' and path.endswith('/remove'): return self._send(200,loader.remove(str(b.get('id','')),b.get('confirmed'),owner=o))
                 raise ValueError('Unknown workspace action')
             if path == "/api/actions" and method == "GET": return self._send(200,actions.catalog())

@@ -168,31 +168,15 @@ class NerdLoader:
   result_warnings=['Python uses a bounded process, NOT a sandbox. Host files/network remain accessible; code review required.','Separate local workspace. Current app is not overwritten.',str(len(imported_keys))+' API key entries will be placed in this workspace private key storage. Values are not shown. Accounts and chat history are not imported.','Imported local apps disable write actions. Review remote sources before asking a question.']
   if _hosted():result_warnings[1]=warnings_hosted
   return {'review_history':review_history,'hosted':_hosted(),'auto_review':bundle_review.review(cfg,files),'preview':preview,'readiness':readiness,'token':token,'title':cfg['app']['title'],'tagline':cfg['app']['tagline'],'provider':cfg['provider']['type'],'model':cfg['provider']['model'],'sources':[{'id':s['id'],'label':s.get('label',s['id']),'type':s['type']} for s in cfg['sources']],'required_env':envs,'imported_key_count':len(imported_keys),'code':[{'path':n,'text':files[n].decode('utf-8')} for n in code],'warnings':result_warnings}
- def load(self,token,allow_code=False,owner='local'):
-  with self.lock:item=self.pending.get(token)
-  if not item:raise ValueError('Review the bundle first')
-  files,cfg,code,imported_keys=item
-  hosted=_hosted()
-  if code and not allow_code:raise ValueError('Review Python code and explicitly allow it before loading')
-  depth=0
-  if hosted:
-   try:depth=int(os.environ.get('CHATIFY_NERD_DEPTH') or 0)
-   except ValueError:depth=0
-   if depth>=2:raise ValueError('Workspaces on this demo server cannot launch further workspaces of their own. Make your changes in the main demo app and use it there.')
+ def _spawn(self,folder,cfg,owner,hosted,depth):
+  """Start one workspace process for a folder that already exists, and register it.
+
+  Shared by the first launch and by "Start this workspace again", so a recovered
+  folder follows exactly the same path as a new one: same key scrub, same caps,
+  same readiness probe, same registration."""
   from .launcher import pick_port
-  import tempfile
-  self.root.mkdir(parents=True,exist_ok=True)
-  folder=Path(tempfile.mkdtemp(prefix='nerd-',dir=str(self.root)))
-  for name,data in files.items():
-   p=folder/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data)
-  for src in cfg['sources']:
-   if src['type']=='local_files':(folder/src.get('path','docs')).mkdir(parents=True,exist_ok=True)
   port=pick_port(8090)
   cfg['server']['port']=port;(folder/'app.yaml').write_text(yaml.safe_dump(cfg,sort_keys=False))
-  if imported_keys:
-   from .secrets import SecretStore
-   key_store=SecretStore(str(folder/'data'))
-   for name,value in imported_keys.items():key_store.set(name,value)
   slug=folder.name
   url='/'+slug+'/' if hosted else 'http://127.0.0.1:'+str(port)
   log=open(folder/'run.log','wb')
@@ -213,7 +197,7 @@ class NerdLoader:
    # The guest workspace knows which visitor launched it, so a configuration
    # edit inside it is authorized by that visitor and not by the proxy's
    # loopback peer address alone.
-   if hosted and owner:child_env['CHATIFY_OWNER']=owner
+   if owner:child_env['CHATIFY_OWNER']=owner
    child_env['CHATIFY_NERD_DEPTH']=str(depth+1)
   with self.lock:
    if sum(p.poll() is None for p in self.children)>=_nerd_limit():
@@ -222,7 +206,7 @@ class NerdLoader:
     log.close();raise ValueError('This demo server is at its workspace limit (%d). Stop a running workspace before loading more.'%_global_cap())
    child=subprocess.Popen([sys.executable,'-m','chatify','run',str(folder/'app.yaml'),'--no-browser'],stdout=log,stderr=subprocess.STDOUT,cwd=str(Path(__file__).resolve().parents[1]),env=child_env)
    self.children.append(child)
-  log.close();self.workspaces[folder.name]={'folder':folder,'process':child,'title':cfg['app']['title'],'url':url,'owner':owner,'slug':slug,'hosted':hosted}
+  log.close();self.workspaces[slug]={'folder':folder,'process':child,'title':cfg['app']['title'],'url':url,'owner':owner,'slug':slug,'hosted':hosted}
   import time,urllib.request
   probe='http://127.0.0.1:'+str(port)
   for _ in range(READY_POLLS):
@@ -241,6 +225,45 @@ class NerdLoader:
      return {'url':url,'title':cfg['app']['title'],'workspace':str(folder),'hosted':hosted}
    except OSError:time.sleep(READY_INTERVAL)
   child.terminate();raise ValueError('Nerd did not become ready; current app is unchanged')
+ def start(self,key,owner=None):
+  """Start a workspace that is already on disk, after a restart left it stopped."""
+  with self.lock:item=self.workspaces.get(key)
+  if not item or (owner is not None and (item.get('owner') or 'local')!=owner):raise ValueError('Unknown imported workspace')
+  proc=item.get('process')
+  if proc is not None and proc.poll() is None:return {'url':item.get('url') or '','title':item.get('title'),'workspace':str(item['folder']),'already_running':True}
+  folder=item['folder']
+  try:cfg=schema.validate(yaml.safe_load((folder/'app.yaml').read_text()))
+  except (OSError,ValueError) as e:raise ValueError('This workspace could not be read back from disk: '+str(e)) from None
+  hosted=bool(item.get('hosted'))
+  depth=0
+  if hosted:
+   try:depth=int(os.environ.get('CHATIFY_NERD_DEPTH') or 0)
+   except ValueError:depth=0
+  return self._spawn(folder,cfg,item.get('owner') or owner or 'local',hosted,depth)
+ def load(self,token,allow_code=False,owner='local'):
+  with self.lock:item=self.pending.get(token)
+  if not item:raise ValueError('Review the bundle first')
+  files,cfg,code,imported_keys=item
+  hosted=_hosted()
+  if code and not allow_code:raise ValueError('Review Python code and explicitly allow it before loading')
+  depth=0
+  if hosted:
+   try:depth=int(os.environ.get('CHATIFY_NERD_DEPTH') or 0)
+   except ValueError:depth=0
+   if depth>=2:raise ValueError('Workspaces on this demo server cannot launch further workspaces of their own. Make your changes in the main demo app and use it there.')
+  from .launcher import pick_port
+  import tempfile
+  self.root.mkdir(parents=True,exist_ok=True)
+  folder=Path(tempfile.mkdtemp(prefix='nerd-',dir=str(self.root)))
+  for name,data in files.items():
+   p=folder/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data)
+  for src in cfg['sources']:
+   if src['type']=='local_files':(folder/src.get('path','docs')).mkdir(parents=True,exist_ok=True)
+  if imported_keys:
+   from .secrets import SecretStore
+   key_store=SecretStore(str(folder/'data'))
+   for name,value in imported_keys.items():key_store.set(name,value)
+  return self._spawn(folder,cfg,owner,hosted,depth)
  def _unregister(self,slug):
   if not slug:return
   if GALLERY_CHILDREN is not None:GALLERY_CHILDREN.pop(slug,None)
