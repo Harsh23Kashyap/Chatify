@@ -35,6 +35,41 @@ function switchProvider(provider, model = "") {
   cur = { ...current, provider, model, base_url: current.provider === provider ? current.base_url : "" };
 }
 const read = () => ({ provider: cur.provider, model: chosenModel(), base_url: $("#base").value.trim(), temperature: +$("#temp").value, max_output_tokens:+$("#outputLimit").value, top_k: +$("#topk").value, query_rewrite: $("#rewrite").checked });
+// provider.timeout is an app-file field (a data-workspace-field), not part of the
+// answers payload read() builds. Apply is the control a reader reaches for after
+// typing it, so Apply writes it through the revision-carrying configuration path
+// and, if that write cannot land, says so instead of leaving a value on screen
+// that the workspace never stored.
+async function saveProviderTimeout(value) {
+  if (value === null || value === undefined || String(value).trim() === "") return { ok: true, skipped: true };
+  const want = Number(value);
+  if (!Number.isFinite(want)) return { ok: false, reason: "the value is not a number" };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const state = await api("/api/configuration-state");   // fresh revision, read immediately before the write
+    const stored = state.config && state.config.provider ? state.config.provider.timeout : undefined;
+    if (Number(stored) === want) return { ok: true, unchanged: true, stored };
+    const next = JSON.parse(JSON.stringify(state.config));
+    next.provider = next.provider || {};
+    next.provider.timeout = want;
+    try {
+      await api("/api/configuration-state", { config: next, revision: state.revision });
+      return { ok: true, stored: want };
+    } catch (e) {
+      const msg = String((e && e.message) || "the workspace rejected the change");
+      if (attempt === 1 || !/change|revision|reload/i.test(msg)) return { ok: false, reason: msg, stored };
+    }
+  }
+  return { ok: false, reason: "the workspace kept changing" };
+}
+
+function providerTimeoutNote(r) {
+  if (!r || r.skipped || r.unchanged) return "";
+  if (r.ok) return " Provider timeout saved. Restart this workspace to apply it.";
+  return " Provider timeout did not save: " + r.reason + ". It still reads " + (r.stored === undefined || r.stored === null ? "the previous value" : String(r.stored)) + ".";
+}
+window.CCProviderTimeoutSave = saveProviderTimeout;
+window.CCProviderTimeoutNote = providerTimeoutNote;
+
 let recommendationPrior=null;
 function selectRecommendation(provider,model){recommendationPrior={...read()};switchProvider(provider,model);draw();loadModels(true).then(pvFollow);const host=$("#recommendationUndo")||el("div",{id:"recommendationUndo",class:"recommendation-undo",role:"status"});host.replaceChildren(el("span",{text:"Recommendation selected for unsaved answer settings."}),el("button",{type:"button",class:"go ghost",text:"Return to previous model settings",onclick:()=>{if(!recommendationPrior)return;cur={...recommendationPrior};recommendationPrior=null;draw();loadModels(true).then(pvFollow);host.remove();say("Previous model settings restored. Nothing was saved.")}}));$("#sec-model").append(host)}
 
@@ -791,7 +826,7 @@ async function init() {
     } else if (t.classList.contains("busy")) { t.className="testres"; t.textContent="Model settings changed during the test. Test this selection when ready."; }
     button.dataset.running="false";button.disabled=!canEdit||testBlocked;button.textContent="Test connection";button.removeAttribute("aria-busy");pvFollow();
   });
-  $("#apply").addEventListener("click", async function () {if(this.disabled)return;const label=this._savedLabel||this.textContent;let didSave=false;clearTimeout(this._savedTimer);this.classList.remove("save-confirmed");this.disabled=true;this.dataset.saving="true";this.textContent="Saving...";try {const submitted=read(),result=(await api("/api/settings", { settings: submitted })).settings;const edited=JSON.stringify(read())!==JSON.stringify(submitted);if(!edited){cur=result;draw()}recommendationPrior=null;$("#recommendationUndo")?.remove();document.dispatchEvent(new CustomEvent("cc-answer-saved",{detail:result}));localStorage.setItem("cc_config_changed", String(Date.now()));say(edited?"Previous answer settings saved. Newer edits are still unsaved.":"Applied. New questions use these settings."); didSave=true; } catch (e) { say(e.message, true); }finally{this.disabled=!canEdit;this.dataset.saving="false";this.textContent=label;if(didSave)window.CCSavedFeedback(this,label);if(this.isConnected&&document.activeElement===document.body)this.focus()} });
+  $("#apply").addEventListener("click", async function () {if(this.disabled)return;const label=this._savedLabel||this.textContent;let didSave=false;clearTimeout(this._savedTimer);this.classList.remove("save-confirmed");this.disabled=true;this.dataset.saving="true";this.textContent="Saving...";try {const submitted=read(),result=(await api("/api/settings", { settings: submitted })).settings;const edited=JSON.stringify(read())!==JSON.stringify(submitted);if(!edited){cur=result;draw()}recommendationPrior=null;$("#recommendationUndo")?.remove();document.dispatchEvent(new CustomEvent("cc-answer-saved",{detail:result}));localStorage.setItem("cc_config_changed", String(Date.now()));let extra="";const timeoutInput=document.querySelector('[data-workspace-field="provider.timeout"]');if(timeoutInput){const r=await saveProviderTimeout(timeoutInput.value);if(!r.ok&&r.stored!==undefined&&r.stored!==null)timeoutInput.value=String(r.stored);extra=providerTimeoutNote(r);}say((edited?"Previous answer settings saved. Newer edits are still unsaved.":"Applied. New questions use these settings.")+extra, extra.includes("did not save")); didSave=true; } catch (e) { say(e.message, true); }finally{this.disabled=!canEdit;this.dataset.saving="false";this.textContent=label;if(didSave)window.CCSavedFeedback(this,label);if(this.isConnected&&document.activeElement===document.body)this.focus()} });
   $("#save").addEventListener("click", async function () {if(this.disabled)return;const setupName=$("#sname").value.trim().slice(0,60);if(!setupName){$("#sname").focus();return say("Enter a setup name first.",true);}if([...$("#states").options].some(o=>o.value===setupName)&&!(await CCDialog.confirm("Replace the saved setup named "+setupName+"?",{title:"Replace saved setup?",okText:"Replace"})))return;if(!appearanceValid())return;this.disabled=true;const label=this._savedLabel||this.textContent;let didSave=false;clearTimeout(this._savedTimer);this.classList.remove("save-confirmed");this.textContent="Saving...";try { $("#sname").removeAttribute("aria-invalid");const snapshot=clone(theme),response=await persistAppearance(snapshot);saved=clone(response.theme||snapshot);changed(); const n = (await api("/api/states/save", { name: setupName })).name; await states(); say("Saved as \u201c" + n + "\u201d."); didSave=true; } catch (e) { $("#sname").focus();$("#sname").setAttribute("aria-invalid","true");say(e.message, true); }finally{this.disabled=!canEdit;this.textContent=label;if(didSave)window.CCSavedFeedback(this,label)} });
   $("#states").addEventListener("change",syncDeleteLook);
   $("#load").addEventListener("click", async function () {if(this.disabled)return;const n = $("#states").value; if (!n) return say("Choose a saved state first", true); if(!(await CCDialog.confirm("Restore this setup? It replaces the current appearance and model settings.",{title:"Restore setup?",okText:"Restore"})))return;const label=this.textContent;this.disabled=true;this.textContent="Restoring...";this.setAttribute("aria-busy","true");clearTimeout(autoTimer);try {await appearanceQueue.catch(()=>{});const restored = (await api("/api/states/load", { name: n })); cur = restored.settings; if(restored.theme){theme=restored.theme;saved=clone(theme);editMode=theme.mode==="dark"?"dark":"light";drawLook();changed();} draw(); localStorage.setItem("cc_config_changed", String(Date.now())); say("Loaded \u201c" + n + "\u201d."); } catch (e) { say(e.message, true); }finally{this.textContent=label;this.removeAttribute("aria-busy");syncDeleteLook()} });
