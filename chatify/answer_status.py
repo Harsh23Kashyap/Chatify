@@ -1,6 +1,6 @@
 """Display/export limitation, never a semantic verdict or answer-body rewrite."""
 UNVERIFIED_NOTE = ('Not independently verified. Citations point to retrieved sources, but do not prove every claim. '
-                   'Check the source passage for uncertainty, attribution and the outcome actually studied.')
+                   'Check the source passage for uncertainty and attribution before relying on it.')
 
 def answer_note(turn):
     # No current path performs independent verification. Legacy missing status,
