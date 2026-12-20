@@ -555,7 +555,7 @@ async function probeYourApp(ws) {
   if (token !== yourAppProbe || state.workspace !== ws) return;
   if (!ok) {
     $("#yourappTitle").textContent = title + " is not available";
-    $("#yourappSub").textContent = "This workspace is not answering right now. It may have expired, or the demo may have restarted. Start a new draft to get a fresh one - your saved data and the parent app are unchanged.";
+    $("#yourappSub").textContent = "This workspace is not answering right now. It may have expired, or the demo may have restarted and dropped it. Start a new draft to get a fresh one - the parent app is unchanged.";
     for (const id of ["#yourappOpen", "#iterPrompts"]) {
       const link = $(id);
       link.removeAttribute("href");
