@@ -1,0 +1,36 @@
+// Regression: on Step 5, "Open the full builder on this app" must open the
+// starter workspace's own Configuration, not the shared app's read-only page.
+// Live report 2026-12-21 (fresh free starter on the shared demo). Fixture APIs.
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const assert = require('node:assert/strict');
+(async () => {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
+  await p.addInitScript(() => localStorage.setItem('cc_tour', '1'));
+  await p.route('**/api/settings', (r) => r.request().method() === 'POST'
+    ? r.fulfill({ json: { ok: true } })
+    : r.fulfill({ json: { settings: { provider: 'openai', model: 'gpt-4o-mini' }, can_edit: false, can_build: true } }));
+  await p.route('**/api/provider/status', (r) => r.fulfill({ json: { keys: { openai: { has: true } } } }));
+  await p.route('**/api/settings/build/draft', (r) => r.fulfill({ json: { id: 'd1' } }));
+  await p.route('**/api/settings/build/review', (r) => r.fulfill({ json: { ticket: 'R1', config: { app: { title: 'Fixture starter' }, appearance: {}, api_suggestions: [] } } }));
+  await p.route('**/api/settings/build/save', (r) => r.fulfill({ json: { launch_ticket: 'L1' } }));
+  await p.route('**/api/settings/build/launch', (r) => r.fulfill({ json: { workspace: '/app/apps/x/nerds/nerd-fixture', title: 'Fixture starter', url: '/nerd-fixture/' } }));
+  await p.route('**/nerd-fixture/api/config', (r) => r.fulfill({ json: { app: { title: 'Fixture starter' } } }));
+  await p.route('**/nerd-fixture/settings.html*', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>workspace builder</title><p id="ok">workspace builder</p>' }));
+  await p.goto(process.env.CHATIFY_TEST_URL + '/build.html');
+  await p.locator('textarea').first().fill('A helper for our internal lecture notes.');
+  await p.locator('button', { hasText: 'Build with AI' }).first().click();
+  await p.locator('#buildStarter').click();
+  await p.locator('#reviewSave').waitFor();
+  await p.waitForFunction(() => !document.querySelector('#reviewSave').disabled);
+  await p.locator('#reviewSave').click();
+  await p.locator('#iterBuilder').waitFor({ state: 'visible', timeout: 15000 });
+  const prompts = await p.evaluate(() => document.querySelector('#iterPrompts').getAttribute('href'));
+  assert.match(String(prompts), /^\/nerd-fixture\/+settings\.html#sec-prompts$/, 'the sibling Configuration link already targets the workspace, got ' + prompts);
+  await Promise.all([p.waitForURL(/\/nerd-fixture\/settings\.html/, { timeout: 10000 }), p.locator('#iterBuilder').click()]);
+  const url = new URL(p.url());
+  assert.equal(url.pathname, '/nerd-fixture/settings.html', 'the full builder must be the workspace, got ' + p.url());
+  assert.equal(url.searchParams.get('parent'), '1');
+  await b.close();
+  console.log('PASS step5fullbuilder workspacesettings notsharedreadonly');
+})().catch((e) => { console.error(e); process.exit(1); });
