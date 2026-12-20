@@ -281,10 +281,10 @@ class Round10(unittest.TestCase):
         self.assertAlmostEqual(e.retrieve("What is Chatify?")[0][0]["score"], a * 3, places=6)
 
     def test_followups_present(self):
-        # Two on-question passages with a title the question has not touched:
-        # the filler suggests it. (The gate now drops adjacent zero-overlap
-        # owner-corpus sections - "Conversation memory" no longer displays for
-        # "What is Chatify?" - so a single-chunk fixture yields no suggestions.)
+        # No template filler from passage titles (2026-12-20 demo review):
+        # heading-shaped and off-topic title questions are worse than none,
+        # so a mock/no-model turn shows no Related list. Model suggestions
+        # are covered in test_degrade/test_failure_related_ux.
         e, _ = engine()
         class Duo:
             def search(self, q, k): return [
@@ -292,7 +292,7 @@ class Round10(unittest.TestCase):
                 {"id": "2", "title": "Chatify conversation memory", "text": "Chatify keeps conversation memory across the turns of a chat.", "url": "u2", "authors": [], "year": "", "venue": "", "source": "d", "score": 0.9}]
         e.connectors = {"d": Duo()}
         done = [d for k, d in e.ask_stream("local", e.store.new_chat("local"), "What is Chatify?") if k == "done"][0]
-        self.assertTrue(done["followups"])
+        self.assertEqual(done["followups"], [])
 
     def test_url_dedupe(self):
         e, _ = engine()

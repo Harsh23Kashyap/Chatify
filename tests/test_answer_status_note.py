@@ -22,7 +22,8 @@ class AnswerStatusNote(unittest.TestCase):
 
  def test_preview_warning_not_replaced(self):
   t=self.turn();t.update(response_kind='source_preview',answer='Retrieved source preview, not a verified answer.\n\n> Exact original source uncertainty.')
-  out=answer_markdown({},t);self.assertIn(t['answer'],out);self.assertIn(UNVERIFIED_NOTE,out)
+  # Preview is not an answer to caveat: its own warning stays, no unverified note.
+  out=answer_markdown({},t);self.assertIn(t['answer'],out);self.assertNotIn(UNVERIFIED_NOTE,out)
  def test_existing_support_warning_preserved(self):
   t=self.turn();t['answer']+='\n\nNote: the sources may not fully support this: uncertain outcome.'
   for out in [answer_markdown({},t),chat_markdown('Chat',[t])]:self.assertIn(t['answer'],out);self.assertEqual(out.count(UNVERIFIED_NOTE),1)
