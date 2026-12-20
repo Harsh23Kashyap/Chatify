@@ -63,3 +63,11 @@ html body .toolbar:has(.nav-toggle) .nav-status{grid-column:2;grid-row:1}
 html body .toolbar:has(.nav-toggle) .nav-toggle{grid-column:3;grid-row:1;justify-self:end;margin-left:0}
 html body .toolbar:has(.nav-toggle) .badge{display:none}
 }
+
+/* A long app title in the shell header overflows its grid track and draws
+   across the nav labels (Gallery, Chat, About, Configuration). Give the first
+   track the flexible share and make the brand fit it, so the title ellipsizes
+   instead of painting over the nav. Desktop widths only; the small-screen
+   drawer layout is untouched. */
+@media(min-width:761px){html body header.toolbar{grid-template-columns:minmax(0,1fr) auto auto}html body header.toolbar .tb-brand,html body header.toolbar .nav-brand{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}}
+html body header.toolbar .tb-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
