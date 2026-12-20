@@ -942,6 +942,7 @@ html.reading-width-selected:not(.preview) body .composer>:is(.box,.cmeta,.pills,
 .bubble .copy-status{display:block;font-size:13px;line-height:1.5;color:var(--mut);margin:8px 0;overflow-wrap:anywhere}
 .bubble .copy-status[hidden]{display:none}
 .history-action-error{font-size:13px;line-height:1.5;color:var(--mut);padding:8px 10px;overflow-wrap:anywhere}
+.history-missing{font-size:13px;line-height:1.5;color:var(--mut);padding:10px 12px;display:grid;gap:8px;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}.scope-note{font-size:13px;line-height:1.5;color:var(--mut)}
 
 .rename-dialog label{display:block;margin:12px 0 8px;font-weight:600}.rename-dialog input{width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink);font:inherit}.rename-dialog button{min-height:44px}.rename-dialog .rename-error{margin-top:12px}.rename-dialog button[type=submit]{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
 /* R2/R6 deep-pass: hidden guard for swapped composer actions, fenced code blocks with copy */
