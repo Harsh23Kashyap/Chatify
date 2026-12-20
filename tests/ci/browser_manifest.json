@@ -450,6 +450,7 @@
   "shared_gallery_boundary_browser.cjs": "gallery",
   "shared_selection_motion_browser.cjs": "generic",
   "shared_surfaces_token_regression_browser.cjs": "generic",
+  "shorter_variant_browser.cjs": "generic",
   "sidebar-profile.cjs": "strict",
   "sidebar_coarse_history_alignment_browser.cjs": "generic",
   "sidebar_continuous_width_motion_browser.cjs": "generic",
