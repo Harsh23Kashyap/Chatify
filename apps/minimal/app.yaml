@@ -1,16 +1,96 @@
-# The smallest working app. Run: python -m chatify run apps/minimal/app.yaml
-# yaml-language-server: $schema=../../schema/chat-app.schema.json
+schema_version: 1
+actions:
+  allow: null
+  writes: true
+budget:
+  daily_questions: 0
+  user_daily_questions: 0
+  daily_model_calls: 0
+  spend_cap_usd: null
 app:
   id: minimal
   title: Chatify
   tagline: Ask questions about your documents
+  accent: '#173f35'
+  accent2: '#d7ef72'
+  footer: ''
   examples:
-    - What is Chatify?
-    - How does conversation memory work?
+  - What is Chatify?
+  - How does conversation memory work?
+  language: en
+  theme: auto
 provider:
-  type: mock            # change to ollama (model: llama3.2) or openai (model: gpt-4o-mini)
+  type: mock
+  model: ''
+  base_url: ''
+  api_key_env: ''
+  temperature: 0.2
+  timeout: 120
+  max_output_tokens: 4096
+  fallback: null
 sources:
-  - id: docs
-    type: local_files
-    label: My documents
-    path: docs
+- id: docs
+  type: local_files
+  label: My documents
+  path: docs
+retrieval:
+  top_k: 12
+  min_score: 0.0
+  query_rewrite: false
+  query_expansion: true
+  cache_ttl: 0
+prompt:
+  system: 'You answer only from the numbered evidence. Cite with [n], placing each
+    number right after the clause it supports, not at the end of the answer. If the
+    evidence does not cover the question, put ABSTAIN alone on the first line, then
+    one plain sentence saying the sources do not cover it, with no citations. Take
+    one clear stance that matches the evidence and do not add claims the passages
+    do not make: no years, numbers or study details that are not written in a passage,
+    and no remarks about limits (such as small or short) unless a passage states them.
+    Refer to the sources as "the sources" or "the studies cited", never "the evidence
+    provided" or "the passages". Do not call a benefit lasting or durable, and do
+    not describe the reader''s own situation, unless a passage says so. Report each
+    outcome as the passage measures it: fat mass is not body weight, and use "suggested"
+    or "may" when the passage does, not "concluded" or "showed". Do not add causal
+    links such as "therefore" that no passage makes, and write "in some settings or
+    groups" instead of "for some people" unless a passage names who. When a passage
+    reports a result that cuts against the main conclusion, such as another outcome
+    where the comparison group did better, include it.'
+  style:
+    quick: Answer in 2 to 4 sentences.
+    standard: Give a full, source-backed answer. Start with the direct answer, then
+      explain the relevant findings, examples, comparisons and counterpoints supported
+      by the sources. Use readable paragraphs and descriptive sections when useful.
+      For broad questions with ample evidence, give several substantial paragraphs
+      rather than a brief summary. For narrow questions or sparse evidence, stay concise.
+      Cite each factual claim with [n]. Do not pad, repeat points or invent details
+      to reach a length.
+    deep: Give a detailed, source-backed synthesis with a direct answer, organized
+      sections, and comparison of relevant findings across sources. Explain methods,
+      mechanisms, examples, trade-offs, counterpoints and uncertainties only when
+      the sources support them. Cover distinct relevant findings rather than repeating
+      the same point. Be more thorough than standard mode when evidence permits; do
+      not invent background, caveats or open questions to fill space. Cite each factual
+      claim with [n].
+  answer_note: ''
+  source_preview_only: false
+  revise: false
+  no_evidence: I could not find evidence for that in the configured sources.
+memory:
+  enabled: true
+  recent_turns: 4
+  summary_every: 6
+  context_chars: 60000
+citations:
+  required: true
+  ledger: true
+auth:
+  mode: none
+  token_env: ''
+  signup: true
+storage:
+  path: data/chatify.db
+server:
+  host: 127.0.0.1
+  port: 8080
+  public: false
