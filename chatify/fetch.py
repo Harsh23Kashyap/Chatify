@@ -1,5 +1,5 @@
 """Safe URL loader: http(s) only, public addresses only, no redirects, size and time limits."""
-import ipaddress, socket, urllib.request, urllib.error
+import http.client, ipaddress, re, socket, urllib.request, urllib.error
 from html.parser import HTMLParser
 from urllib.parse import urlparse
 
@@ -29,7 +29,12 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
+_BAD_URL_CHARS = re.compile(r"[\x00-\x20\x7f]")
+
+
 def check_public(url):
+    if _BAD_URL_CHARS.search(url):
+        raise ValueError("That link contains spaces or control characters. Check the address and try again")
     u = urlparse(url)
     if u.scheme not in ("http", "https") or not u.hostname:
         raise ValueError("Only http and https links are supported")
@@ -56,11 +61,18 @@ def load(url, opener=None, with_origin=False):
                 from urllib.parse import urljoin
                 url = urljoin(url, e.headers["Location"]); continue
             raise ValueError("The site returned HTTP %d" % e.code) from None
-        except (urllib.error.URLError, OSError) as e:
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
             raise ValueError("Could not fetch that page") from None
-        raw = r.read(MAX_BYTES + 1)[:MAX_BYTES]
+        try:
+            raw = r.read(MAX_BYTES + 1)[:MAX_BYTES]
+        except (http.client.HTTPException, OSError):
+            raise ValueError("Could not fetch that page") from None
         ctype = r.headers.get("Content-Type", "")
-        text = raw.decode(r.headers.get_content_charset() or "utf-8", "replace")
+        try:
+            text = raw.decode(r.headers.get_content_charset() or "utf-8", "replace")
+        except LookupError:
+            # The site named a charset Python does not know. Read it as UTF-8 instead of failing.
+            text = raw.decode("utf-8", "replace")
         name = urlparse(url).netloc
         if "html" in ctype or text.lstrip().lower().startswith(("<!doctype", "<html")):
             p = _Text(); p.feed(text)
