@@ -65,6 +65,7 @@ a:focus-visible{outline:2px solid #2f7d5b;outline-offset:3px;border-radius:6px}
 .g-card:hover .g-arrow{color:color-mix(in srgb,var(--card-accent,#173f35) 60%,#173f35);background:#f2ecdc;background:color-mix(in srgb,var(--card-accent,#173f35) 9%,#fffdf7);transform:translateX(2px)}
 .g-name{font:700 20px/1.25 "DM Sans",sans-serif;letter-spacing:-.01em;padding-bottom:9px;background:linear-gradient(var(--card-accent,#173f35),var(--card-accent,#173f35)) left bottom/30px 3px no-repeat;transition:background-size .2s cubic-bezier(.2,.8,.2,1)}
 .g-tag{color:var(--mut);font-size:14.5px;line-height:1.55;flex:1}
+.g-open{font:700 13.5px "DM Sans",sans-serif;color:color-mix(in srgb,var(--card-accent,#173f35) 72%,#173f35);margin-top:4px}
 .g-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
 .g-tags i{font:600 11.5px "DM Sans",sans-serif;font-style:normal;letter-spacing:.03em;color:color-mix(in srgb,var(--card-accent,#173f35) 68%,#173f35);background:#f3eee0;background:color-mix(in srgb,var(--card-accent,#173f35) 13%,#fffdf7);border-radius:7px;padding:3px 9px}
 .g-info{position:relative;display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:20px;padding:24px 22px 22px;background:var(--soft)}
@@ -118,10 +119,8 @@ a:focus-visible{outline:2px solid #2f7d5b;outline-offset:3px;border-radius:6px}
 .wrap{padding:28px 18px 32px}
 .hero{padding:42px 0 34px}
 .tag{font-size:16px}
-.chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;margin-right:-18px;padding-right:24px;scrollbar-width:none;mask-image:linear-gradient(to right,#000 78%,transparent 96%);-webkit-mask-image:linear-gradient(to right,#000 78%,transparent 96%)}
-.chips:focus-visible{mask-image:none;-webkit-mask-image:none}
-.chips::-webkit-scrollbar{display:none}
-.chips li{flex:0 0 auto}
+.chips{flex-wrap:wrap}
+.chips li{flex:0 1 auto}
 .grid{grid-template-columns:1fr;gap:18px}
 .g-card,.g-info{padding:20px 18px}
 .g-feature{padding:22px 20px;margin-bottom:24px}
@@ -140,11 +139,11 @@ a:focus-visible{outline:2px solid #2f7d5b;outline-offset:3px;border-radius:6px}
 <div class="eyebrow">The Chatify gallery</div>
 <h1>{{TITLE}}</h1>
 <p class="tag">{{TAGLINE}}</p>
-<ul class="chips" tabindex="0" role="region" aria-label="Gallery highlights, horizontally scrollable on small screens"><li>Private per-visitor chats</li><li>Answers cite their sources</li><li>Free hosted demos</li></ul>
+<ul class="chips" tabindex="0" role="region" aria-label="Gallery highlights"><li>Private per-visitor chats</li><li>Answers cite their sources</li><li>Free hosted demos</li></ul>
 </section>
 {{FEATURED}}
 <div class="sec"><h2>Examples built with Chatify</h2><span>{{COUNT}} live</span></div>
-<nav class="grid" aria-label="Example apps">{{CARDS}}<div class="g-info"><div class="g-info-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/></svg>About these demos</div><ul><li><b>Your chats are yours.</b> Every visitor gets a private session; histories never mix.</li><li><b>Free demos, daily limits apply.</b> A shared key stays healthy for everyone.</li><li><b>Cited answers.</b> Each answer links back to the sources behind it.</li></ul><div class="g-info-fine">Informational only - not medical advice.</div></div></nav>
+<nav class="grid" aria-label="Example apps">{{CARDS}}<div class="g-info"><div class="g-info-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/></svg>About these demos</div><ul><li><b>Your chats are yours.</b> Every visitor gets a private session; histories never mix.</li><li><b>Free demos; daily limits apply.</b> A shared key stays healthy for everyone.</li><li><b>Cited answers.</b> Each answer links back to the sources behind it.</li></ul><div class="g-info-fine">Informational only - not medical advice.</div></div></nav>
 </main>
 <footer class="foot"><span>Built with <a href="/chatify/">Chatify</a>, from one YAML file and your sources.</span></footer>
 </div></body></html>

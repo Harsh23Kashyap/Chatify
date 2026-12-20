@@ -23,7 +23,7 @@
         e.preventDefault();
         try { sessionStorage.setItem("cc_nav", "1"); } catch (e2) { }
         root.classList.add("nav-out");
-        setTimeout(function () { if (window.CCLoading) window.CCLoading.leave((a.textContent || "").trim()); location.href = url.href; }, 150);
+        setTimeout(function () { if (window.CCLoading) window.CCLoading.leave(a); location.href = url.href; }, 150);
       } catch (e2) { /* fall through to a normal navigation */ }
     });
   } catch (e) { /* decoration only */ }

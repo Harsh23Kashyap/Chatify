@@ -16,7 +16,7 @@ class GuidedTours(unittest.TestCase):
   css=(W/'tour.css').read_text()
   for text in ['prefers-reduced-motion','100dvh','max-height:540px',':focus-visible']:self.assertIn(text,css)
  def test_preview_does_not_autostart_main_guide(self):
-  s=(W/'app.js').read_text();self.assertLess(s.index('if (PREVIEW) { previewMode(); return; }'),s.index('loadSuggestions(); tour();'))
+  s=(W/'app.js').read_text();self.assertLess(s.index('if (PREVIEW) { previewMode(); return; }'),s.index('drawThread(); loadList(); loadSuggestions();'))
  def test_current_tabs_and_honest_save_scopes(self):
   s=(W/'tour.js').read_text();config=s.split('const configSteps=[')[1].split('const chatSteps=')[0]
   for text in ['Workspace','Answers','Appearance','Maintenance','Find a setting','Build with AI','Nothing is saved until you confirm','cannot change settings']:
