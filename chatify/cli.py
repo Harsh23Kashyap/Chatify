@@ -5,6 +5,15 @@ from . import schema, __version__
 TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates", "minimal")
 
 
+def _saved_key_store(cfg):
+    """Point the secret store at the workspace so a key saved on the Configuration page
+    also works from `chatify ask` and `chatify eval`, not only inside the web server."""
+    from . import secrets
+    path = cfg["storage"]["path"]
+    full = path if os.path.isabs(path) else os.path.join(cfg.get("_dir", os.getcwd()), path)
+    secrets.STORE = secrets.SecretStore(os.path.dirname(os.path.abspath(full)))
+
+
 def _examples_root():
     """Bundled example apps directory: installed package first, source checkout as fallback."""
     import importlib.util
@@ -139,6 +148,7 @@ def _main(argv=None):
         from .pipeline import Engine
         from .store import Store
         c = schema.load(args.app)
+        _saved_key_store(c)
         qs = [x.strip() for x in open(args.questions, encoding="utf-8") if x.strip() and not x.startswith("#")]
         e = Engine(c, Store(":memory:"))
         tot = cited = 0
@@ -152,6 +162,7 @@ def _main(argv=None):
         from .pipeline import Engine
         from .store import Store
         c = schema.load(args.app)
+        _saved_key_store(c)
         e = Engine(c, Store(":memory:"))
         res = e.ask("local", e.store.new_chat("local"), args.question)
         if args.json:
