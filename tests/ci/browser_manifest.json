@@ -105,6 +105,7 @@
   "builder_saved_provider_recovery_browser.cjs": "self",
   "builder_scope_clarity_browser.cjs": "generic",
   "builder_source_plan_browser.cjs": "generic",
+  "builder_step5_link_browser.cjs": "generic",
   "builder_todo_navigation_motion_levels_browser.cjs": "generic",
   "builder_use_app_browser.cjs": "generic",
   "builder_whole_dashboard_fontstress_browser.cjs": "generic",
