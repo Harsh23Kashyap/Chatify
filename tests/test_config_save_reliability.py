@@ -1,0 +1,36 @@
+import pathlib, unittest
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+def read(p): return (ROOT/p).read_text()
+class ConfigSaveReliability(unittest.TestCase):
+    def test_no_duplicate_output_limit(self):
+        s=read('chatify/web/configstate.js')
+        self.assertIn("provider:['type','model','base_url','temperature','max_output_tokens']",s)
+    def test_additional_fields_dirty_and_inline_save(self):
+        s=read('chatify/web/configstate.js')
+        for needle in ['Unsaved additional-field changes','workspace-fields-inline-save','beforeunload','Apply does not save these fields']:
+            self.assertIn(needle,s)
+    def test_apply_one_click_and_dirty_guard(self):
+        s=read('chatify/web/settingssimple.js')
+        for needle in ["addEventListener('pointerdown'",'beforeunload','Unsaved answer changes']:
+            self.assertIn(needle,s)
+    def test_output_limit_help_and_step(self):
+        s=read('chatify/web/settings.html')
+        self.assertNotIn('Higher limits may cost more. Deep searches',s)
+        self.assertIn('step="1" value="4096"',s)
+    def test_timeout_apply_exception_and_dirty_clear(self):
+        # Main's Apply saves provider.timeout; scope copy must say so and the
+        # additional-field dirty state must clear (with a fresh revision) when it does.
+        s=read('chatify/web/configstate.js')
+        for needle in ['Except for the provider timeout, Apply does not save these fields',
+                       'Apply saves only the provider timeout among these fields',
+                       'Provider timeout saved','d.revision=latest.revision']:
+            self.assertIn(needle,s)
+        self.assertIn('Apply saves answer settings and the provider timeout',
+                      read('chatify/web/settingssimple.js'))
+    def test_toggle_label_syncs(self):
+        s=read('chatify/web/settings.js')
+        self.assertIn("state.textContent=e.target.checked?'On':'Off'",s)
+    def test_stepper_labels_not_ellipsized(self):
+        s=read('chatify/web/build.css')
+        self.assertIn('.build-step-label{flex:0 0 auto',s)
+if __name__=='__main__': unittest.main()
