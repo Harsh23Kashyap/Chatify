@@ -31,13 +31,19 @@ const assert = require('node:assert/strict');
   const state = await p.evaluate(() => {
     const n = document.querySelector('#regenPending');
     const r = n.getBoundingClientRect();
+    const c = document.querySelector('.composer');
     return { top: r.top, bottom: r.bottom, vh: window.innerHeight,
+             composerTop: c ? c.getBoundingClientRect().top : null,
              menusOpen: document.querySelectorAll('details.more[open]').length,
              text: n.innerText };
   });
   assert.equal(state.menusOpen, 0, 'the menu the action came from must close on click');
   assert.ok(state.top >= 0 && state.bottom <= state.vh,
     'the pending row must be inside the viewport on click, got ' + JSON.stringify(state));
+  if (state.composerTop !== null) {
+    assert.ok(state.bottom <= state.composerTop,
+      'the pending row must not sit behind the sticky composer, got ' + JSON.stringify(state));
+  }
   assert.match(state.text.toUpperCase(), /SHORTER ANSWER/);
   released = true;
   await p.locator('#regenPending').waitFor({ state: 'detached', timeout: 8000 });
