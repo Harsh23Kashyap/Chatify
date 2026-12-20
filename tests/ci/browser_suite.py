@@ -12,6 +12,8 @@ def load_manifest():
     return manifest
 
 def variants(name):
+    if name=='settings_apply_timeout_harness.cjs':
+        return [(sc,[],{}) for sc in ('persists','conflict-retries','write-fails','unchanged')]
     if name in ('builder_checklist_keyboard_motion_browser.cjs','builder_checklist_moved_focus_browser.cjs'):
         return [(f'{w}-{m}-{r}', [], {'CHATIFY_CHECKLIST_COMBO':f'{w}:{m}:{r}'}) for w,m,r in itertools.product((320,1280),('full','subtle','none','calm'),('no-preference','reduce'))]
     if name == 'prompt_geometry_audit_browser.cjs':
