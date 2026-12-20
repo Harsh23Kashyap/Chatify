@@ -10,17 +10,144 @@ def tokens(s):
     return [t for t in TOKEN.findall(s.lower()) if t not in STOP]
 
 
-def chunks(text, size=900):
+def _check_chunk_args(size, overlap):
+    if size <= 0:
+        raise ValueError("chunk size must be positive")
+    if overlap < 0 or overlap >= size:
+        raise ValueError("chunk overlap must be at least 0 and smaller than size")
+
+
+def _normalize_newlines(text):
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _lines_within(line, size):
+    """A single line longer than the budget is split on spaces; shorter lines pass through."""
+    if size <= 0:
+        raise ValueError("chunk size must be positive")
+    if len(line) <= size:
+        return [line]
+    out, cur = [], ""
+
+    def flush():
+        nonlocal cur
+        if cur:
+            out.append(cur); cur = ""
+
+    for word in line.split(" "):
+        while len(word) > size:          # a token with no spaces: a JSON blob, a base64 line
+            flush()
+            out.append(word[:size]); word = word[size:]
+        if not word:
+            continue
+        if cur and len(cur) + 1 + len(word) > size:
+            flush()
+        cur = (cur + " " + word) if cur else word
+    flush()
+    return out
+
+
+def _is_table_separator(line):
+    stripped = line.strip()
+    return bool(stripped) and "-" in stripped and all(c in "|-: \t" for c in stripped)
+
+
+def _split_long(paragraph, size, overlap):
+    """Split one oversized paragraph on line boundaries, keeping every line whole.
+
+    Overlap between pieces is one or two whole lines (a second line only when
+    both fit the overlap budget), never a character tail cut through a table
+    row. A markdown table header and its separator row are repeated atop
+    every piece after the first, so a retrieved row still says what its
+    columns mean. Only a single line that had to be word-split falls back to
+    a word-boundary character tail, because it has no whole line to repeat.
+    """
+    units = []  # (text, is_a_whole_original_line)
+    for line in paragraph.split("\n"):
+        if len(line) <= size:
+            units.append((line, True))
+        else:
+            units.extend((piece, False) for piece in _lines_within(line, size))
+    header = []
+    if (len(units) > 2 and units[0][1] and units[1][1] and "|" in units[0][0]
+            and _is_table_separator(units[1][0])
+            and len(units[0][0]) + 1 + len(units[1][0]) < size):
+        header = units[:2]
+    out, cur, cur_len = [], [], 0
+
+    def seed_for(next_line):
+        seed = []
+        body = cur[len(header):] if header and cur[:len(header)] == header else list(cur)
+        if overlap and body:
+            if body[-1][1]:
+                seed = [body[-1]]
+                if (len(body) > 1 and body[-2][1]
+                        and len(body[-2][0]) + 1 + len(body[-1][0]) <= overlap):
+                    seed = [body[-2], body[-1]]
+            else:
+                tail = "\n".join(unit[0] for unit in cur)[-overlap:]
+                # No word boundary in the tail means one unspaced token;
+                # repeating a cut of it would only duplicate characters.
+                if " " in tail:
+                    seed = [(tail.split(" ", 1)[1], False)]
+        seed = header + seed
+        # The repeated header and overlap must leave room for the next line;
+        # drop overlap first, then the header, rather than exceed the budget.
+        while seed and sum(len(u[0]) for u in seed) + len(seed) + len(next_line) > size:
+            seed = seed[:-1] if len(seed) > len(header) else []
+        return seed
+
+    for text, whole in units:
+        if cur and cur_len + 1 + len(text) > size:
+            out.append("\n".join(unit[0] for unit in cur))
+            cur = seed_for(text)
+            cur_len = sum(len(unit[0]) for unit in cur) + max(0, len(cur) - 1)
+        cur.append((text, whole))
+        cur_len += len(text) + (1 if len(cur) > 1 else 0)
+    if cur:
+        out.append("\n".join(unit[0] for unit in cur))
+    return out
+
+
+_PROVENANCE = re.compile(
+    r"^(Source: https?://[^\n]+\nFetched: [^\n]+\nScope: [^\n]+)\n")
+
+
+def chunks(text, size=900, overlap=120):
+    """Chunks of at most `size` characters. Paragraphs are grouped while they fit; a paragraph
+    larger than the budget is split on its own lines, because a table or a long section with no
+    blank line used to become a single chunk that was cut before the model could see its rows.
+
+    A leading Source/Fetched/Scope provenance block is repeated atop every
+    piece, within the budget, so no retrievable passage loses where it came
+    from or what it does not cover. CRLF input is normalized so no chunk
+    carries a trailing carriage return."""
+    _check_chunk_args(size, overlap)
+    text = _normalize_newlines(text)
+    header = _PROVENANCE.match(text.strip())
+    if header and len(text.strip()) > size:
+        prefix = header.group(1) + "\n"
+        if len(prefix) < size:
+            rest = text.strip()[header.end():]
+            inner = size - len(prefix)
+            return [prefix + piece for piece in
+                    chunks(rest, size=inner, overlap=min(overlap, inner - 1))]
     paras, cur, out = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()], "", []
     for p in paras:
-        if cur and len(cur) + len(p) > size:
-            out.append(cur); cur = p
-        else:
-            cur = (cur + "\n\n" + p).strip()
+        for piece in ([p] if len(p) <= size else _split_long(p, size, overlap)):
+            if cur and len(cur) + len(piece) + 2 > size:
+                out.append(cur); cur = piece
+            else:
+                cur = (cur + "\n\n" + piece).strip() if cur else piece
     if cur:
         out.append(cur)
     return out
 
+
+def _markdown_section_chunks(text, size=900):
+    """Keep the leading source, fetch date and scope with split excerpt passages."""
+    _check_chunk_args(size, 0)
+    return chunks(_normalize_newlines(text).strip(), size=size)
 
 
 _MONTHS = {m: i + 1 for i, m in enumerate(
@@ -199,7 +326,8 @@ class LocalFiles:
             h = re.match(r"\s*#{1,3}\s+(.+)", sec)
             sec_title = h.group(1).strip() if h else title
             body = re.sub(r"^\s*#{1,3}\s+.*\n?", "", sec, count=1) if h else sec
-            for c in chunks(body):
+            passages = _markdown_section_chunks(body) if path.endswith(".md") else chunks(body)
+            for c in passages:
                 self.docs.append({"title": sec_title, "text": c, "tok": tokens(sec_title + " " + c),
                                   "id": "%s#%s%d" % (os.path.relpath(path, root), ("page-%d-" % page) if page else "", n), "document": os.path.relpath(path, root), "version": digest, "section": sec_title, "page": page, "ocr": ocr,
                                   "date": doc_date, "date_src": doc_date_src})
