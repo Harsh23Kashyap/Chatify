@@ -1401,6 +1401,26 @@ class Engine:
         stated = re.findall(r"\bdepth(?:\s+(?:at|in)\s+[A-Za-z][A-Za-z ,'-]{0,60}?)?\s*(?:(?:was|is|of|:|=)\s*)?(" + number + r")\s*" + unit + r"\b", claim, re.I)
         return [n + " (depth km)" for n in stated if Engine.canonical_number(n) not in values]
 
+    _MONTHS = {name: i + 1 for i, name in enumerate(
+        "january february march april may june july august september october november december".split())}
+    _MONTHS.update({name[:3]: i for name, i in list(_MONTHS.items())})
+
+    @staticmethod
+    def _full_dates(text):
+        """{(year, month, day): display} for complete calendar dates in text."""
+        found = {}
+        month = r"(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?"
+        for m in re.finditer(r"\b" + month + r"\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+((?:19|20)\d\d)\b", text or "", re.I):
+            key = (int(m.group(3)), Engine._MONTHS[m.group(1).lower()[:3]], int(m.group(2)))
+            found[key] = m.group(0)
+        for m in re.finditer(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+" + month + r"\s+((?:19|20)\d\d)\b", text or "", re.I):
+            key = (int(m.group(3)), Engine._MONTHS[m.group(2).lower()[:3]], int(m.group(1)))
+            found.setdefault(key, m.group(0))
+        for m in re.finditer(r"\b((?:19|20)\d\d)-(\d{1,2})-(\d{1,2})\b", text or ""):
+            key = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+            found.setdefault(key, m.group(0))
+        return found
+
     @staticmethod
     def bad_numbers(claim, cites, evidence, asked=""):
         """Numbers written in the claim that none of the cited passages contain (digits or number words). A deterministic check."""
@@ -1420,7 +1440,14 @@ class Engine:
             return " source link " if candidate in links else token
         numeric_claim = re.sub(r'https?://[^\s<>\[\]"`]+', copied_link, numeric_claim)
 
-        return sorted(n for n in Engine.numbers(numeric_claim) if n not in have) + Engine.depth_number_conflicts(claim, cites, evidence)
+        bad = sorted(n for n in Engine.numbers(numeric_claim) if n not in have) + Engine.depth_number_conflicts(claim, cites, evidence)
+        # A complete date is one claim, not three independent numbers: the day
+        # and year occurring separately in a passage (Artemis II "April 1, 2026"
+        # assembled from a planned year and a capsule count) is not support.
+        supported_dates = set(Engine._full_dates(text)) | set(Engine._full_dates(asked))
+        bad += [display + " (date)" for key, display in Engine._full_dates(numeric_claim).items()
+                if key not in supported_dates]
+        return bad
 
     @staticmethod
     def bibliographic_record(line, evidence):
@@ -2153,13 +2180,15 @@ class Engine:
         if support_note:
             yield "progress", {"stage": "support", "label": "Checking answer against sources"}
             answer, evidence, ledger, support_note = self.repair_support(answer, evidence, standalone, support_note, context=support_context, style=style, local_flags_only=local_flags_only)
+            if "unsupported answer was withheld" in support_note:
+                model_status = "invalid_answer"
         if locals().get("buffered_answer"):
             yield "token", answer
         if support_note:
             answer += "\n\n" + support_note
             yield "token", "\n\n" + support_note
         app_note = schema.clean_answer_note(self.cfg["prompt"].get("answer_note"), self._selected_sources(sources))
-        if evidence and not preview_only and app_note and app_note not in answer: answer += "\n\n" + app_note
+        if evidence and not preview_only and app_note and app_note not in answer and "unsupported answer was withheld" not in (support_note or ""): answer += "\n\n" + app_note
         yield "progress", {"stage": "history", "label": "Finishing temporary reply" if temporary else "Saving reply"}
         if temporary:
             tid = None
@@ -2172,7 +2201,7 @@ class Engine:
             if self.store.chat(owner, chat)["title"] == "New chat":
                 self.store.rename_chat(owner, chat, _chat_title(q))
         yield "progress", {"stage": "followups", "label": "Finding related questions"}
-        fu = [] if locals().get("weather_contract_used") or preview_only or isinstance(locals().get("provider_error"), providers.OutputLimitReached) else self.followups(q, answer, evidence, [t.get("question", "") for t in history[-6:]], owner, scope)
+        fu = [] if locals().get("weather_contract_used") or not self._followups_allowed(answer, evidence, locals().get("model_status"), blocked=bool(blocked), preview_only=preview_only) else self.followups(q, answer, evidence, [t.get("question", "") for t in history[-6:]], owner, scope)
         yield "done", {"seconds": round(time.time() - t0, 1), "model_status": locals().get("model_status", "ok"), "followups": fu, "id": tid, "chat": chat, "topic": topic, "question": q, "standalone": standalone, "answer": answer,
                        "evidence": evidence, "ledger": ledger, "style": style, "source_errors": errors, "response_kind": "question_refused" if blocked else ("source_preview" if preview_only else "answer"), "answer_verified": False, "temporary": temporary, "scope": scope}
 
@@ -2308,9 +2337,11 @@ class Engine:
                 support_note = "Note: the sources may not fully support this: missing citations or unsupported precision in " + "; ".join(final_flags)[:300]
         if support_note:
             answer, evidence, ledger, support_note = self.repair_support(answer, evidence, standalone, support_note, context=support_context, style=style, local_flags_only=local_flags_only)
+            if "unsupported answer was withheld" in support_note:
+                model_status = "invalid_answer"
         if support_note: answer += "\n\n" + support_note
         app_note = schema.clean_answer_note(self.cfg["prompt"].get("answer_note"), self._selected_sources(sources))
-        if evidence and not preview_only and app_note and app_note not in answer: answer += "\n\n" + app_note
+        if evidence and not preview_only and app_note and app_note not in answer and "unsupported answer was withheld" not in (support_note or ""): answer += "\n\n" + app_note
         tid = self.store.add_turn(chat, topic, q, standalone, answer, evidence, ledger, style, source_errors=errors, model_status="output_limit" if isinstance(locals().get("provider_error"), providers.OutputLimitReached) else locals().get("model_status"))
         if blocked: self.store.save_state(owner, "reply-kind-" + tid, "question_refused")
         if mem_on and not locals().get("weather_contract_used") and not isinstance(locals().get("provider_error"), providers.OutputLimitReached):
@@ -2362,6 +2393,13 @@ class Engine:
             c = " ".join(str(c).split()).strip(" -*")
             if not (12 <= len(c) <= 110) or "?" not in c:
                 continue
+            # Never suggest asking about the answer, the source file or a
+            # section heading instead of the topic: those read as generated
+            # filler and often cannot be answered from the current scope.
+            if re.search(r"\.(?:md|txt|pdf|ya?ml)\b|\b\d{2}-[a-z]|what else is covered|"
+                         r"how is .+ explained\?|what does the source say about|"
+                         r"\b(?:your|the) (?:last|previous) answer\b|covered under\b", c, re.I):
+                continue
             w = Engine._words(c)
             if not w:
                 continue
@@ -2374,11 +2412,31 @@ class Engine:
                 break
         return out
 
+    @staticmethod
+    def _followups_allowed(answer, evidence, model_status, blocked=False, preview_only=False):
+        """Related questions only under a usable answer.
+
+        Withheld, refused, no-evidence, source-preview and provider-failure
+        turns keep their evidence for source cards, but suggesting follow-ups
+        (including "limits of the evidence in your last answer") implies an
+        answer exists. Failure recovery is Retry, not Related. An abstention
+        is the one exception: its suggestions are what the sources do cover,
+        so they stay allowed when evidence is present to base them on.
+        """
+        if blocked or preview_only or not evidence:
+            return False
+        if model_status == "abstained":
+            return True
+        if model_status not in (None, "", "ok"):
+            return False
+        return not (answer or "").lstrip().lower().startswith(
+            ("i could not verify an answer", "i could not find evidence"))
+
     def suggestion_supported(self, candidate, owner=None, scope=None):
         """A suggested question has to find evidence in the scope the reader is in.
 
         Offering a question the app then answers with "no evidence" is a broken
-        promise, so every suggestion, model-written or templated, is checked with
+        promise, so every model-written suggestion is checked with
         its own retrieval before it is shown. Expansion is off here: this is a
         gate, not an answer, and it must not cost a model call.
         """
@@ -2424,21 +2482,12 @@ class Engine:
                 pass
         picked = self.pick_followups(cands, question, asked, evidence)
         picked = [c for c in picked if self.suggestion_supported(c, owner, scope)]
-        if len(picked) >= 3:
-            return picked
-        # fill from the sources: ask about titles the answer and the question have not touched, with varied wording
-        used = self._words(question + " " + answer)
-        forms = ["What does the source say about %s?", "How is %s explained?", "What else is covered under %s?"]
-        for i, e in enumerate(evidence[1:] + evidence[:1]):
-            t = e["title"].rstrip(".")[:70]
-            tw = self._words(t)
-            if not tw or len(tw & used) / len(tw) >= 0.6:
-                continue
-            c = forms[len(picked) % 3] % t
-            if c not in picked and self.pick_followups([c], question, list(asked or []) + picked, []) and self.suggestion_supported(t, owner, scope):
-                picked.append(c)
-            if len(picked) == 3:
-                break
+        # No template fill from passage titles. Heading-shaped questions
+        # ("What else is covered under About this site?", "How is What you
+        # can do here explained?") and off-topic title questions (a Mars
+        # fiction trilogy for an astronomy answer) were exactly what readers
+        # hit; a suggestion the evidence cannot support is worse than none.
+        # Mock/demo and no-key preview turns therefore show no Related list.
         return picked
 
     # (6) rolling summary

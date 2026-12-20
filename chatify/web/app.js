@@ -369,13 +369,29 @@ function showSources(evidence, hl, trigger, question) {
   }
 }
 
-const unverifiedAnswerNote='Not independently verified. Citations point to retrieved sources, but do not prove every claim. Check the source passage for uncertainty, attribution and the outcome actually studied.';
+const unverifiedAnswerNote='Not independently verified. Citations point to retrieved sources, but do not prove every claim. Open a citation to check the passage behind a claim.';
 function turnView(t, prev) {
   const nodes = [];
   if (prev && prev.chat !== t.chat) nodes.push(el("div", { class: "divider", text: "Earlier chat" }));
   nodes.push(el("div", { class: "row u" }, avatar("you"), el("div", { class: "bubble ub", text: t.question })));
   const bub = el("div", { class: "bubble bb" + (t.evidence.length ? "" : " none") }, renderAnswer(t.answer, t.evidence, t.question));
-  if(t.evidence.length)bub.prepend(el("div",{class:"src-note answer-status-note",role:"note",text:t.model_status === "output_limit" ? "Incomplete answer: configured output limit reached. " + unverifiedAnswerNote : unverifiedAnswerNote}));
+  // A failure turn may still carry evidence (source cards for a withheld
+  // answer, passages for a provider failure). Answer-only actions and
+  // Related questions belong only to a usable answer; failure recovery is
+  // a real Retry that retains the question, scope and depth. An abstention
+  // is not a failure: its suggestions ("What the sources do cover") stay.
+  const failedStatus = ["unreachable", "invalid_answer", "cut", "no_key"].includes(t.model_status);
+  const usable = !!t.evidence.length && !failedStatus && t.model_status !== "abstained" && t.response_kind !== "source_preview" && t.response_kind !== "question_refused";
+  const canCopy = usable || (!!t.evidence.length && t.model_status === "output_limit");
+  const retryTurn = async () => {
+    if (S.busy) return toast("Wait for the current answer or stop it first");
+    const draft = $("#q").value.trim();
+    if (draft && draft !== t.question) return toast("Your new draft is still here. Send or clear it before retrying the earlier question.");
+    if (t.scope) { S.scope = t.scope; scopeChip(); }
+    if (t.style && [...$("#style").options].some((o) => o.value === t.style)) $("#style").value = t.style;
+    $("#q").value = t.question; autosize(); rdy(); await send();
+  };
+  if(canCopy)bub.prepend(el("div",{class:"src-note answer-status-note",role:"note",text:t.model_status === "output_limit" ? "Incomplete answer: configured output limit reached. " + unverifiedAnswerNote : unverifiedAnswerNote}));
   if(/\b(chart|graph|plot)\b/i.test(t.question)){const chart=answerChart(t.answer,t.evidence);if(chart)bub.append(chart);}
   const failedSources = Object.entries(t.source_errors || {});
   if (failedSources.length) {
@@ -385,30 +401,31 @@ function turnView(t, prev) {
     // key); a bare exception type name stays behind the generic wording.
     const named = failedSources.map(([id, msg]) => typeof msg === "string" && msg.includes(" ") ? srcName(id) + ": " + msg : null).filter(Boolean);
     const note = named.length
-      ? named.join(" ") + (allFailed ? "" : " Answered from the other sources.")
-      : failedSources.map(([id]) => srcName(id)).join(", ") + " could not return usable results" + (allFailed ? " for this question." : " - answered from the other sources.");
+      ? named.join(" ") + (allFailed || !usable ? "" : " Answered from the other sources.")
+      : failedSources.map(([id]) => srcName(id)).join(", ") + " could not return usable results" + (allFailed || !usable ? " for this question." : " - answered from the other sources.");
     bub.append(el("div", { class: "src-note", role: "note", text: note }));
   }
-  if (!t.evidence.length) {
+  if (!t.evidence.length || failedStatus) {
     const ill = document.createElementNS("http://www.w3.org/2000/svg", "svg"); ill.setAttribute("viewBox", "0 0 96 96"); ill.setAttribute("class", "nf-ill"); ill.setAttribute("aria-hidden", "true");
     ill.innerHTML = '<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M26 14h30l14 14v50H26z"/><path d="M56 14v15h14"/><path d="M36 42h24M36 52h18" opacity=".5"/><circle cx="58" cy="62" r="13" class="nf-lens"/><path d="m67 71 12 12"/></g>';
-    bub.prepend(el("div", { class: "nf-h", text: t.response_kind === "question_refused" ? "Question not answered" : t.model_status === "invalid_answer" ? "Answer withheld" : t.model_status === "abstained" ? "Not covered by these sources" : "No evidence found" }));
-    bub.prepend(ill);
-    const tip = (txt, fn) => el("button", { class: "tip", onclick: fn }, el("span", { text: txt }), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" }));
-    if (t.response_kind !== "question_refused") bub.append(el("div", { class: "nf-tips" }, tip("Try a different question", () => { $("#q").focus(); }), tip("Use words from your documents", () => { $("#q").focus(); }), tip("Choose which documents to search", () => { scopeDialog(); })));
+    bub.prepend(el("div", { class: "nf-h", text: t.response_kind === "question_refused" ? "Question not answered" : t.model_status === "invalid_answer" ? "Answer withheld" : t.model_status === "abstained" ? "Not covered by these sources" : failedStatus ? "Answer didn't finish" : "No evidence found" }));
+    if (!t.evidence.length) bub.prepend(ill);
+    const tip = (txt, fn, cls) => el("button", { class: "tip" + (cls ? " " + cls : ""), onclick: fn }, el("span", { text: txt }), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" }));
+    if (failedStatus) bub.append(el("div", { class: "nf-tips" }, tip("Retry this question", retryTurn, "retry-tip"), tip("Try a different question", () => { $("#q").focus(); })));
+    else if (t.response_kind !== "question_refused") bub.append(el("div", { class: "nf-tips" }, tip("Try a different question", () => { $("#q").focus(); }), tip("Use words from your documents", () => { $("#q").focus(); }), tip("Choose which documents to search", () => { scopeDialog(); })));
   }
   const srcLabel = (e) => (S.cfg.sources.find((x) => x.id === e.source) || {}).label || e.source || "";
   const srcs = !t.evidence.length ? null : (el("div", { class: "srcs" }, el("div", { class: "srcs-h", text: "Evidence for this answer" }), t.evidence.slice(0, 5).map((e) => el("button", { class: "s", title: plainText(e.title), onclick: (ev) => showSources(t.evidence, e.n, ev.currentTarget, t.question) }, el("span", { class: "n", text: "[" + e.n + "]" }), el("span", { class: "sx" }, el("span", { class: "st", text: srcLabel(e) ? srcLabel(e) + " / " + plainText(e.title) : plainText(e.title) }), el("span", {class:"source-excerpt",text:e.text ? excerptWindow(plainText(e.text), t.question, 240) : "Source excerpt unavailable"}), el("span", { class: "sm", text: [srcLabel(e), e.year, e.page ? "page " + e.page : e.section, e.ocr ? "OCR text, check original" : "", e.content_kind === "title_only" ? "Title only; no abstract or article text" : "", e._demoted ? "loosely related" : ""].filter(Boolean).join(" \u00b7 ") })), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" })))));
   nodes.push(el("div", { class: "row" }, avatar("bot"), bub));
   const meta = el("div", { class: "meta" });
   const weak = (t.ledger || []).filter((l) => !l.supported || (l.overlap !== undefined && l.overlap < 0.35));
-  if (t.evidence.length && weak.length) meta.append(el("button", { class: "chip warn", title: "Sentences without a valid citation or with little overlap with the cited text. Click to see them.", onclick: () => CCDialog.alert("Check these sentences:\n\n" + weak.map((l) => "- " + l.claim).join("\n"),{title:"Sentences to check"}) }, weak.length + " to check"));
+  if (usable && weak.length) meta.append(el("button", { class: "chip warn", title: "Sentences without a valid citation or with little overlap with the cited text. Click to see them.", onclick: () => CCDialog.alert("Check these sentences:\n\n" + weak.map((l) => "- " + l.claim).join("\n"),{title:"Sentences to check"}) }, weak.length + " to check"));
   if (t.seconds !== undefined) meta.append(el("span", { "data-more": "1", class: "chip", title: "Time to answer" }, t.seconds < 1 ? "<1s" : t.seconds + "s"));
   if (t.standalone && t.standalone !== t.question) meta.append(el("span", { class: "chip understood-as", title: "Understood as" }, "Understood as: " + t.standalone));
   if (t.scope) meta.append(el("span", {class:"chip scope-used", text:"Scoped: " + (t.scope.document || t.scope.source)}));
   meta.append(el("button", { "data-more": "1", class: "chip", title: "How this answer was built", onclick: () => contextDialog(t) }, "Context"));
   let answerCopyStatus;
-  if (t.evidence.length) {
+  if (canCopy) {
     const status=el("span",{class:"copy-status","role":"status",hidden:true});
     let copying=false,resetTimer;
     const copy=el("button",{class:"chip copy",onclick:async()=>{
@@ -422,15 +439,15 @@ function turnView(t, prev) {
     }},"Copy");
     meta.append(copy);answerCopyStatus=status;
   }
-  if (t.evidence.length) {
+  if (canCopy) {
     meta.append(el("button", { "data-more": "1", class: "chip", onclick: () => download("/api/bibtex?turn=" + t.id, "references.bib") }, "BibTeX"));
     meta.append(el("button", {"data-more":"1",class:"chip",onclick:()=>download("/api/answer-markdown?turn="+t.id,"answer.md")},"Markdown"));
     meta.append(el("button", { "data-more": "1", class: "chip", onclick: () => download("/api/pdf?turn=" + t.id, "answer.pdf") }, "PDF"));
-    for (const s of ["quick", "deep"]) if (S.cfg.styles.includes(s)) meta.append(el("button", { "data-more": "1", class: "chip", onclick: () => regen(t.id, s) }, s === "quick" ? "Shorter" : "Deeper"));
+    if (usable) for (const s of ["quick", "deep"]) if (S.cfg.styles.includes(s)) meta.append(el("button", { "data-more": "1", class: "chip", onclick: () => regen(t.id, s) }, s === "quick" ? "Shorter" : "Deeper"));
   }
   if (srcs) bub.append(srcs);
   bub.append(meta);if(answerCopyStatus)bub.append(answerCopyStatus);
-  if (t.followups && t.followups.length) {
+  if ((usable || t.model_status === "abstained") && t.followups && t.followups.length) {
     const f = el("div", { class: "meta fu" });
     t.followups.forEach((x) => f.append(el("button", { class: "chip", onclick: () => { $("#q").value = x; send(); } }, x)));
     // After an abstention the suggestions are not a continuation of a question that
@@ -442,7 +459,7 @@ function turnView(t, prev) {
     await api("/api/delete-turn", { turn: t.id }); S.turns = S.turns.filter((x) => x.id !== t.id); drawThread();
     toast("Answer deleted.", "Undo", async () => { await api("/api/restore-turn", { turn: t.id }); S.turns = await api(S.view === "topic" && S.topic ? "/api/topic-turns?topic=" + S.topic : "/api/turns?chat=" + S.chat); drawThread(); }); } }, "Delete"));
   const more = [...meta.querySelectorAll("[data-more]")];
-  if (more.length) { const d = el("details", { class: "more" }, el("summary", { class: "chip" }, t.evidence.length ? "More" : "Details")); const box = el("div", { class: "more-box" }); more.forEach((b) => box.append(b)); d.append(box);d.addEventListener('toggle',()=>{positionAnswerMore(d);requestAnimationFrame(()=>positionAnswerMore(d))}); meta.append(d); }
+  if (more.length) { const d = el("details", { class: "more" }, el("summary", { class: "chip" }, usable ? "More" : "Details")); const box = el("div", { class: "more-box" }); more.forEach((b) => box.append(b)); d.append(box);d.addEventListener('toggle',()=>{positionAnswerMore(d);requestAnimationFrame(()=>positionAnswerMore(d))}); meta.append(d); }
   return nodes;
 }
 function positionAnswerMore(d) {
@@ -850,7 +867,7 @@ async function send() {
   if (!result) {
     // keep what the user typed, and any text that did arrive, instead of losing both
     if (text && err !== "Stopped") { const w2 = $("#thread .wrap") || $("#thread"); w2.querySelector(".hero")?.remove(); w2.append(el("div", { class: "row u" }, el("div", { class: "bubble ub", text: q })), renderAnswer(text + "\n\n(Cut short. Use Retry to ask again.)", [])); }
-    else if (!$("#q").value) { $("#q").value = q; autosize(); }
+    if (!$("#q").value) { $("#q").value = q; autosize(); }
   }
   $("#q").style.removeProperty("min-block-size"); autosize();
   syncLatest(); rdy();

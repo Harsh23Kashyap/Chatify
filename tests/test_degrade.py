@@ -47,11 +47,12 @@ class T(unittest.TestCase):
                  "Who won the world cup final?", "Tell me", "Can I get store credit after 30 days?"]
         out = Engine.pick_followups(cands, "What is the refund policy?", ["Is there store credit?"], ev)
         self.assertEqual(out, ["How long do I have to get a refund?", "Can I get store credit after 30 days?"])
-    def test_followups_fallback_varies_and_skips_covered_titles(self):
+    def test_followups_no_template_fallback_from_titles(self):
+        # Title-template questions ("What else is covered under ...?") were
+        # removed after the 2026-12-20 demo review; no model, no Related.
         eng = Engine.__new__(Engine); eng.cfg = {"provider": {"type": "mock"}}
         ev = [{"title": "Refund policy", "text": "x"}, {"title": "Store credit", "text": "y"}, {"title": "Shipping times", "text": "z"}]
-        out = eng.followups("What is the refund policy?", "Refunds within 30 days.", ev)
-        self.assertEqual(len(out), 2); self.assertTrue(all("Refund policy" not in o for o in out)); self.assertNotEqual(out[0].split(" ")[0:3], out[1].split(" ")[0:3])
+        self.assertEqual(eng.followups("What is the refund policy?", "Refunds within 30 days.", ev), [])
     def test_followup_model_receives_recent_question_texts(self):
         from chatify import schema
         cfg=schema.validate({});cfg['provider']['type']='ollama'
