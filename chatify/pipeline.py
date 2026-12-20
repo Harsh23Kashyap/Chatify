@@ -797,6 +797,21 @@ class Engine:
         return re.sub(r"[\s?;.!]+", " ", (text or "").lower()).strip()
 
     def _base_queries(self, question):
+        """The plain queries plus any everyday-wording variants.
+
+        The variants only add searches: the evidence still has to support the
+        answer, so a synonym can surface the passage a reader meant without
+        making an unsupported answer possible.
+        """
+        base = self._base_queries_plain(question)
+        try:
+            from . import synonyms
+            extra = [v for v in synonyms.variants(question) if self._query_key(v) not in {self._query_key(x) for x in base}]
+        except Exception:
+            extra = []
+        return base + extra
+
+    def _base_queries_plain(self, question):
         if self.cfg["retrieval"].get("query_rewrite") and self.cfg["provider"]["type"] != "mock":
             try:
                 out = self.provider.complete([{"role": "system", "content": self.stage_prompt("queries")},
@@ -1046,8 +1061,16 @@ class Engine:
             # the comparison the question asked for.
             found = own_part + pub_part
         else:
+            # Judge relevance against the same everyday-wording vocabulary the
+            # searches used: otherwise a passage found through a synonym is
+            # discarded by the gate for not sharing the reader's word.
+            try:
+                from . import synonyms
+                gate_question = (question + " " + " ".join(synonyms.terms(question))).strip()
+            except Exception:
+                gate_question = question
             if not plan:
-                found = relevance_gate(question, found, public_ids=search_ids)
+                found = relevance_gate(gate_question, found, public_ids=search_ids)
             else:
                 # Agent mode searched once per sub-question, but the gate still judged every passage against
                 # the whole compound question. The passage answering the second part shares less of the
@@ -1057,7 +1080,7 @@ class Engine:
                 # union in score order, which rescues the second passage without loosening any one gate.
                 kept, order = {}, []
                 for one in [question] + plan:
-                    for e in relevance_gate(one, found, public_ids=search_ids):
+                    for e in relevance_gate((one + " " + " ".join(synonyms.terms(one))).strip(), found, public_ids=search_ids):
                         if e["id"] not in kept:
                             kept[e["id"]] = e
                             order.append(e)
