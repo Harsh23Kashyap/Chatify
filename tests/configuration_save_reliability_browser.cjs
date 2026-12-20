@@ -22,7 +22,7 @@ const minScore=p.locator('[data-workspace-field="retrieval.min_score"]');
 await minScore.evaluate(el=>{el.closest('details').open=true});
 await minScore.fill('0.5');
 await p.waitForFunction(()=>[...document.querySelectorAll('.workspace-fields-dirty')].some(n=>/Unsaved additional-field changes/.test(n.textContent)),{timeout:5000});
-assert.ok(await p.locator('.workspace-fields-inline-save').first().isVisible(),'inline additional-fields save is visible with the fields');
+const inlineSave=p.locator('details.workspace-fields:has([data-workspace-field="retrieval.min_score"]) > .workspace-fields-inline-save');assert.equal(await inlineSave.count(),1,'one inline save in the min_score group');assert.ok(await inlineSave.isVisible(),'inline additional-fields save is visible with the fields');
 // restore output limit
 await p.locator('#outputLimit').click();await p.keyboard.press('Control+A');await p.keyboard.type(before);
 const box2=await p.locator('#apply').boundingBox();await p.mouse.click(box2.x+box2.width/2,box2.y+box2.height/2);
