@@ -247,7 +247,11 @@ def talk(provider,cfg,data):
  return {'message':message,'yaml':yaml.safe_dump({k:config[k] for k in selected if k in config},sort_keys=False),'changed':False}
 def review(cfg,text,selected):
  selected=sections(selected);draft,declared=validate_declared(text)
- if declared-set(selected):raise ValueError('YAML contains sections outside your selection')
+ # Only the selected sections are reviewed. A draft may legitimately carry more
+ # (a built draft holds every schema section), so extras are ignored here; the
+ # meaningful failure is asking to review a section the draft does not have.
+ for k in selected:
+  if k not in declared:raise ValueError('Draft is missing selected section: '+k)
  before=editstate.saved_view(cfg);config=copy.deepcopy(before)
  from . import theme,prompts
  folder=Path(cfg.get('_dir','.'))/cfg['storage']['path'];folder=folder.parent
@@ -261,7 +265,6 @@ def review(cfg,text,selected):
  before.setdefault('api_suggestions',[])
  config.update({k:copy.deepcopy(before[k]) for k in EXTRAS if k in selected or before[k]})
  for k in selected:
-  if k not in declared:raise ValueError('Draft is missing selected section: '+k)
   config[k]=draft[k]
  extra={k:config.pop(k) for k in EXTRAS if k in config};config=schema.validate(config);_check_values(config);config.update(extra)
  changed=[k for k in selected if config[k]!=before[k]]
