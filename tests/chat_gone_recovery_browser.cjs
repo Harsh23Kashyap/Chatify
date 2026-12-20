@@ -1,8 +1,10 @@
-// A workspace reset under an open page is not a transient error. The free host
-// restarting clears saved chats, and this contract pins the recovery: the app
-// says what happened, keeps the transcript as a spent copy, never offers a Retry
-// that can only fail, carries the unsent question into a new chat, and tells the
-// truth when Export has nothing to export.
+// A chat the server no longer knows is not a transient error. The free host
+// restarting clears saved chats, and a browser that loses its visitor identity
+// reaches the same state, so the app must not name either cause. This contract
+// pins the recovery: the app says only what the reader can see, keeps the
+// transcript as a spent copy, never offers a Retry against the dead id, offers
+// Try again (the question travels into a new chat) and New chat, carries the
+// unsent question across, and tells the truth when Export has nothing to export.
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || '/tmp/pw/node_modules/playwright');
 const { spawn } = require('child_process');
 const http = require('http');
@@ -61,16 +63,21 @@ const stop = (proc) => { try { process.kill(-proc.pid, 'SIGTERM'); } catch (_) {
     // 2. Sending names what happened and offers a new chat, never a dead Retry.
     await p.locator('#q').fill('What is Chatify?');
     await p.locator('#send').click();
-    await p.waitForFunction(() => /chat is gone/i.test(document.querySelector('.toast')?.innerText || ''), null, { timeout: 20000 });
+    await p.waitForFunction(() => /no longer available/i.test(document.querySelector('.toast')?.innerText || ''), null, { timeout: 20000 });
     const sendToast = (await p.locator('.toast').innerText()).replace(/\s+/g, ' ');
-    assert.ok(/demo restarted/i.test(sendToast), 'the message has to name the restart: ' + sendToast);
-    assert.ok(!/Retry/.test(sendToast), 'a gone chat must not offer Retry: ' + sendToast);
+    assert.ok(/no longer available in this browser/i.test(sendToast), 'the message has to say what the reader can see: ' + sendToast);
+    assert.ok(!/restart|restarted|cleared/i.test(sendToast), 'the copy must not assert a restart we cannot prove: ' + sendToast);
+    assert.ok(!/cookie|visitor|identity/i.test(sendToast), 'the copy must not explain cookie mechanics: ' + sendToast);
+    assert.ok(!/Retry/.test(sendToast), 'a gone chat must not offer Retry against the dead id: ' + sendToast);
     assert.ok(!/not found/i.test(sendToast), 'the raw server error must not reach the reader: ' + sendToast);
 
     // 3. The transcript stays visible and is visibly spent.
     await p.locator('.chat-gone-note').waitFor({ timeout: 5000 });
     const note = (await p.locator('.chat-gone-note').innerText()).replace(/\s+/g, ' ');
     assert.ok(/read-only copy/i.test(note), 'the note has to mark the transcript as a copy: ' + note);
+    assert.ok(!/restart/i.test(note), 'the note must not assert a restart: ' + note);
+    assert.strictEqual(await p.locator('.chat-gone-note').getByRole('button', { name: 'Try again' }).count(), 1, 'the note has to offer Try again');
+    assert.strictEqual(await p.locator('.chat-gone-note').getByRole('button', { name: 'New chat' }).count(), 1, 'the note has to offer New chat');
     const stillThere = (await p.locator('#thread').innerText()).replace(/\s+/g, ' ');
     assert.ok(/Chatify/.test(stillThere), 'the previous answer has to stay on screen');
     const spent = await p.locator('#thread').evaluate((n) => getComputedStyle(n).getPropertyValue('--x') !== null && n.classList.contains('chat-gone'));
@@ -81,17 +88,32 @@ const stop = (proc) => { try { process.kill(-proc.pid, 'SIGTERM'); } catch (_) {
 
     await p.screenshot({ path: '/downloads/chatify-chat-gone-state.png' });
 
-    // 4. The way out starts a new chat and keeps the question.
-    await p.locator('.toast').getByRole('button', { name: 'New chat' }).click();
-    await p.waitForTimeout(800);
-    assert.strictEqual(await p.locator('.chat-gone-note').count(), 0, 'a new chat must not carry the reset note');
-    const kept = await p.locator('#q').inputValue();
-    assert.strictEqual(kept, 'What is Chatify?', 'the unsent question has to survive into the new chat, got ' + JSON.stringify(kept));
+    // 4. Try again carries the question into a new chat instead of retrying the dead id.
+    await p.locator('.chat-gone-note').getByRole('button', { name: 'Try again' }).click();
+    await p.waitForFunction(() => !document.querySelector('.chat-gone-note'), null, { timeout: 20000 });
+    await p.waitForTimeout(1500);
     const after = (await p.locator('#thread').innerText()).replace(/\s+/g, ' ');
-    assert.ok(!/chat is gone/i.test(after), 'the new chat must not look like the dead one');
+    assert.ok(/What is Chatify\?/.test(after), 'Try again has to send the question into the new chat: ' + after.slice(0, 200));
+    assert.ok(!/no longer available/i.test(after), 'the new chat must not look like the dead one');
+    assert.strictEqual(await p.locator('.chat-gone-note').count(), 0, 'a new chat must not carry the gone note');
 
     await p.screenshot({ path: '/downloads/chatify-chat-gone-recovery.png' });
-    console.log('PASS reset under an open page: export says nothing to export, send names the restart with a New chat way out, transcript stays as a spent copy, question survives at 1024x664');
+
+    // 5. The toast's New chat is the other way out, and it keeps the unsent question.
+    stop(server);
+    await new Promise((r) => setTimeout(r, 1500));
+    fs.rmSync(path.join(appDir, 'data'), { recursive: true, force: true });
+    server = await startServer(appDir);
+    await p.locator('#q').fill('What is Chatify?');
+    await p.locator('#send').click();
+    await p.waitForFunction(() => /no longer available/i.test(document.querySelector('.toast')?.innerText || ''), null, { timeout: 20000 });
+    await p.locator('.toast').getByRole('button', { name: 'New chat' }).click();
+    await p.waitForTimeout(800);
+    assert.strictEqual(await p.locator('.chat-gone-note').count(), 0, 'a new chat must not carry the gone note');
+    const kept = await p.locator('#q').inputValue();
+    assert.strictEqual(kept, 'What is Chatify?', 'the unsent question has to survive into the new chat, got ' + JSON.stringify(kept));
+
+    console.log('PASS chat gone under an open page at 1024x664: export says nothing to export, send says what the reader can see with no restart claim and no raw error, transcript stays as a spent copy, Try again and New chat both recover, question survives');
   } finally {
     await b.close();
     stop(server);
