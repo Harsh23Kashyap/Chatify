@@ -162,7 +162,10 @@ def make_handler(cfg, engine):
             # A hosted guest workspace knows the visitor that launched it. The
             # proxy's loopback peer is not that visitor, so it never authorizes
             # an edit on its own.
-            return h._owner() == owner
+            try:
+                return h._owner() == owner
+            except PermissionError:
+                return False
         return h.client_address[0] in ("127.0.0.1", "::1")
 
     def can_build(h):
@@ -264,6 +267,14 @@ def make_handler(cfg, engine):
                     visitor = self._cookie_named("cc_visitor")
                     if re.fullmatch(r"[0-9a-f]{32}", visitor or ""):
                         return "visitor:" + visitor
+                    if cfg.get("server", {}).get("public"):
+                        # Never fall back to the shared "local" owner on a
+                        # public app: chats/uploads created under it vanish
+                        # ("Chat not found", empty sidebar) as soon as the
+                        # visitor cookie arrives, and every cookie-less
+                        # caller would share one history. The chat page
+                        # mints the cookie; ask for that first.
+                        raise PermissionError("Open the chat page first to start a private visitor session.")
                 return "local"
             if acc:
                 u = acc.user_for(self._cookie())
@@ -407,6 +418,7 @@ def make_handler(cfg, engine):
                     acc.delete_account(u["id"], b.get("password"))
                     return self._send(200, {"ok": True}, extra=self._set_cookie("", 0))
                 return self._send(404, {"error": "Not found"})
+            if path == "/api/actions" and method == "GET": return self._send(200,actions.catalog())
             o = self._owner()
             b = self._body() if method == "POST" else {}
             if path.startswith('/api/workspace/'):
@@ -418,7 +430,6 @@ def make_handler(cfg, engine):
                 if method=='POST' and path.endswith('/stop'): return self._send(200,loader.stop(str(b.get('id','')),owner=o))
                 if method=='POST' and path.endswith('/remove'): return self._send(200,loader.remove(str(b.get('id','')),b.get('confirmed'),owner=o))
                 raise ValueError('Unknown workspace action')
-            if path == "/api/actions" and method == "GET": return self._send(200,actions.catalog())
             if path == "/api/actions/prepare" and method == "POST": return self._send(200,actions.prepare(o,b.get('tool'),b.get('args')))
             if path == "/api/actions/execute" and method == "POST": return self._send(200,actions.execute(o,b.get('ticket')))
             if path == "/api/scopes" and method == "GET":
@@ -996,7 +1007,7 @@ def make_handler(cfg, engine):
                 if not str(b.get("question") or "").strip():
                     raise ValueError("Question must be 1-2000 characters")
                 temp = bool(b.get("temporary"))
-                chat = None if temp else (b.get("chat") or store.new_chat(o))
+                chat = None if temp else (b.get("chat") or None)  # created on save, not on send
                 gen = engine.ask_stream(o, chat, b.get("question"), b.get("sources"), b.get("style", "standard"),
                                         b.get("topic"), bool(b.get("new_topic")), not b.get("fresh"),
                                         temporary=temp, temp_history=b.get("history"), use_profile=bool(b.get("use_profile")), scope=b.get("scope"))
@@ -1025,7 +1036,7 @@ def make_handler(cfg, engine):
             if path in ("/api/ask",):
                 pass
             if path == "/api/ask":
-                r = engine.ask(o, b.get("chat") or store.new_chat(o), b.get("question"), b.get("sources"),
+                r = engine.ask(o, b.get("chat") or None, b.get("question"), b.get("sources"),
                                b.get("style", "standard"), b.get("topic"), bool(b.get("new_topic")), not b.get("fresh"), scope=b.get("scope"))
                 return self._send(200, r)
             if path == "/api/regenerate":
@@ -1078,7 +1089,9 @@ def make_handler(cfg, engine):
             if path == "/api/delete-upload":
                 store.delete_upload(o, b.get("upload")); engine._cache.clear(); return self._send(200, {"ok": True})
             if path == "/api/topics":
-                return self._send(200, [dict(t,summary="") if permissions.restricted(cfg) else t for t in store.topics(o)])
+                # Topics with no saved turn are leftovers of stopped first
+                # questions; listing them opens an empty conversation.
+                return self._send(200, [dict(t,summary="") if permissions.restricted(cfg) else t for t in store.topics(o) if t.get("turns")])
             if path == "/api/topic-turns":
                 return self._send(200, turn_scopes(o, store.topic_turns(o, qs.get("topic", ""))))
             if path == "/api/rename-topic":
@@ -1309,7 +1322,20 @@ def serve_gallery(path, host=None, port=None):
                 featured_html = ('<section class="g-feature"><div class="g-f-copy"><span class="g-f-eyebrow">%s</span><span class="g-f-name">%s</span><span class="g-f-tag">%s</span><span class="g-f-note">%s</span></div><div class="g-f-actions"><a class="g-f-cta" href="%s">%s</a>%s</div></section>'
                     % (_esc(f_eyebrow), _esc(f_title), _esc(f_tagline), _esc(f_note), _esc(f_cta), _esc(f_label), f_sub))
             page = page.replace("{{FEATURED}}", featured_html).replace("{{CARDS}}", cards_html).replace("{{TITLE}}", _esc(g["title"])).replace("{{TAGLINE}}", _esc(g["tagline"])).replace("{{COUNT}}", str(len(others)))
-            self._send(200, page.encode(), "text/html; charset=utf-8")
+            # Mint the visitor identity here, on the landing page, so opening
+            # several apps/tabs at once cannot mint competing identities
+            # whose last Set-Cookie orphans chats created under an earlier one.
+            # SameSite=Lax, matching the app page: Strict is withheld on a
+            # top-level navigation that starts on another site.
+            cookie = ""
+            for part in self.headers.get("Cookie", "").split(";"):
+                k, _, v = part.strip().partition("=")
+                if k == "cc_visitor":
+                    cookie = v
+            extra = None
+            if not re.fullmatch(r"[0-9a-f]{32}", cookie or ""):
+                extra = {"Set-Cookie": "cc_visitor=%s; Path=/; HttpOnly; SameSite=Lax; Max-Age=%d" % (uuid.uuid4().hex, 365 * 86400)}
+            self._send(200, page.encode(), "text/html; charset=utf-8", extra=extra)
 
         def _proxy(self, slug):
             base = "/" + slug
