@@ -15,6 +15,10 @@ services:
         sync: false
       - key: PORT
         value: "8080"
+      # Hosted workspaces live outside the app directory so a container
+      # replacement does not destroy a visitor's work.
+      - key: CHATIFY_NERD_ROOT
+        value: /app/apps/minimal/data/nerds
     disk:
       name: chatdata
       mountPath: /app/apps/minimal/data
