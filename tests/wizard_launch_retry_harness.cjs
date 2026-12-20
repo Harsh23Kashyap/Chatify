@@ -18,7 +18,7 @@ global.removeEventListener=()=>{};
 global.document={getElementById:()=>null,querySelector:qs,querySelectorAll:sel=>/build-step$|build-screen/.test(sel)?Array.from({length:6},()=>mkEl(sel)):[] ,createElement:t=>mkEl(t),createTextNode:t=>({nodeValue:String(t),textContent:String(t)}),addEventListener(){},removeEventListener(){},body:mkEl('body'),documentElement:mkEl('html'),hidden:false,visibilityState:'visible'};
 global.localStorage={getItem:()=>null,setItem(){},removeItem(){}};
 global.sessionStorage={_d:{},getItem(k){return this._d[k]||null},setItem(k,v){this._d[k]=v},removeItem(k){delete this._d[k]}};
-global.location={href:'',hash:'',reload(){}};
+global.location={href:'',hash:'',reload(){},origin:''};
 const historyCalls=[];
 global.history={replaceState(...a){historyCalls.push(a)},pushState(){}};
 global.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
@@ -27,6 +27,9 @@ global.scrollTo=()=>{};
 global.navigator={clipboard:{writeText:async()=>{}}};
 function respond(ok,payload,status){return{ok,status:status||(ok?200:400),json:async()=>payload,text:async()=>JSON.stringify(payload)};}
 global.fetch=async(url,opts={})=>{
+ // Mirror the hosted base shim (chatify/server.py BASE_SHIM): it prefixes any
+ // string URL starting with "/" that is not already under the app base.
+ if(global.CC_APP_BASE&&typeof url==='string'&&url.charAt(0)==='/'){const b=global.CC_APP_BASE;if(url.indexOf(b+'/')!==0&&url!==b)url=b+url;}
  const body=opts.body?JSON.parse(opts.body):{};
  // Independent owner-default status reads do not belong to this harness's
  // mutation-order contract. Model their real GET payload without consuming a
@@ -36,7 +39,7 @@ global.fetch=async(url,opts={})=>{
  if(/\/w\/[^/]+\/api\/config/.test(String(url))){
   // The step-5 liveness probe. Only this harness answers it deliberately.
   probes.push(String(url));
-  return scenario==='workspace-unavailable'?respond(false,{error:'not found'},404):respond(true,{});
+  return scenario==='workspace-unavailable'||scenario==='base-prefixed-dead'?respond(false,{error:'not found'},404):respond(true,{});
  }
  calls.push({url:String(url),body});
  if(!String(url).includes('/api/settings/build/'))return respond(true,{});
@@ -62,6 +65,11 @@ global.fetch=async(url,opts={})=>{
   if(ep==='launch'&&body.ticket==='L5')return respond(true,{workspace:'ws-5',title:'Garden',url:'/w/ws-5/'});
   return respond(false,{error:'unexpected '+ep});
  }
+ if(scenario==='base-prefixed-live'||scenario==='base-prefixed-dead'){
+  if(ep==='save')return respond(true,{launch_ticket:'L9'});
+  if(ep==='launch'&&body.ticket==='L9')return respond(true,{workspace:'ws-9',title:'Garden',url:'/w/ws-9/'});
+  return respond(false,{error:'unexpected '+ep});
+ }
  if(scenario==='expired-review'){
   if(ep==='save'){saveN++;if(saveN===1)return respond(false,{error:'Review expired or unavailable'});}
   if(ep==='review')return respond(true,{ticket:'R2',config:{app:{title:'Garden'}}});
@@ -71,6 +79,8 @@ global.fetch=async(url,opts={})=>{
  }
  throw new Error('unknown scenario');
 };
+const baseScenario=scenario==='base-prefixed-live'||scenario==='base-prefixed-dead';
+if(baseScenario){global.CC_APP_BASE='/chatify';global.location.origin='https://demo.test';}
 const src=fs.readFileSync(path.join(__dirname,'..','chatify','web','build.js'),'utf8');
 eval(src);
 (async()=>{
@@ -124,6 +134,21 @@ eval(src);
   assert.equal(qs('#yourappOpen').getAttribute('aria-disabled'),'true','the dead open link is marked unavailable');
   assert.equal(qs('#iterPrompts').href,'','the dead configuration link loses its href');
   assert(qs('#yourappSub').textContent.includes('not answering'),'the reader is told why: '+qs('#yourappSub').textContent);
+ }
+ if(baseScenario){
+  await save.listeners.click();
+  await new Promise(r=>setTimeout(r,400));
+  assert.equal(probes.length,1,'the workspace is probed once, not skipped: '+JSON.stringify(probes));
+  assert.equal(probes[0],'https://demo.test/w/ws-9/api/config','the probe reaches the workspace itself, not the app prefix: '+probes[0]);
+  if(scenario==='base-prefixed-live'){
+   assert.equal(qs('#yourappTitle').textContent,'Garden is running','a live workspace behind a base prefix is called running');
+   assert.equal(qs('#yourappOpen').href,'/w/ws-9/','the open link keeps its href');
+   assert.equal(qs('#yourappOpen').getAttribute('aria-disabled'),null,'no unavailable marking on a live workspace');
+  } else {
+   assert.equal(qs('#yourappTitle').textContent,'Garden is not available','a dead workspace behind a base prefix is not called running');
+   assert.equal(qs('#yourappOpen').href,'','the dead open link loses its href');
+   assert(qs('#yourappSub').textContent.includes('not answering'),'the reader is told why: '+qs('#yourappSub').textContent);
+  }
  }
  if(scenario==='workspace-live'){
   await save.listeners.click();
