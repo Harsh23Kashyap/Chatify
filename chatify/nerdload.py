@@ -45,7 +45,9 @@ MAX_EXPANDED=32*1024*1024
 _ALLOWED={'.yaml','.yml','.json','.md','.txt','.csv','.pdf','.py'}
 class NerdLoader:
  def __init__(self,folder):
-  self.root=Path(folder)/'nerds';self.pending={};self.children=[];self.workspaces={};self.lock=threading.Lock()
+  # A host that persists a directory can point workspaces at it, so a container
+  # replacement does not destroy a visitor's work. Default stays beside the app.
+  self.root=Path(os.environ.get('CHATIFY_NERD_ROOT') or (Path(folder)/'nerds'));self.pending={};self.children=[];self.workspaces={};self.lock=threading.Lock()
   if self.root.is_dir():
    for folder in self.root.glob('nerd-*'):
     if folder.is_symlink() or not folder.is_dir():continue

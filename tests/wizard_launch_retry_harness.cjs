@@ -143,6 +143,7 @@ eval(src);
   assert.equal(qs('#yourappOpen').getAttribute('aria-disabled'),'true','the dead open link is marked unavailable');
   assert.equal(qs('#iterPrompts').href,'','the dead configuration link loses its href');
   assert(qs('#yourappSub').textContent.includes('not answering'),'the reader is told why: '+qs('#yourappSub').textContent);
+  assert(!/your saved data[^.]*unchanged/i.test(qs('#yourappSub').textContent),'the dead-workspace copy does not promise the saved data survived: '+qs('#yourappSub').textContent);
  }
  if(scenario.startsWith('versions-readonly')){
   if(scenario==='versions-readonly-workspace'){
