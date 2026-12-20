@@ -172,9 +172,22 @@ function centerToast(t) { const m = document.querySelector(".main"); if (m) { co
 // never be offered as something to retry.
 function isChatGone(message) { return /chat not found/i.test(String(message || "")); }
 function chatGoneNote() {
+  // Say only what the reader can see. We cannot tell a restart from a browser
+  // that lost its identity, so the copy must not name either cause.
+  const retry = el("button", { type: "button", class: "chip", text: "Try again", onclick: () => retryInNewChat() });
+  const fresh = el("button", { type: "button", class: "chip", text: "New chat", onclick: () => newChat() });
   return el("div", { class: "chat-gone-note", role: "status" },
-    el("p", { text: "This chat is no longer saved. The demo restarted and cleared its chats, so what you see below is a read-only copy." }),
-    el("p", { text: "Your question is still in the box. Start a new chat and send it there." }));
+    el("p", { text: "This chat is no longer available in this browser. What you see below is a read-only copy, and your question is still in the box." }),
+    el("p", { text: "Send it in a new chat to keep going." }),
+    el("div", { class: "chat-gone-actions" }, retry, fresh));
+}
+// The chat id is dead, so the question has to travel into a fresh chat rather
+// than retry against the id the server no longer knows.
+async function retryInNewChat() {
+  const q = ($("#q").value || "").trim();
+  await newChat();
+  if (!q) return;
+  $("#q").value = q; autosize(); await send();
 }
 function chatGoneTarget() {
   // The thread renders its turns inside .wrap; put the note where the turns live.
@@ -751,7 +764,7 @@ async function send() {
     S.turns.push(result);
     if (S.turns.length === 1 && !S.temp) $("#chatTitle").textContent = chatTitleFrom(q);
   } else {
-    if (isChatGone(err)) { markChatGone(); if (!$("#q").value.trim()) { $("#q").value=q; autosize(); } toast("This chat is gone. The demo restarted and cleared its saved chats. Start a new chat to keep going.", "New chat", () => newChat()); }
+    if (isChatGone(err)) { markChatGone(); if (!$("#q").value.trim()) { $("#q").value=q; autosize(); } toast("This chat is no longer available in this browser. Your question is still in the box.", "New chat", () => newChat()); }
     else toast((err || "Something went wrong").replace(/[.?!]+$/, "") + ".", "Retry", async () => { if(S.busy)throw Error("Wait for the current answer or stop it first."); if($("#q").value.trim() && $("#q").value.trim()!==q)throw Error("Your new draft is still here. Send or clear it before retrying the earlier question."); $("#q").value=q;await send(); });
   }
   status.dataset.state=result?"done":"error"; status.textContent = result ? (result.model_status === "output_limit" ? "Incomplete answer: output limit reached" : "Reply ready") : ""; status.hidden = !result; setTimeout(() => { if (!S.busy && result?.model_status !== "output_limit") status.hidden = true; }, 2500);

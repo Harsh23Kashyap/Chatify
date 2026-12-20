@@ -1151,8 +1151,14 @@ def make_handler(cfg, engine):
                 data = re.sub(rb'<a[^>]*href="/settings.html"[^>]*>Configuration</a>', b"", data)
                 data = re.sub(rb'<a[^>]*href="/build.html"[^>]*>Build</a>', b"", data)
             extra = None
+            # SameSite=Lax, not Strict: this cookie is the visitor's identity, and
+            # Strict is withheld on a top-level navigation that starts on another
+            # site (a link in an email, a dashboard, a chat), so the next page load
+            # arrives cookieless and mints a new visitor, orphaning that browser's
+            # chats. Lax still keeps the cookie off cross-site subrequests and
+            # cross-site POSTs, which is where the CSRF risk actually lives.
             if ctype.startswith("text/html") and cfg["auth"]["mode"] == "none" and cfg.get("server", {}).get("public") and not re.fullmatch(r"[0-9a-f]{32}", self._cookie_named("cc_visitor") or ""):
-                extra = {"Set-Cookie": "cc_visitor=%s; Path=/; HttpOnly; SameSite=Strict; Max-Age=%d" % (uuid.uuid4().hex, 365 * 86400)}
+                extra = {"Set-Cookie": "cc_visitor=%s; Path=/; HttpOnly; SameSite=Lax; Max-Age=%d" % (uuid.uuid4().hex, 365 * 86400)}
             self._send(200, data, ctype + ("; charset=utf-8" if ctype.startswith("text") or "javascript" in ctype else ""), extra=extra)
 
         def _guard(self, method):
