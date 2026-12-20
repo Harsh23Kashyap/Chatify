@@ -57,6 +57,13 @@ STAGES = {
                     "A claim that asserts the opposite of what its cited passage says is not supported, even when the citation number is "
                     "valid: if the passage says an event happened and the answer says it has not, or the passage gives a date or a status "
                     "and the answer states a different one, report that claim.\n"
+                    "A simpler plain-language name for a specific substance or process the passage itself names is supported when "
+                    "the mechanism is the same one the passage gives: the passage's iron(III) oxide and an answer's rust are the same "
+                    "substance, so that claim is supported. This covers a simpler name for a named substance or process only. It is not "
+                    "permission to generalise, to add a claim, or to state a quantity, date, effect or scope the passage does not give.\n"
+                    "When you report a claim as unsupported because the evidence says something different, quote the passage's own words "
+                    "for it in quotation marks, copied exactly, so the rejection can be checked. Do not report a claim as unsupported "
+                    "without such a quote unless the passage says nothing at all about it.\n"
                     "Do not rewrite the answer."),
     },
     "revise": {

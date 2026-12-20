@@ -1899,7 +1899,8 @@ class Engine:
             return
         if stage not in {"check", "repair"} or outcome not in {"provider_error", "invalid_contract", "unsupported", "accepted", "started", "short_candidate", "no_selected_evidence", "ledger_counts", "local_ledger_rejected", "recheck_rejected", "fallback_original", "fallback_subset"}:
             return
-        allowed = {"evidence_count", "contract_errors", "flagged_rows", "unsupported_rows", "uncited_rows"}
+        allowed = {"evidence_count", "contract_errors", "flagged_rows", "unsupported_rows", "uncited_rows",
+                   "quoted", "quoted_found"}
         payload = {"stage": stage, "outcome": outcome}
         payload.update({k: v for k, v in counts.items() if k in allowed and type(v) is int and v >= 0})
         try:
@@ -1926,8 +1927,17 @@ class Engine:
             self._support_diagnostic("check", "invalid_contract", contract_errors=len(contract_errors), evidence_count=len(evidence))
             return "Note: the support check returned an invalid result; support was not verified."
         if out.startswith("UNSUPPORTED:"):
-            self._support_diagnostic("check", "unsupported", evidence_count=len(evidence))
             what = out.split(":", 1)[1].strip() if ":" in out else ""
+            # A rejection must be inspectable: the checker is asked to quote the
+            # passage's own words when the evidence says something different, so
+            # record (as counts only, never text) whether it did and whether the
+            # quote is actually in the cited passage. This does not soften the
+            # verdict; it makes a false positive diagnosable after the fact.
+            quoted = [q.strip() for q in re.findall(r'[\u201c"]([^\u201d"]{12,})[\u201d"]', what) if q.strip()]
+            passage = " ".join(str(e.get("text") or "") for e in checked).lower()
+            found = int(bool(quoted) and all(q.lower()[:80] in passage for q in quoted[:3]))
+            self._support_diagnostic("check", "unsupported", evidence_count=len(evidence),
+                                     quoted=len(quoted), quoted_found=found)
             return "Note: the sources may not fully support this: %s" % what[:300] if what else "Note: some statements here may not be fully supported by the sources."
         self._support_diagnostic("check", "accepted", evidence_count=len(evidence))
         return ""
