@@ -215,6 +215,7 @@
   "emoji_runtime_quiet_motion_browser.cjs": "generic",
   "error_page_palette_browser.cjs": "generic",
   "error_symbol_audit_browser.cjs": "generic",
+  "failure_related_ux_browser.cjs": "generic",
   "feature_story_simple_controls_browser.cjs": "generic",
   "features_browser.cjs": "generic",
   "field_help_browser.cjs": "generic",

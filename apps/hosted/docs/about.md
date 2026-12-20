@@ -28,3 +28,11 @@ This demo is hosted on a free plan, so it sleeps when nobody is using it.
 If the site has been quiet, the first page load can take up to a minute
 while it wakes up. Data on this demo is temporary and resets when the
 host restarts. For anything you want to keep, run Chatify locally.
+
+## How answers are cited
+
+Every answer cites the exact passages it used. A number in square brackets,
+such as [1], marks the passage behind that claim. Select the number, or one
+of the evidence cards under the answer, to open the Sources panel and read
+the passage in context. Citations point to the retrieved sources; they do
+not prove every claim, so check the passage when an answer matters.

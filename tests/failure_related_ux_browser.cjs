@@ -1,0 +1,20 @@
+const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=require('assert');(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']}),p=await b.newPage();await p.addInitScript(()=>localStorage.setItem('cc_tour','1'));
+const ev=[{n:1,title:'Fixture source',text:'Daily fiber evidence passage.',source:'fixture',url:'https://example.invalid'}];
+const failed={id:991,chat:'fixture',topic:'fixture',question:'What does research say about daily fiber?',answer:'Research could not finish. Please try again.',evidence:ev,ledger:[],model_status:'unreachable',followups:['What are the main limits of the evidence in your last answer?']};
+const ok={id:992,chat:'fixture',topic:'fixture',question:failed.question,answer:'Fiber evidence is summarised here [1].',evidence:ev,ledger:[],model_status:'ok',followups:['How much daily fiber do adults need?']};
+const bodies=[];let calls=0;
+await p.route('**/api/ask-stream',r=>{bodies.push(JSON.parse(r.request().postData()));calls++;r.fulfill({contentType:'application/x-ndjson',body:JSON.stringify({type:'done',data:calls===1?failed:ok})+'\n'})});
+await p.goto((process.env.CHATIFY_TEST_URL||'http://127.0.0.1:18827')+'/');await p.waitForTimeout(1300);
+await p.locator('#q').fill(failed.question);await p.locator('#send').click();
+await p.locator('.retry-tip').waitFor();
+const thread=await p.locator('#thread').innerText();
+assert(thread.includes("Answer didn't finish"),thread);
+assert(!thread.includes('Related'),thread);
+assert.equal(await p.locator('.meta .copy').count(),0,'no Copy on failure');
+assert.equal(await p.locator('.fu').count(),0,'no follow-ups on failure');
+// Retry is a real control retaining the exact question.
+await p.locator('.retry-tip').click();
+await p.locator('.meta .copy').waitFor();
+assert.equal(calls,2);assert.equal(bodies[1].question,failed.question);
+assert((await p.locator('#thread').innerText()).includes('Related'));
+await b.close();console.log('PASS failure-no-copy-no-related/retry-retains-question/success-restores-actions')})().catch(e=>{console.error(e);process.exit(1)});

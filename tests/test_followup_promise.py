@@ -25,11 +25,21 @@ class SuggestionPromise(unittest.TestCase):
                          'a suggestion about a title the corpus cannot answer must not be offered: %r' % (out,))
 
     def test_a_suggestion_with_evidence_is_offered(self):
+        # Model-written suggestions the corpus can answer are still offered;
+        # template fill from passage titles was removed in the 2026-12-20
+        # demo review (heading-shaped/off-topic questions), so a mock turn
+        # offers none even when the title itself is answerable.
         ev = self.evidence('Conversation memory', 'Every question is rewritten into a standalone question using the earlier turns.')
+        self.assertEqual(self.e.followups('What is Chatify?', 'Chatify turns one YAML file into an app [1].', ev,
+                                          owner='local', scope=None), [])
+        self.e.cfg['provider']['type'] = 'ollama'
+        class P:
+            def complete(self, messages):
+                return 'How does conversation memory rewrite earlier turns?'
+        self.e.provider = P()
         out = self.e.followups('What is Chatify?', 'Chatify turns one YAML file into an app [1].', ev,
                                owner='local', scope=None)
-        self.assertTrue(out, 'a suggestion the corpus can answer should still be offered')
-        self.assertIn('Conversation memory', out[0])
+        self.assertEqual(out, ['How does conversation memory rewrite earlier turns?'])
 
     def test_the_gate_respects_the_scope(self):
         self.e.store.add_upload('local', 'notes.md', 'The Angry Red Planet was released in 1959.')
