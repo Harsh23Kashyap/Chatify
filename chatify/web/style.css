@@ -1114,3 +1114,7 @@ html.no-sr #toolsDictate{display:none}
 
 /* Navigation remains a full touch target without changing fine-pointer layout. */
 @media(pointer:coarse){html body:has(#navToggle) .nav-toggle{width:44px;height:44px;min-width:44px;min-height:44px}}
+/* Shorter/Deeper variants: a label row, not a second question bubble. */
+.row.variant{padding-top:2px}
+.variant-label{font:700 calc(11.5px*var(--fs,1)) var(--font);letter-spacing:.02em;text-transform:uppercase;color:var(--mut);padding:2px 2px 4px}
+.row.variant.pending .variant-label{opacity:.75}
