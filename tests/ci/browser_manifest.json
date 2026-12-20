@@ -134,6 +134,7 @@
     "chat_icon_targets_browser.cjs": "generic",
     "chat_motion_criteria_audit_browser.cjs": "generic",
     "chat_gone_recovery_browser.cjs": "self",
+    "history_row_click_target_browser.cjs": "self",
     "chat_navigation_browser.cjs": "generic",
     "chat_notification_actions_browser.cjs": "generic",
     "chat_notification_states_browser.cjs": "generic",

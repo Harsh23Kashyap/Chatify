@@ -144,6 +144,7 @@ const ICON = {
   menu: "M4 7h16M4 12h16M4 17h16",
   collapse: "M15 5l-7 7 7 7",
   close: "M6 6l12 12M18 6L6 18",
+  more: "M6 12h.01M12 12h.01M18 12h.01",
 };
 const svg = (n) => { const e = document.createElementNS("http://www.w3.org/2000/svg", "svg"); e.setAttribute("viewBox", "0 0 24 24"); e.setAttribute("width", "18"); e.setAttribute("height", "18"); e.setAttribute("fill", "none"); e.setAttribute("stroke", "currentColor"); e.setAttribute("stroke-width", "2"); e.setAttribute("stroke-linecap", "round"); e.setAttribute("stroke-linejoin", "round"); const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", ICON[n]); e.append(p); return e; };
 const S = { view: "chat", scope: null, suggestions: null, cfg: null, chat: null, topic: null, newTopic: false, tab: "chats", sources: new Set(), turns: [], ratings: {}, temp: false, useProfile: localStorage.getItem("cc_profile_on") === "1", busy: false, token: localStorage.getItem("cc_token") || "" };
@@ -637,16 +638,7 @@ async function loadList() {
       rows.forEach((c) => { const g = c.pinned ? "Pinned" : dayLabel(c.created); if (g !== lastGroup) { list.append(el("div", { class: "group", text: g })); lastGroup = g; } list.append(el("div", { class: "item" + (c.id === S.chat ? " on" : ""), title: c.title, "aria-current":c.id===S.chat?"true":"false", role:"button",tabindex:"0","aria-label":"Open chat: "+c.title,onkeydown:e=>activateHistory(e,()=>openChat(c.id)), onclick: () => openChat(c.id) },
         el("span", { class: "t", text: c.title }), el("span", { class: "tm", text: new Date(c.created * 1000).toLocaleDateString([], { month: "short", day: "numeric" }) + " · " + new Date(c.created * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) }), c.pinned ? el("span", { class: "pinned", title: "Pinned" }, svg("pin")) : null,
         el("span", { class: "acts" },
-          el("button", { class: c.pinned ? "is-pinned" : "", title: c.pinned ? "Unpin" : "Pin", "aria-label": (c.pinned ? "Unpin " : "Pin ") + c.title, "aria-pressed": c.pinned ? "true" : "false", onclick: async (e) => { e.stopPropagation(); await api("/api/pin", { chat: c.id, pinned: !c.pinned }); loadList(); } }, svg("pin")),
-          el("button", { title: "Rename", "aria-label": "Rename " + c.title, onclick: e => { e.stopPropagation(); renameDialog(c, false); } }, svg("edit")),
-          el("button", { title: "Delete", "aria-label": "Delete " + c.title, onclick: async (e) => {
-            e.stopPropagation();const button=e.currentTarget;if(button.dataset.running==="true")return;
-            const row=button.closest(".item");if(row.nextElementSibling?.classList.contains("history-action-error"))row.nextElementSibling.remove();
-            button.dataset.running="true";button.setAttribute("aria-busy","true");const wasOpen=S.chat===c.id;
-            try{await api("/api/delete",{chat:c.id});if(wasOpen)newChat();await loadList();toast("Chat deleted.","Undo",async()=>{await api("/api/restore",{chat:c.id});await loadList();if(wasOpen)await openChat(c.id)})}
-            catch(error){row.after(el("div",{class:"history-action-error",role:"status",text:"Could not delete chat: "+error.message+". Try Delete again."}))}
-            finally{button.dataset.running="false";button.removeAttribute("aria-busy")}
-          } }, svg("trash"))))); });
+          el("button", { class: "history-more", title: "Chat actions", "aria-label": "Chat actions for " + c.title, "aria-haspopup": "menu", "aria-expanded": "false", onclick: e => { e.stopPropagation(); openHistoryMenu(e.currentTarget, c); } }, svg("more"))))); });
     } else {
       const rows = await api("/api/topics"); if (seq !== loadList.seq) return;delete list.dataset.chatsSignature;const signature=JSON.stringify([tab,rows]);if(list.dataset.topicsSignature===signature&&list.querySelectorAll(".item").length===rows.length){const items=list.querySelectorAll(".item");rows.forEach((t,i)=>{items[i].classList.toggle("on",t.id===S.topic);items[i].setAttribute("aria-current",String(t.id===S.topic))});return}list.dataset.topicsSignature=signature;list.replaceChildren();
       if (!rows.length) list.append(historyEmpty("Conversations appear after your first question."));
@@ -658,6 +650,57 @@ async function loadList() {
   finally {if(seq===loadList.seq){clearTimeout(historySkeletonTimer);clearTimeout(historyShimmerTimer);list.removeAttribute("aria-busy");if(state.textContent==="Loading history...")state.remove()}}
 }
 
+function closeHistoryMenu() {
+  document.querySelectorAll(".history-menu").forEach((m) => m.remove());
+  document.querySelectorAll('#list .history-more[aria-expanded="true"]').forEach((b) => b.setAttribute("aria-expanded", "false"));
+}
+// One menu instead of three row buttons: three 36px targets in a 250px sidebar
+// covered the row's centre, so a click aimed at the row hit Pin instead of
+// opening the chat. The actions keep their names inside the menu.
+function openHistoryMenu(anchor, c) {
+  if (document.querySelector(".history-menu")) { closeHistoryMenu(); return; }
+  const menu = el("div", { class: "history-menu", role: "menu", "aria-label": "Chat actions for " + c.title });
+  const item = (label, run, cls) => {
+    const b = el("button", { type: "button", role: "menuitem", class: cls || "", text: label, onclick: async (e) => { e.stopPropagation(); await run(b); } });
+    menu.append(b); return b;
+  };
+  item(c.pinned ? "Unpin" : "Pin", async () => { closeHistoryMenu(); await api("/api/pin", { chat: c.id, pinned: !c.pinned }); loadList(); });
+  item("Rename", async () => { closeHistoryMenu(); renameDialog(c, false); });
+  item("Delete", async (button) => {
+    if (button.dataset.running === "true") return;
+    const row = [...document.querySelectorAll("#list .item")].find((n) => n.getAttribute("aria-label") === "Open chat: " + c.title);
+    if (row && row.nextElementSibling?.classList.contains("history-action-error")) row.nextElementSibling.remove();
+    button.dataset.running = "true"; button.setAttribute("aria-busy", "true");
+    const wasOpen = S.chat === c.id;
+    try {
+      await api("/api/delete", { chat: c.id });
+      closeHistoryMenu();
+      if (wasOpen) newChat();
+      await loadList();
+      toast("Chat deleted.", "Undo", async () => { await api("/api/restore", { chat: c.id }); await loadList(); if (wasOpen) await openChat(c.id); });
+    } catch (error) {
+      // Keep the menu open on failure so the retry is one Enter away.
+      if (row) row.after(el("div", { class: "history-action-error", role: "status", text: "Could not delete chat: " + error.message + ". Try Delete again." }));
+    } finally { button.dataset.running = "false"; button.removeAttribute("aria-busy"); button.focus(); }
+  }, "danger");
+  document.body.append(menu);
+  const r = anchor.getBoundingClientRect();
+  menu.style.top = Math.min(innerHeight - menu.offsetHeight - 8, r.bottom + 6) + "px";
+  menu.style.left = Math.max(8, Math.min(r.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8)) + "px";
+  anchor.setAttribute("aria-expanded", "true");
+  const first = menu.querySelector("button"); if (first) first.focus();
+  const onDoc = (e) => { if (!menu.contains(e.target) && !anchor.contains(e.target)) { closeHistoryMenu(); document.removeEventListener("click", onDoc, true); } };
+  setTimeout(() => document.addEventListener("click", onDoc, true), 0);
+  menu.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); closeHistoryMenu(); anchor.focus(); return; }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault(); const items = [...menu.querySelectorAll("button")];
+      const i = items.indexOf(document.activeElement);
+      const next = e.key === "ArrowDown" ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+      items[next].focus();
+    }
+  });
+}
 function renameDialog(row, topic = false) {
   const title = topic ? "Rename conversation" : "Rename chat";
   const back = el("div", {class:"modal-back"}), input = el("input", {id:"renameTitle",value:row.title,maxlength:"140",required:"",type:"text",autocomplete:"off"});
