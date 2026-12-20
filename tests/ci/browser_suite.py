@@ -52,7 +52,7 @@ def fixture(kind, folder, env):
     elif kind == 'strict':
         command = [sys.executable,str(ROOT/'tests/strict_ui_fixture.py')]
     else:
-        source = ROOT/'tests/fixtures/builder-trip.yaml' if kind=='trip' else ROOT/'apps/minimal/app.yaml'
+        source = ROOT/'tests/fixtures/builder-trip.yaml' if kind=='trip' else ROOT/'tests/fixtures/studio-app.yaml' if kind=='studio' else ROOT/'apps/minimal/app.yaml'
         shutil.copyfile(source,app/'app.yaml')
         shutil.copytree(ROOT/'apps/minimal/docs',app/'docs')
         if kind == 'hosted':
