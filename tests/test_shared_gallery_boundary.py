@@ -71,6 +71,20 @@ class SharedBoundary(unittest.TestCase):
   self.assertEqual(len(json.loads(self.call('/api/uploads')[1])),1)
   self.assertNotEqual(self.call('/api/delete',{'chat':chat},cookie='b'*32)[0],200)
   self.assertEqual(len(json.loads(self.call('/api/chats')[1])),1)
+ def test_visitor_can_remove_their_own_upload_on_a_shared_app(self):
+  # The Add sources dialog's Remove control posts to /api/remove-upload. It used
+  # to be denied here while /api/delete-upload was allowed, so a visitor on a
+  # gallery app could add a file and never take it out (403 read-only). Both
+  # handlers delete only from the caller's own store.
+  added=json.loads(self.call('/api/uploads',{'name':'A.txt','text':'Only A'})[1])
+  mine=json.loads(self.call('/api/uploads')[1])[0]['id']
+  self.assertEqual(self.call('/api/remove-upload',{'id':mine},cookie='b'*32)[0],200)
+  self.assertEqual([u['name'] for u in json.loads(self.call('/api/uploads')[1])],['A.txt'],'another visitor must not be able to remove A\'s upload')
+  status,body,_=self.call('/api/remove-upload',{'id':mine})
+  self.assertEqual(status,200)
+  self.assertEqual(json.loads(body)['uploads'],[])
+  self.assertEqual(json.loads(self.call('/api/uploads')[1]),[])
+  self.assertEqual(self.call('/api/remove-upload',{})[0],400)
  def test_visitor_note_action_stays_private(self):
   ticket=json.loads(self.call('/api/actions/prepare',{'tool':'save_note','args':{'title':'A note','text':'private A'}})[1])['ticket']
   self.assertNotEqual(self.call('/api/actions/execute',{'ticket':ticket},cookie='b'*32)[0],200)
