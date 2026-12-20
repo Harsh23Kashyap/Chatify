@@ -1088,10 +1088,18 @@ class Engine:
         return self.cfg["memory"].get("context_chars", 60000)
 
     def conversation_history(self, owner, chat, topic, question):
+        # Chat/topic creation is deferred until the turn is saved, so a
+        # first question arrives with chat and/or topic still None; there
+        # is no saved history to read yet (and the store cannot be queried
+        # for a topic that does not exist).
+        if not chat or not topic:
+            return []
         rows = self.store.history_turns(owner, chat, topic, " ".join(sorted(self._words(question))))
         return self.pack_history(rows, question, self.context_budget(), self.cfg["memory"]["recent_turns"])
 
     def conversation_summary(self, owner, chat, topic):
+        if not chat or not topic:
+            return ""
         # Topic summaries are shared across chats, so they are not safe answer context.
         # A chat-local summary is usable only while its exact source turns still exist.
         try:
@@ -1569,6 +1577,8 @@ class Engine:
 
     def simplification_evidence(self, owner, chat, topic, question, sources=None):
         """A pure rewording uses the last accepted passages, not a fresh search."""
+        if not chat or not topic:
+            return []
         pattern = r"(?:please\s+)?(?:explain|summari[sz]e|rephrase|make)\s+(?:(?:the|that|this)\s+)?(?:previous\s+)?(?:answer|explanation|response|that)(?:\s+(?:more\s+)?(?:simply|simpler|shorter))?(?:\s+(?:using|with|based on)\s+(?:only\s+)?(?:the\s+)?same\s+(?:cited\s+)?sources)?[.!?]*"
         returning = re.fullmatch(r"(?:please\s+)?return to (?:the )?earlier ([\w -]{3,160}?) (?:and )?(?:explain|summari[sz]e|rephrase) (?:it|that|the answer) (?:more )?(?:simply|simpler|shorter) using (?:the )?same (?:cited )?sources[.!?]*", question.strip(), re.I)
         if not returning and not re.fullmatch(pattern,question.strip(),re.I):
@@ -1596,6 +1606,7 @@ class Engine:
         Rejudge the earlier passages against the current question. This does not
         establish that new facts exist, or reuse across owner/topic/source scope.
         """
+        if not chat or not topic:return []
         target=re.match(r"(?:please\s+)?return to (?:our |the |earlier )*([\w -]{3,160}?) (?:comparison|discussion|answer)\b",question.strip(),re.I)
         if not target:return []
         terms={w for w in re.findall(r"[a-z]{3,}",target.group(1).lower()) if w not in self._STOP}
@@ -2022,8 +2033,8 @@ class Engine:
                 self.store.topic(owner, topic)
             elif chat and not new_topic:
                 topic = self.store.last_topic(chat)
-            history = self.conversation_history(owner, chat, topic, q) if mem_on and chat and topic else []
-            summary = self.conversation_summary(owner, chat, topic) if mem_on and chat and topic else ""
+            history = self.conversation_history(owner, chat, topic, q) if mem_on else []
+            summary = self.conversation_summary(owner, chat, topic) if mem_on else ""
             if scope or permissions.restricted(self.cfg): history = []; summary = ""
             profile = self.store.profile_context(owner) if use_profile and not permissions.restricted(self.cfg) else ""
             yield "progress", {"stage": "context", "label": "Preparing question context"}
@@ -2036,7 +2047,7 @@ class Engine:
             evidence, errors = (reused,{}) if reused else (([], []) if blocked else (self.retrieve(standalone, sources, owner, scope, style) if use_cache else self._fresh(standalone, sources, owner, scope, style)))
         yield "progress", {"stage": "ranking", "label": "Selecting relevant passages"}
         reuse_relevant=bool(reused) if not temporary else False
-        if not blocked and not reuse_relevant and not temporary and history and not new_topic and re.search(r"\b(those|these|that|same|above|previous)\b",q,re.I) and not scope and not permissions.restricted(self.cfg):
+        if not blocked and not reuse_relevant and not temporary and history and chat and topic and not new_topic and re.search(r"\b(those|these|that|same|above|previous)\b",q,re.I) and not scope and not permissions.restricted(self.cfg):
             eligible=set(self.store.history_ids(owner,chat,topic))
             previous=[t for t in self.store.turns(owner,chat) if t["id"] in eligible]
             if previous and previous[-1].get("evidence"):
@@ -2204,8 +2215,8 @@ class Engine:
         elif chat and not new_topic:
             topic = self.store.last_topic(chat)
         mem_on = self.cfg["memory"]["enabled"]
-        history = self.conversation_history(owner, chat, topic, q) if mem_on and chat and topic else []
-        summary = self.conversation_summary(owner, chat, topic) if mem_on and chat and topic else ""
+        history = self.conversation_history(owner, chat, topic, q) if mem_on else []
+        summary = self.conversation_summary(owner, chat, topic) if mem_on else ""
         standalone = self.standalone(q, history, summary)
         target = self.named_return_evidence(owner,chat,topic,q,sources,return_question=True) if history and not new_topic and not scope and not permissions.restricted(self.cfg) else ''
         if target: standalone += "\nEarlier comparison being revisited: " + target
@@ -2213,7 +2224,7 @@ class Engine:
         reused=self.simplification_evidence(owner,chat,topic,q,sources) if history and not new_topic and not blocked else []
         evidence, errors = (reused,{}) if reused else (([], {}) if blocked else (self.retrieve(standalone, sources, owner, style=style) if use_cache else self._fresh(standalone, sources, owner, style=style)))
         reuse_relevant=bool(reused)
-        if not blocked and not reuse_relevant and history and not new_topic and re.search(r"\b(those|these|that|same|above|previous)\b",q,re.I):
+        if not blocked and not reuse_relevant and history and chat and topic and not new_topic and re.search(r"\b(those|these|that|same|above|previous)\b",q,re.I):
             eligible=set(self.store.history_ids(owner,chat,topic))
             previous=[t for t in self.store.turns(owner,chat) if t["id"] in eligible]
             if previous and previous[-1].get("evidence"):
