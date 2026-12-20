@@ -328,6 +328,7 @@
   "newchat_press_motion_audit_browser.cjs": "generic",
   "no_evidence_empty_motion_browser.cjs": "generic",
   "offline_status_motion_audit_browser.cjs": "generic",
+  "onboarding_quick_wins_browser.cjs": "generic",
   "page_loading_guide_browser.cjs": "generic",
   "picker_contexts_browser.cjs": "generic",
   "picker_longlist_states_browser.cjs": "generic",

@@ -369,7 +369,7 @@ function showSources(evidence, hl, trigger, question) {
   }
 }
 
-const unverifiedAnswerNote='Not independently verified. Citations point to retrieved sources, but do not prove every claim. Check the source passage for uncertainty, attribution and the outcome actually studied.';
+const unverifiedAnswerNote='Not independently verified. Citations point to retrieved sources, but do not prove every claim. Check the source passage for uncertainty and attribution before relying on it.';
 function turnView(t, prev) {
   const nodes = [];
   if (prev && prev.chat !== t.chat) nodes.push(el("div", { class: "divider", text: "Earlier chat" }));
@@ -810,7 +810,10 @@ async function send() {
   const skel = el("div", { class: "answer-sk", "aria-hidden": "true" }, el("span"), el("span"), el("span"));
   live.append(skel);
   w.querySelector(".recent-questions")?.remove();
-  w.append(el("div", { class: "row u user-arrive" }, el("div", { class: "bubble ub", text: q })), el("div", { class: "think", id: "think" }, thinkSpin, el("span", { class: "tt", id: "thinkTxt", text: "Preparing your answer" })), live);
+  const waitNote = el("span", { class: "tt wait-note", id: "waitNote", text: "Answers can take 10-40 seconds. Use Stop in the composer to cancel." });
+  w.append(el("div", { class: "row u user-arrive" }, el("div", { class: "bubble ub", text: q })), el("div", { class: "think", id: "think" }, thinkSpin, el("span", { class: "tt", id: "thinkTxt", text: "Preparing your answer" }), waitNote), live);
+  const waitStarted = Date.now();
+  const waitTimer = setInterval(() => { const n = $("#waitNote"); if (!n) { clearInterval(waitTimer); return; } const secs = Math.round((Date.now() - waitStarted) / 1000); if (secs >= 8) n.textContent = "Still working (" + secs + "s). Answers can take 10-40 seconds; use Stop in the composer to cancel."; }, 1000);
   const th = $("#thread"); $("#jump").dataset.reply = ""; th.scrollTop = th.scrollHeight; syncLatest();
   let text = "", result = null, err = null;
   try {
@@ -843,6 +846,7 @@ async function send() {
     if (isChatGone(err)) { markChatGone(); if (!$("#q").value.trim()) { $("#q").value=q; autosize(); } toast("This chat is no longer available in this browser. Your question is still in the box.", "New chat", () => newChat()); }
     else toast((err || "Something went wrong").replace(/[.?!]+$/, "") + ".", "Retry", async () => { if(S.busy)throw Error("Wait for the current answer or stop it first."); if($("#q").value.trim() && $("#q").value.trim()!==q)throw Error("Your new draft is still here. Send or clear it before retrying the earlier question."); $("#q").value=q;await send(); });
   }
+  clearInterval(waitTimer);
   status.dataset.state=result?"done":"error"; status.textContent = result ? (result.model_status === "output_limit" ? "Incomplete answer: output limit reached" : "Reply ready") : ""; status.hidden = !result; setTimeout(() => { if (!S.busy && result?.model_status !== "output_limit") status.hidden = true; }, 2500);
   const readingEarlier = th.scrollHeight - th.scrollTop - th.clientHeight > 100;
   if (result && readingEarlier) $("#jump").dataset.reply = result.model_status === "output_limit" ? "output_limit" : "ready";
@@ -1062,7 +1066,9 @@ async function init() {
   document.addEventListener("keydown", (e) => { const t = e.target.tagName; if (["INPUT", "TEXTAREA", "SELECT"].includes(t) || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === "j") jumpQ(1); else if (e.key === "k") jumpQ(-1); });
   applyWording(); applyIcons();
   if (PREVIEW) { previewMode(); return; }
-  drawThread(); loadList(); loadSuggestions(); tour();
+  drawThread(); loadList(); loadSuggestions();
+  if (new URLSearchParams(location.search).get("temporary") === "1" && !S.temp) toggleTemp();
+  tour();
 }
 init().then(()=>window.CCLoading?.ready()).catch((e) => { window.CCLoading?.ready();document.body.textContent = "Could not start: " + e.message; });
 
