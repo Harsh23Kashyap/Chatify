@@ -133,6 +133,7 @@
   "chat_history_states_browser.cjs": "generic",
   "chat_history_tabs_browser.cjs": "generic",
   "chat_icon_targets_browser.cjs": "generic",
+  "chat_menu_topics_sources_browser.cjs": "generic",
   "chat_motion_criteria_audit_browser.cjs": "generic",
   "chat_navigation_browser.cjs": "generic",
   "chat_notification_actions_browser.cjs": "generic",
