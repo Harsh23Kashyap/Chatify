@@ -18,11 +18,13 @@ class AnswerStatusNote(unittest.TestCase):
   t=self.turn();t['evidence']=[];self.assertEqual(answer_note(t),'');self.assertNotIn(UNVERIFIED_NOTE,answer_markdown({},t))
  def test_pdf_preserves_note_and_answer(self):
   t=self.turn();text='\n'.join(p.extract_text()for p in PdfReader(io.BytesIO(pdf_bytes('Answer status',t))).pages)
-  self.assertIn('Not independently verified.',text);self.assertIn('uncertainty, attribution',text);self.assertIn('The source suggests an effect',text);self.assertIn('Uncertainty remains',text);self.assertIn('Title only;',text)
+  # Domain-neutral wording (2026-12-20 demo review): no 'outcome actually studied'.
+  self.assertIn('Not independently verified.',text);self.assertIn('check the passage behind a claim',text);self.assertIn('The source suggests an effect',text);self.assertIn('Uncertainty remains',text);self.assertIn('Title only;',text)
 
  def test_preview_warning_not_replaced(self):
   t=self.turn();t.update(response_kind='source_preview',answer='Retrieved source preview, not a verified answer.\n\n> Exact original source uncertainty.')
-  out=answer_markdown({},t);self.assertIn(t['answer'],out);self.assertIn(UNVERIFIED_NOTE,out)
+  # Preview is not an answer to caveat: its own warning stays, no unverified note.
+  out=answer_markdown({},t);self.assertIn(t['answer'],out);self.assertNotIn(UNVERIFIED_NOTE,out)
  def test_existing_support_warning_preserved(self):
   t=self.turn();t['answer']+='\n\nNote: the sources may not fully support this: uncertain outcome.'
   for out in [answer_markdown({},t),chat_markdown('Chat',[t])]:self.assertIn(t['answer'],out);self.assertEqual(out.count(UNVERIFIED_NOTE),1)
