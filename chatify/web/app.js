@@ -334,6 +334,15 @@ function closeSources() {
   sourceExit = pane.animate([{opacity:1, transform:"translateX(0)"}, {opacity:0, transform:"translateX(12px)"}], {duration:160, easing:"ease-in"});
   sourceExit.onfinish = () => { $("#app").classList.remove("src"); sourceExit = null; };
 }
+function resetSources() {
+  // The panel is bound to one answer; navigating or asking again must not
+  // leave the previous answer's evidence beside the new one. No focus steal:
+  // this runs on navigation/send, not on an explicit close.
+  if (sourceExit) { sourceExit.onfinish = null; sourceExit.cancel(); sourceExit = null; }
+  sourceModal(false); sourceTrigger = null;
+  $("#app").classList.remove("src"); $("#sources")?.replaceChildren();
+}
+const chatMissing = (e) => /Chat not found|Conversation not found/i.test(String(e?.message || e || ""));
 function showSources(evidence, hl, trigger, question) {
   sourceTrigger = trigger || document.activeElement;
   const basis = question || (S.turns[S.turns.length - 1] || {}).standalone || "";
@@ -527,6 +536,7 @@ async function scopeDialog() {
    options.append(el("button",{class:"chip",onclick:()=>choose()},"Collection: "+row.label));
    row.documents.forEach(doc=>options.append(el("button",{class:"chip",onclick:()=>choose(doc)},doc+(row.details&&row.details[doc]?" \u00b7 "+row.details[doc]:""))));
   }
+  if (rows.some(row=>row.source==="uploads")) options.append(el("p",{class:"scope-note",text:"My uploads are ready to search. Pick the collection or one document to search only that, or Done to search everything including uploads."}));
   if (!rows.length) options.append(el("p",{class:"scope-empty",role:"status",text:"No configured sources"}));
   dialog.append(options,el("footer",{},el("button",{class:"reading-done",onclick:()=>dialog.close()},"Done")));
   dialog.addEventListener("close",()=>{dialog.remove();focusBack(origin,trigger,$("#toolsToggle"),$("#q"))});document.body.append(dialog);dialog.showModal();
@@ -664,7 +674,8 @@ async function loadList() {
   if(!list.querySelector(".item")){historySkeletonTimer=setTimeout(()=>{if(seq!==loadList.seq)return;const skeleton=el("div",{class:"history-skeleton","aria-hidden":"true"});for(let i=0;i<3;i++)skeleton.append(el("div",{class:"history-skeleton-row"},el("span"),el("span")));state.append(skeleton);historyShimmerTimer=setTimeout(()=>{if(seq===loadList.seq)skeleton.classList.add("slow")},750)},250)}
   try {
     if (tab === "chats") {
-      const rows = await api("/api/chats?q=" + encodeURIComponent($("#search").value)); if (seq !== loadList.seq) return;delete list.dataset.topicsSignature;const signature=JSON.stringify([tab,query,rows]);if(list.dataset.chatsSignature===signature&&list.querySelectorAll(".item").length===rows.length){const items=list.querySelectorAll(".item");rows.forEach((c,i)=>{items[i].classList.toggle("on",c.id===S.chat);if(c.id===S.chat)items[i].setAttribute("aria-current","true");else items[i].removeAttribute("aria-current")});return}list.dataset.chatsSignature=signature;list.replaceChildren();
+      const rows = await api("/api/chats?q=" + encodeURIComponent($("#search").value)); if (seq !== loadList.seq) return;delete list.dataset.topicsSignature;const missingVisible = !query && !S.temp && !S.gone && S.chat && S.turns.length && !rows.some(c=>c.id===S.chat);const signature=JSON.stringify([tab,query,rows,missingVisible ? S.chat : ""]);if(list.dataset.chatsSignature===signature&&list.querySelectorAll(".item").length===rows.length){const items=list.querySelectorAll(".item");rows.forEach((c,i)=>{items[i].classList.toggle("on",c.id===S.chat);if(c.id===S.chat)items[i].setAttribute("aria-current","true");else items[i].removeAttribute("aria-current")});return}list.dataset.chatsSignature=signature;list.replaceChildren();
+      if (missingVisible) list.append(el("div",{class:"history-missing",role:"status"},el("span",{text:"The open chat isn't in your saved list, so it can't be continued or exported. Your unsent text stays in the composer."}),el("button",{type:"button",class:"history-retry",text:"Start a new chat",onclick:()=>newChat()})));
       if (!rows.length) list.append(historyEmpty(query ? "No chats match your search. Try another word or clear the search." : "Your conversations will appear here. Ask a question to start.",!!query));
       let lastGroup = "";
       const cnt = {}; rows.forEach((c) => { cnt[c.title] = (cnt[c.title] || 0) + 1; });
@@ -752,28 +763,48 @@ function renameDialog(row, topic = false) {
 
 async function openChat(id) {
   if (!(await confirmTemporaryExit())) return;
+  let turns, title;
+  try {
+    // Fetch before mutating state: a chat that no longer resolves for this
+    // session must not strand the visible thread under a dead chat id.
+    turns = await api("/api/turns?chat=" + id);
+    title = (await api("/api/chats")).find((c) => c.id === id)?.title || "Chat";
+  } catch (e) {
+    loadList();
+    toast(chatMissing(e) ? "That chat is no longer available in this session. The chat on screen is unchanged." : "Could not open that chat: " + e.message, "Start a new chat", async () => { await newChat(); });
+    return;
+  }
   $("#jump").dataset.reply = "";
   S.view = "chat";
   setTemp(false);
+  S.gone = false;
   S.chat = id; S.newTopic = false;
-  S.turns = await api("/api/turns?chat=" + id);
+  S.turns = turns;
   try { S.ratings = await api("/api/ratings?chat=" + id); } catch (e) { S.ratings = {}; }
   S.topic = S.turns.length ? S.turns[S.turns.length - 1].topic : null;
-  $("#chatTitle").textContent = (await api("/api/chats")).find((c) => c.id === id)?.title || "Chat";
+  $("#chatTitle").textContent = title;
   document.title = $("#chatTitle").textContent + " - " + S.cfg.app.title;
-  $("#app").classList.remove("menu-open", "src"); drawThread(true); loadList(); $("#q").focus();
+  $("#app").classList.remove("menu-open"); resetSources(); drawThread(true); loadList(); $("#q").focus();
 }
 async function openTopic(id) {
   if (!(await confirmTemporaryExit())) return;
+  let turns;
+  try { turns = await api("/api/topic-turns?topic=" + id); }
+  catch (e) {
+    loadList();
+    toast(chatMissing(e) ? "That conversation is no longer available in this session. The chat on screen is unchanged." : "Could not open that conversation: " + e.message, "Start a new chat", async () => { await newChat(); });
+    return;
+  }
   $("#jump").dataset.reply = "";
   S.view = "topic";
   setTemp(false);
+  S.gone = false;
   S.topic = id; S.newTopic = false;
-  S.turns = await api("/api/topic-turns?topic=" + id);
+  S.turns = turns;
   S.chat = S.turns.length ? S.turns[S.turns.length - 1].chat : null;
-  $("#chatTitle").textContent = "Conversation"; $("#app").classList.remove("menu-open", "src"); closeSources(); drawThread(true); loadList(); $("#q").focus();
+  $("#chatTitle").textContent = "Conversation"; $("#app").classList.remove("menu-open"); resetSources(); drawThread(true); loadList(); $("#q").focus();
 }
-async function newChat() { if (!(await confirmTemporaryExit())) return; S.view = "chat"; setTemp(false); loadSuggestions(); S.gone = false; S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("src", "menu-open"); drawThread(); loadList(); $("#q").focus(); }
+async function newChat() { if (!(await confirmTemporaryExit())) return; S.view = "chat"; setTemp(false); loadSuggestions(); S.gone = false; S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("menu-open"); resetSources(); drawThread(); loadList(); $("#q").focus(); }
 
 let aborter = null;
 async function stream(body, onEvent) {
@@ -801,6 +832,7 @@ async function send() {
   }
   const q = $("#q").value.trim(); if (!q || S.busy) return;
   const status = $("#pipelineStatus"); status.hidden = true; status.dataset.state="working"; status.textContent = "Preparing your answer";
+  resetSources();
   S.busy = true; clearTimeout(simTimer); $("#similar").replaceChildren(); sendIcon("stop", "Stop"); composerSwap(); $("#q").style.setProperty("min-block-size",$("#q").offsetHeight+"px","important"); $("#q").value = ""; autosize(); S.lastQ = q;
   const w = $("#thread .wrap") || $("#thread");
   w.querySelector(".hero")?.remove();
@@ -882,10 +914,10 @@ async function uploadDialog() {
  const setBusy=on=>{pending=on;files.disabled=on;url.disabled=on;addLink.disabled=on;close.disabled=on;box.setAttribute('aria-busy',String(on))};
  const upload=async()=>{if(pending)return;const selected=[...files.files];if(!selected.length)return;fileStatus.replaceChildren();setBusy(true);
   const tasks=selected.map(f=>{const row=el('div',{class:'source-upload-row','data-state':'queued'}),name=el('b',{text:f.name}),state=el('span',{class:'source-upload-state',text:'Waiting to add'});row.append(name,state);fileStatus.append(row);return {f,row,state}});
-  for(const {f,row,state} of tasks){try{if(f.size>8e6)throw Error('File is over 8 MB');row.dataset.state='reading';state.textContent='Reading file';const bytes=new Uint8Array(await f.arrayBuffer());let bin='';for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));row.dataset.state='saving';state.textContent='Adding source. Waiting for this server to finish.';const result=await api('/api/upload-file',{name:f.name,data:btoa(bin)});state.textContent='Added '+result.name+'. '+result.chars+' text characters.';row.dataset.state='added'}catch(e){state.textContent='Could not add: '+e.message;row.dataset.state='error';if(/\.pdf$/i.test(f.name)&&/No readable text|may be a scan/i.test(e.message)){const help=el('details',{class:'source-pdf-ocr-help'});help.append(el('summary',{text:'Scanned PDF: local OCR option'}),el('p',{text:'This file was not added. Ordinary upload reads existing PDF text; it does not run OCR. You can instead add a reviewed text version, or configure a local-files source on the computer running this app with ocr: true.'}),el('p',{text:'Local OCR needs Poppler (pdftoppm), Tesseract and the documents extra installed there. Keep it off unless needed: processing can take minutes and uses that computer’s resources. No external OCR service is used.'}),el('p',{text:'The local-files route retains the original document name, file version, page number and OCR label. OCR can misread words and clause numbers. Check the original page before relying on a quote; it is not exact extracted text.'}),el('pre',{text:'sources:\n  - id: scanned-documents\n    type: local_files\n    path: /replace/with/your/reviewed/folder\n    ocr: true'}),el('p',{text:'Example only, not applied. Replace the folder path on the app server and review the source configuration before saving. This does not upload or retry the failed file.'}));row.append(help)}}}
+  for(const {f,row,state} of tasks){try{if(f.size>8e6)throw Error('File is over 8 MB');row.dataset.state='reading';state.textContent='Reading file';const bytes=new Uint8Array(await f.arrayBuffer());let bin='';for(let i=0;i<bytes.length;i+=8192)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));row.dataset.state='saving';state.textContent='Adding source. Waiting for this server to finish.';const result=await api('/api/upload-file',{name:f.name,data:btoa(bin)});state.textContent='Added '+result.name+'. '+result.chars+' text characters. Ready to search: included unless you pick another source in Source scope, where it is listed under My uploads.';row.dataset.state='added'}catch(e){state.textContent='Could not add: '+e.message;row.dataset.state='error';if(/\.pdf$/i.test(f.name)&&/No readable text|may be a scan/i.test(e.message)){const help=el('details',{class:'source-pdf-ocr-help'});help.append(el('summary',{text:'Scanned PDF: local OCR option'}),el('p',{text:'This file was not added. Ordinary upload reads existing PDF text; it does not run OCR. You can instead add a reviewed text version, or configure a local-files source on the computer running this app with ocr: true.'}),el('p',{text:'Local OCR needs Poppler (pdftoppm), Tesseract and the documents extra installed there. Keep it off unless needed: processing can take minutes and uses that computer’s resources. No external OCR service is used.'}),el('p',{text:'The local-files route retains the original document name, file version, page number and OCR label. OCR can misread words and clause numbers. Check the original page before relying on a quote; it is not exact extracted text.'}),el('pre',{text:'sources:\n  - id: scanned-documents\n    type: local_files\n    path: /replace/with/your/reviewed/folder\n    ocr: true'}),el('p',{text:'Example only, not applied. Replace the folder path on the app server and review the source configuration before saving. This does not upload or retry the failed file.'}));row.append(help)}}}
   files.value='';setBusy(false);refreshAdded();if(box.isConnected&&(document.activeElement===document.body||document.activeElement===box))files.focus();
  };
- files.addEventListener('change',upload);addLink.onclick=async()=>{if(pending)return;const text=url.value.trim();let parsed;try{parsed=new URL(/^[a-zA-Z][a-zA-Z0-9+-]*:/.test(text)?text:'https://'+text)}catch{urlStatus.textContent='Enter a full web address, such as https://example.com/article.';url.setAttribute('aria-invalid','true');url.focus();return}if(!['https:','http:'].includes(parsed.protocol)){urlStatus.textContent='Use an HTTP or HTTPS web address.';url.setAttribute('aria-invalid','true');url.focus();return}url.setAttribute('aria-invalid','false');setBusy(true);urlStatus.textContent='Adding link...';try{const r=await api('/api/load-url',{url:parsed.href});urlStatus.textContent='Added '+r.name+'. Ready to use in saved chats.';url.value=''}catch(e){urlStatus.textContent='Could not add this link: '+e.message+'. Check the address and try again.';url.setAttribute('aria-invalid','true')}finally{setBusy(false);if(box.isConnected&&(document.activeElement===document.body||document.activeElement===box))addLink.focus()}};
+ files.addEventListener('change',upload);addLink.onclick=async()=>{if(pending)return;const text=url.value.trim();let parsed;try{parsed=new URL(/^[a-zA-Z][a-zA-Z0-9+-]*:/.test(text)?text:'https://'+text)}catch{urlStatus.textContent='Enter a full web address, such as https://example.com/article.';url.setAttribute('aria-invalid','true');url.focus();return}if(!['https:','http:'].includes(parsed.protocol)){urlStatus.textContent='Use an HTTP or HTTPS web address.';url.setAttribute('aria-invalid','true');url.focus();return}url.setAttribute('aria-invalid','false');setBusy(true);urlStatus.textContent='Adding link...';try{const r=await api('/api/load-url',{url:parsed.href});urlStatus.textContent='Added '+r.name+'. Ready to search in saved chats; listed under My uploads in Source scope.';url.value=''}catch(e){urlStatus.textContent='Could not add this link: '+e.message+'. Check the address and try again.';url.setAttribute('aria-invalid','true')}finally{setBusy(false);refreshAdded();if(box.isConnected&&(document.activeElement===document.body||document.activeElement===box))addLink.focus()}};
  const fileGroup=el('section',{class:'source-entry-group'},el('h3',{text:'Upload files'}),el('p',{class:'mut',text:'PDF, Word, text and spreadsheets. Up to 8 MB per file.'}),el('label',{for:'sourceFiles',text:'Choose source files'}),files,fileStatus,el('p',{class:'mut',text:'Images use text recognition, not visual analysis.'}));
  const addedList=el('div',{class:'source-upload-list'});
  const refreshAdded=async()=>{addedList.replaceChildren();let rows=[];try{rows=await api('/api/uploads')}catch(e){addedList.append(el('p',{class:'mut',text:'Could not load added sources: '+e.message}));return}

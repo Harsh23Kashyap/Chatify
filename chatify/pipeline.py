@@ -771,7 +771,7 @@ class Engine:
         for r in rows:
             doc_date, doc_date_src = document_date(r["text"])
             for i, c in enumerate(chunks(r["text"])):
-                lf.docs.append({"title": r["name"], "text": c, "tok": tokens(r["name"] + " " + c), "id": "%s#%d" % (r["id"], i),
+                lf.docs.append({"title": r["name"], "document": r["name"], "text": c, "tok": tokens(r["name"] + " " + c), "id": "%s#%d" % (r["id"], i),
                                 "date": doc_date, "date_src": doc_date_src})
         import math
         n = len(lf.docs) or 1; df = {}
@@ -783,6 +783,7 @@ class Engine:
         found = lf.search(question, k or self.cfg["retrieval"]["top_k"])
         for item in found:
             item["url"] = origins.get(item["id"].rsplit("#", 1)[0], "")
+            item.setdefault("document", item["title"])
         return found
 
     def retrieval_limit(self, style="standard"):
@@ -834,7 +835,7 @@ class Engine:
         preserved = all((_gate_variants(w) & expanded_stems) for w in original_words)
         return out, preserved
 
-    def retrieve(self, question, source_ids=None, owner=None, scope=None, style="standard", _expandable=True):
+    def retrieve(self, question, source_ids=None, owner=None, scope=None, style="standard", _expandable=True, include_uploads=True):
         k = self.retrieval_limit(style)
         ids = [s for s in (list(self.connectors) if source_ids is None else source_ids) if s in self.connectors]
         ids = [sid for sid in ids if permissions.allowed(self.cfg,owner,sid)]
@@ -855,10 +856,16 @@ class Engine:
                     ids.remove(sid); refresh_errors[sid] = ("Source unavailable: %s" % exc)[:160]
                     self._cache.clear()
         upload_scope = bool(scope) and scope.get("source") == "uploads"
+        # A scope the reader picked must retrieve even when the request also
+        # carries an explicit configured-source list (the composer sends both);
+        # likewise an explicit "uploads" entry in that list means the uploads.
+        # A configured-source scope still excludes them, and temporary chats
+        # pass include_uploads=False so saved uploads stay unread there.
         extra = []
-        if source_ids is None and (not scope or upload_scope):
+        if include_uploads and permissions.allowed(self.cfg, owner, "uploads", (scope or {}).get("document") if upload_scope else None) and (
+                upload_scope or (not scope and (source_ids is None or "uploads" in source_ids))):
             extra = self._uploads_evidence(owner, question, k, document=(scope or {}).get("document") if upload_scope else None)
-        key = (json.dumps(self.cfg["sources"],sort_keys=True),json.dumps(scope, sort_keys=True), question.lower().strip(), k, tuple(sorted(ids)), owner if extra or permissions.restricted(self.cfg) else None, len(extra),
+        key = (json.dumps(self.cfg["sources"],sort_keys=True),json.dumps(scope, sort_keys=True), question.lower().strip(), k, tuple(sorted(ids)), owner if extra or permissions.restricted(self.cfg) else None, len(extra), include_uploads,
                tuple((sid, getattr(self.connectors[sid], "revision", "")) for sid in sorted(ids)))
         if key in self._cache and not refresh_errors:
             retrieval_diagnostic("retrieval", "memory_cache", evidence_count=len(self._cache[key][0]), error_count=len(self._cache[key][1]))
@@ -2004,17 +2011,19 @@ class Engine:
             standalone = self.standalone(q, history, summary)
             blocked = self.check_question(standalone, history)
             yield "progress", {"stage": "sources", "label": "Checking selected sources"}
-            evidence, errors = ([], []) if blocked else self.retrieve(standalone, list(self.connectors) if sources is None else sources, owner, scope, style)
+            evidence, errors = ([], []) if blocked else self.retrieve(standalone, list(self.connectors) if sources is None else sources, owner, scope, style, include_uploads=False)
         else:
-            self.store.chat(owner, chat)
+            # A brand-new chat/topic is only created when the turn is saved
+            # (below), so a stopped, disconnected or invalid first question
+            # leaves no empty "New chat" row or empty topic behind.
+            if chat:
+                self.store.chat(owner, chat)
             if topic:
                 self.store.topic(owner, topic)
-            elif not new_topic:
+            elif chat and not new_topic:
                 topic = self.store.last_topic(chat)
-            if not topic:
-                topic = self.store.new_topic(owner, q[:80])
-            history = self.conversation_history(owner, chat, topic, q) if mem_on else []
-            summary = self.conversation_summary(owner, chat, topic) if mem_on else ""
+            history = self.conversation_history(owner, chat, topic, q) if mem_on and chat and topic else []
+            summary = self.conversation_summary(owner, chat, topic) if mem_on and chat and topic else ""
             if scope or permissions.restricted(self.cfg): history = []; summary = ""
             profile = self.store.profile_context(owner) if use_profile and not permissions.restricted(self.cfg) else ""
             yield "progress", {"stage": "context", "label": "Preparing question context"}
@@ -2164,6 +2173,10 @@ class Engine:
         if temporary:
             tid = None
         else:
+            if not chat:
+                chat = self.store.new_chat(owner)
+            if not topic:
+                topic = self.store.new_topic(owner, q[:80])
             tid = self.store.add_turn(chat, topic, q, standalone, answer, evidence, ledger, style, source_errors=errors, model_status="output_limit" if isinstance(locals().get("provider_error"), providers.OutputLimitReached) else locals().get("model_status"))
             if blocked: self.store.save_state(owner, "reply-kind-" + tid, "question_refused")
             if scope: self.store.save_state(owner, "scope-" + tid, scope)
@@ -2184,16 +2197,15 @@ class Engine:
         q = str(question or "").strip()
         if not q or len(q) > 2000:
             raise ValueError("Question must be 1-2000 characters")
-        self.store.chat(owner, chat)
+        if chat:
+            self.store.chat(owner, chat)
         if topic:
             self.store.topic(owner, topic)
-        elif not new_topic:
+        elif chat and not new_topic:
             topic = self.store.last_topic(chat)
-        if not topic:
-            topic = self.store.new_topic(owner, q[:80])
         mem_on = self.cfg["memory"]["enabled"]
-        history = self.conversation_history(owner, chat, topic, q) if mem_on else []
-        summary = self.conversation_summary(owner, chat, topic) if mem_on else ""
+        history = self.conversation_history(owner, chat, topic, q) if mem_on and chat and topic else []
+        summary = self.conversation_summary(owner, chat, topic) if mem_on and chat and topic else ""
         standalone = self.standalone(q, history, summary)
         target = self.named_return_evidence(owner,chat,topic,q,sources,return_question=True) if history and not new_topic and not scope and not permissions.restricted(self.cfg) else ''
         if target: standalone += "\nEarlier comparison being revisited: " + target
@@ -2311,6 +2323,10 @@ class Engine:
         if support_note: answer += "\n\n" + support_note
         app_note = schema.clean_answer_note(self.cfg["prompt"].get("answer_note"), self._selected_sources(sources))
         if evidence and not preview_only and app_note and app_note not in answer: answer += "\n\n" + app_note
+        if not chat:
+            chat = self.store.new_chat(owner)
+        if not topic:
+            topic = self.store.new_topic(owner, q[:80])
         tid = self.store.add_turn(chat, topic, q, standalone, answer, evidence, ledger, style, source_errors=errors, model_status="output_limit" if isinstance(locals().get("provider_error"), providers.OutputLimitReached) else locals().get("model_status"))
         if blocked: self.store.save_state(owner, "reply-kind-" + tid, "question_refused")
         if mem_on and not locals().get("weather_contract_used") and not isinstance(locals().get("provider_error"), providers.OutputLimitReached):

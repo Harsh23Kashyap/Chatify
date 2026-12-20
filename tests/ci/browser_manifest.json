@@ -128,6 +128,7 @@
   "chat_composer_browser.cjs": "generic",
   "chat_disclosure_cue_motion_audit_browser.cjs": "generic",
   "chat_evidence_history_browser.cjs": "strict",
+  "chat_continuity_uploads_browser.cjs": "generic",
   "chat_gone_recovery_browser.cjs": "self",
     "history_row_click_target_browser.cjs": "self",
   "chat_history_states_browser.cjs": "generic",
