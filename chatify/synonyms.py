@@ -15,6 +15,7 @@ still decides.
 # (reader's word, source's word). Applied in both directions.
 PAIRS = (
     ("moon", "satellite"),
+    ("iss", "international space station"),
     ("heart attack", "myocardial infarction"),
     ("high blood pressure", "hypertension"),
 )
