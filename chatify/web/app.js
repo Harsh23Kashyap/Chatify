@@ -334,6 +334,14 @@ function closeSources() {
   sourceExit = pane.animate([{opacity:1, transform:"translateX(0)"}, {opacity:0, transform:"translateX(12px)"}], {duration:160, easing:"ease-in"});
   sourceExit.onfinish = () => { $("#app").classList.remove("src"); sourceExit = null; };
 }
+function resetSources() {
+  // Navigation/new question: the panel described the previous answer, so it
+  // must not stay open beside a different one (Topics switch, new turn).
+  if (sourceExit) { sourceExit.onfinish = null; sourceExit.cancel(); sourceExit = null; }
+  sourceModal(false); sourceTrigger = null;
+  document.querySelectorAll(".cite-selected").forEach(x=>x.classList.remove("cite-selected"));
+  $("#app").classList.remove("src");
+}
 function showSources(evidence, hl, trigger, question) {
   sourceTrigger = trigger || document.activeElement;
   const basis = question || (S.turns[S.turns.length - 1] || {}).standalone || "";
@@ -442,7 +450,7 @@ function turnView(t, prev) {
     await api("/api/delete-turn", { turn: t.id }); S.turns = S.turns.filter((x) => x.id !== t.id); drawThread();
     toast("Answer deleted.", "Undo", async () => { await api("/api/restore-turn", { turn: t.id }); S.turns = await api(S.view === "topic" && S.topic ? "/api/topic-turns?topic=" + S.topic : "/api/turns?chat=" + S.chat); drawThread(); }); } }, "Delete"));
   const more = [...meta.querySelectorAll("[data-more]")];
-  if (more.length) { const d = el("details", { class: "more" }, el("summary", { class: "chip" }, t.evidence.length ? "More" : "Details")); const box = el("div", { class: "more-box" }); more.forEach((b) => box.append(b)); d.append(box);d.addEventListener('toggle',()=>{positionAnswerMore(d);requestAnimationFrame(()=>positionAnswerMore(d))}); meta.append(d); }
+  if (more.length) { const d = el("details", { class: "more" }, el("summary", { class: "chip" }, t.evidence.length ? "More" : "Details")); const box = el("div", { class: "more-box" }); more.forEach((b) => box.append(b)); d.append(box);d.addEventListener('toggle',()=>{if(d.open)document.querySelectorAll('.more[open]').forEach(x=>{if(x!==d)x.open=false});positionAnswerMore(d);requestAnimationFrame(()=>positionAnswerMore(d))}); meta.append(d); }
   return nodes;
 }
 function positionAnswerMore(d) {
@@ -484,6 +492,9 @@ function positionAnswerMore(d) {
   if(hits(place(dir)))inline();
 }
 window.addEventListener('resize',()=>document.querySelectorAll('.more[open]').forEach(positionAnswerMore));
+document.addEventListener('click',e=>{document.querySelectorAll('.more[open]').forEach(d=>{if(!d.contains(e.target))d.open=false})});
+document.addEventListener('focusout',e=>{const d=e.target.closest?.('.more[open]');if(d&&e.relatedTarget&&!d.contains(e.relatedTarget))d.open=false});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const d=document.querySelector('.more[open]');if(!d)return;e.preventDefault();e.stopImmediatePropagation();d.open=false;d.querySelector('summary')?.focus()});
 document.addEventListener('scroll',e=>{if(e.target.classList?.contains('thread'))e.target.querySelectorAll('.more[open]').forEach(positionAnswerMore)},true);
 async function branchQuestion(t) {
   if (S.busy) return toast("Wait for the current answer or stop it first");
@@ -628,6 +639,17 @@ function syncLatest() {
   jump.classList.toggle("reply-ready", ready);
   jump.replaceChildren(svg("down"), ...(ready || incomplete ? [el("span", {text:incomplete ? "Incomplete answer" : "Reply ready"})] : []));
 }
+function anchorLatestAnswer() {
+  // A long completed answer should land at its start, not at Evidence/Related.
+  // Short answers already fit above the bottom anchor and are left alone.
+  const th = $("#thread"), rows = th.querySelectorAll(".row.u"), row = rows[rows.length - 1];
+  if (!row) return;
+  const threadBox = th.getBoundingClientRect(), rowBox = row.getBoundingClientRect();
+  if (rowBox.top >= threadBox.top) return;
+  th.scrollTop += rowBox.top - threadBox.top - 12;
+  if (th.scrollHeight - th.scrollTop - th.clientHeight > 100) $("#jump").dataset.reply = "ready";
+  syncLatest();
+}
 function drawThread(resetScroll = false) {
   const th = $("#thread"), priorScroll = th.scrollTop, keep = !resetScroll && th.scrollHeight - th.scrollTop - th.clientHeight > 100; th.replaceChildren();
   const lastIncomplete = S.turns.at(-1)?.model_status === "output_limit";
@@ -659,7 +681,7 @@ function historyEmpty(text,search=false){
 let historySkeletonTimer=0,historyShimmerTimer=0;
 async function loadList() {
   const seq = (loadList.seq = (loadList.seq || 0) + 1); const list = $("#list"), tab = S.tab, query = $("#search").value.trim();if(list.querySelector(".history-state")?.contains(document.activeElement))$("#search").focus();
-  clearTimeout(historySkeletonTimer);clearTimeout(historyShimmerTimer);list.querySelector(".history-skeleton")?.remove();list.setAttribute("aria-busy","true");list.querySelector(".history-state")?.remove();
+  clearTimeout(historySkeletonTimer);clearTimeout(historyShimmerTimer);list.querySelector(".history-skeleton")?.remove();list.setAttribute("aria-busy","true");list.querySelector(".history-state")?.remove();list.querySelector(".empty")?.remove();
   const state=el("div",{class:"history-state",role:"status",text:"Loading history..."});if(list.querySelector(".item"))list.append(state);else list.prepend(state);
   if(!list.querySelector(".item")){historySkeletonTimer=setTimeout(()=>{if(seq!==loadList.seq)return;const skeleton=el("div",{class:"history-skeleton","aria-hidden":"true"});for(let i=0;i<3;i++)skeleton.append(el("div",{class:"history-skeleton-row"},el("span"),el("span")));state.append(skeleton);historyShimmerTimer=setTimeout(()=>{if(seq===loadList.seq)skeleton.classList.add("slow")},750)},250)}
   try {
@@ -673,10 +695,10 @@ async function loadList() {
         el("span", { class: "acts" },
           el("button", { class: "history-more", title: "Chat actions", "aria-label": "Chat actions for " + c.title, "aria-haspopup": "menu", "aria-expanded": "false", onclick: e => { e.stopPropagation(); openHistoryMenu(e.currentTarget, c); } }, svg("more"))))); });
     } else {
-      const rows = await api("/api/topics"); if (seq !== loadList.seq) return;delete list.dataset.chatsSignature;const signature=JSON.stringify([tab,rows]);if(list.dataset.topicsSignature===signature&&list.querySelectorAll(".item").length===rows.length){const items=list.querySelectorAll(".item");rows.forEach((t,i)=>{items[i].classList.toggle("on",t.id===S.topic);items[i].setAttribute("aria-current",String(t.id===S.topic))});return}list.dataset.topicsSignature=signature;list.replaceChildren();
-      if (!rows.length) list.append(historyEmpty("Conversations appear after your first question."));
-      rows.forEach((t) => list.append(el("div", { class: "item" + (t.id === S.topic ? " on" : ""), role:"button",tabindex:"0","aria-current":t.id===S.topic?"true":"false","aria-label":"Open conversation: "+t.title,onkeydown:e=>activateHistory(e,()=>openTopic(t.id)),onclick: () => openTopic(t.id) },
-        el("span", { class: "t" }, t.title, el("span", { class: "sub", text: (t.summary ? t.summary.slice(0, 70) : t.turns + " question" + (t.turns === 1 ? "" : "s")) })),
+      const allRows = await api("/api/topics"); if (seq !== loadList.seq) return;const q=query.toLowerCase();const rows=q?allRows.filter(t=>(t.title+" "+(t.summary||"")).toLowerCase().includes(q)):allRows;delete list.dataset.chatsSignature;const signature=JSON.stringify([tab,query,rows]);if(list.dataset.topicsSignature===signature&&list.querySelectorAll(".item").length===rows.length){const items=list.querySelectorAll(".item");rows.forEach((t,i)=>{items[i].classList.toggle("on",t.id===S.topic);items[i].setAttribute("aria-current",String(t.id===S.topic))});return}list.dataset.topicsSignature=signature;list.replaceChildren();
+      if (!rows.length) list.append(historyEmpty(query ? "No topics match your search. Try another word or clear the search." : "Conversations appear after your first question.",!!query));
+      rows.forEach((t) => list.append(el("div", { class: "item" + (t.id === S.topic ? " on" : ""), role:"button",tabindex:"0","aria-current":t.id===S.topic?"true":"false","aria-label":"Open conversation: "+t.title,onkeydown:e=>activateHistory(e,()=>openTopic(t.id,t.title)),onclick: () => openTopic(t.id,t.title) },
+        el("span", { class: "t" }, t.title, el("span", { class: "sub", text: (t.summary ? t.summary.slice(0, 70) : !t.turns ? "No questions yet" : t.turns + " question" + (t.turns === 1 ? "" : "s")) + (t.created ? " \u00b7 " + new Date(t.created * 1000).toLocaleDateString([], { month: "short", day: "numeric" }) + " " + new Date(t.created * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "") })),
         el("span", { class: "acts" }, el("button", { title: "Rename", "aria-label": "Rename " + t.title, onclick: e => { e.stopPropagation(); renameDialog(t, true); } }, svg("edit"))))));
     }
   } catch (e) { if(seq!==loadList.seq)return;clearTimeout(historySkeletonTimer);clearTimeout(historyShimmerTimer);state.replaceChildren(el("span",{text:"History could not load. " + e.message}),el("button",{type:"button",class:"history-retry",text:"Try again",onclick:e=>{e.stopPropagation();loadList()}})); }
@@ -761,9 +783,9 @@ async function openChat(id) {
   S.topic = S.turns.length ? S.turns[S.turns.length - 1].topic : null;
   $("#chatTitle").textContent = (await api("/api/chats")).find((c) => c.id === id)?.title || "Chat";
   document.title = $("#chatTitle").textContent + " - " + S.cfg.app.title;
-  $("#app").classList.remove("menu-open", "src"); drawThread(true); loadList(); $("#q").focus();
+  $("#app").classList.remove("menu-open"); resetSources(); drawThread(true); loadList(); $("#q").focus();
 }
-async function openTopic(id) {
+async function openTopic(id, title) {
   if (!(await confirmTemporaryExit())) return;
   $("#jump").dataset.reply = "";
   S.view = "topic";
@@ -771,9 +793,9 @@ async function openTopic(id) {
   S.topic = id; S.newTopic = false;
   S.turns = await api("/api/topic-turns?topic=" + id);
   S.chat = S.turns.length ? S.turns[S.turns.length - 1].chat : null;
-  $("#chatTitle").textContent = "Conversation"; $("#app").classList.remove("menu-open", "src"); closeSources(); drawThread(true); loadList(); $("#q").focus();
+  $("#chatTitle").textContent = title || "Conversation"; document.title = $("#chatTitle").textContent + " - " + (S.cfg?.app?.title || "Chatify"); $("#app").classList.remove("menu-open"); resetSources(); drawThread(true); loadList(); $("#q").focus();
 }
-async function newChat() { if (!(await confirmTemporaryExit())) return; S.view = "chat"; setTemp(false); loadSuggestions(); S.gone = false; S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("src", "menu-open"); drawThread(); loadList(); $("#q").focus(); }
+async function newChat() { if (!(await confirmTemporaryExit())) return; S.view = "chat"; setTemp(false); loadSuggestions(); S.gone = false; S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("menu-open"); resetSources(); drawThread(); loadList(); $("#q").focus(); }
 
 let aborter = null;
 async function stream(body, onEvent) {
@@ -811,7 +833,7 @@ async function send() {
   live.append(skel);
   w.querySelector(".recent-questions")?.remove();
   w.append(el("div", { class: "row u user-arrive" }, el("div", { class: "bubble ub", text: q })), el("div", { class: "think", id: "think" }, thinkSpin, el("span", { class: "tt", id: "thinkTxt", text: "Preparing your answer" })), live);
-  const th = $("#thread"); $("#jump").dataset.reply = ""; th.scrollTop = th.scrollHeight; syncLatest();
+  const th = $("#thread"); $("#jump").dataset.reply = ""; resetSources(); th.scrollTop = th.scrollHeight; syncLatest();
   let text = "", result = null, err = null;
   try {
     await stream({ scope: S.scope, chat: S.temp ? null : S.chat, question: q, style: $("#style").value, topic: S.topic, new_topic: S.newTopic, sources: S.sources.size ? [...S.sources] : null, temporary: S.temp, history: S.temp ? S.turns.slice(-200).map((t) => ({ question: t.question, answer: t.answer })) : undefined, use_profile: S.useProfile && !S.temp }, (ev) => {
@@ -846,7 +868,7 @@ async function send() {
   status.dataset.state=result?"done":"error"; status.textContent = result ? (result.model_status === "output_limit" ? "Incomplete answer: output limit reached" : "Reply ready") : ""; status.hidden = !result; setTimeout(() => { if (!S.busy && result?.model_status !== "output_limit") status.hidden = true; }, 2500);
   const readingEarlier = th.scrollHeight - th.scrollTop - th.clientHeight > 100;
   if (result && readingEarlier) $("#jump").dataset.reply = result.model_status === "output_limit" ? "output_limit" : "ready";
-  S.busy = false; applyIcons(); sendIcon("send", "Send"); drawThread(); loadList(); $("#q").focus({preventScroll:true});
+  S.busy = false; applyIcons(); sendIcon("send", "Send"); drawThread(); if (result && !readingEarlier) anchorLatestAnswer(); loadList(); $("#q").focus({preventScroll:true});
   if (!result) {
     // keep what the user typed, and any text that did arrive, instead of losing both
     if (text && err !== "Stopped") { const w2 = $("#thread .wrap") || $("#thread"); w2.querySelector(".hero")?.remove(); w2.append(el("div", { class: "row u" }, el("div", { class: "bubble ub", text: q })), renderAnswer(text + "\n\n(Cut short. Use Retry to ask again.)", [])); }
@@ -909,7 +931,7 @@ function contextDialog(t) {
   mountModal(m);
 }
 async function regen(turn, style) {
-  try { const r = await api("/api/regenerate", { turn, style }); S.turns.push(r); drawThread(); } catch (e) { toast(e.message); }
+  try { const r = await api("/api/regenerate", { turn, style }); S.turns.push(r); resetSources(); drawThread(); anchorLatestAnswer(); } catch (e) { toast(e.message); }
 }
 const autosize = () => { const q = $("#q"); q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 160) + "px"; };
 
@@ -1035,9 +1057,9 @@ async function init() {
   new MutationObserver(syncSidebar).observe(document.documentElement, {attributes:true, attributeFilter:["data-sidebar"]});
   matchMedia("(max-width:860px)").addEventListener("change", syncSidebar);
   syncSidebar();
-  $("#search").addEventListener("input", () => S.tab === "chats" && loadList());
+  $("#search").addEventListener("input", () => loadList());
   const historyTabs = [...document.querySelectorAll(".tabs [role=tab]")];
-  historyTabs.forEach((b, index) => { b.addEventListener("click", () => { historyTabs.forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", String(x === b)); x.tabIndex = x === b ? 0 : -1; }); $("#list").setAttribute("aria-labelledby", b.id); S.tab = b.dataset.tab; loadList(); }); b.addEventListener("keydown", e => { let next; if(e.key === "ArrowRight") next=(index+1)%historyTabs.length; else if(e.key === "ArrowLeft") next=(index+historyTabs.length-1)%historyTabs.length; else if(e.key === "Home") next=0; else if(e.key === "End") next=historyTabs.length-1; else return; e.preventDefault(); historyTabs[next].focus(); historyTabs[next].click(); }); });
+  historyTabs.forEach((b, index) => { b.addEventListener("click", () => { historyTabs.forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", String(x === b)); x.tabIndex = x === b ? 0 : -1; }); $("#list").setAttribute("aria-labelledby", b.id); S.tab = b.dataset.tab; const searchLabel = S.tab === "topics" ? "Search topics" : "Search chats"; $("#search").placeholder = searchLabel; $("#search").setAttribute("aria-label", searchLabel); loadList(); }); b.addEventListener("keydown", e => { let next; if(e.key === "ArrowRight") next=(index+1)%historyTabs.length; else if(e.key === "ArrowLeft") next=(index+historyTabs.length-1)%historyTabs.length; else if(e.key === "Home") next=0; else if(e.key === "End") next=historyTabs.length-1; else return; e.preventDefault(); historyTabs[next].focus(); historyTabs[next].click(); }); });
   document.addEventListener("keydown", (e) => {
     if ($("#app").classList.contains("src")) {
       if (e.key === "Escape") { e.preventDefault(); closeSources(); return; }
@@ -1090,7 +1112,7 @@ function setTemp(on) {
 }
 function toggleTemp() {
   if (S.temp) { newChat(); return; }
-  S.chat = null; S.topic = null; S.turns = []; S.newTopic = false; S.scope = null; S.sources.clear(); scopeChip(); setTemp(true); $("#app").classList.remove("menu-open", "src");
+  S.chat = null; S.topic = null; S.turns = []; S.newTopic = false; S.scope = null; S.sources.clear(); scopeChip(); setTemp(true); $("#app").classList.remove("menu-open"); resetSources();
   $("#chatTitle").textContent = "Temporary chat"; drawThread();
   const t = $("#thread .hero"); if (t) { t.querySelector("h1").textContent = "Temporary chat"; t.querySelector("p").textContent = "Nothing here is saved, and your profile and uploads are not used. Closing the chat clears it."; }
   $("#q").focus();
