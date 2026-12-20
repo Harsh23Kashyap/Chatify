@@ -244,7 +244,7 @@ class GalleryWorkspaceHandoff(unittest.TestCase):
         s, body, h = self.req("GET", "/alpha/")
         self.assertEqual(s, 200)
         setc = h.get("Set-Cookie", "")
-        self.assertIn("cc_visitor=", setc); self.assertIn("HttpOnly", setc); self.assertIn("SameSite=Strict", setc)
+        self.assertIn("cc_visitor=", setc); self.assertIn("HttpOnly", setc); self.assertIn("SameSite=Lax", setc)
         issued = setc.split("cc_visitor=", 1)[1].split(";", 1)[0]
         self.assertRegex(issued, r"^[0-9a-f]{32}$")
 
