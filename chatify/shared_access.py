@@ -11,7 +11,7 @@ never authorizes a write to shared state.
 """
 PUBLIC_READS = frozenset(('/api/config','/api/theme','/api/health','/api/guide-seen','/api/actions'))
 VISITOR_READS = frozenset(('/api/scopes','/api/chats','/api/turns','/api/export-all','/api/profile','/api/similar','/api/ratings','/api/stats','/api/export','/api/uploads','/api/topics','/api/topic-turns','/api/bibtex','/api/answer-markdown','/api/pdf'))
-VISITOR_POSTS = frozenset(('/api/chats','/api/profile','/api/rate','/api/import','/api/ask','/api/ask-stream','/api/regenerate','/api/branch','/api/rename','/api/pin','/api/delete','/api/restore','/api/delete-turn','/api/restore-turn','/api/uploads','/api/upload-file','/api/upload-pdf','/api/load-url','/api/delete-upload','/api/rename-topic','/api/suggestions','/api/actions/prepare','/api/actions/execute'))
+VISITOR_POSTS = frozenset(('/api/chats','/api/profile','/api/rate','/api/import','/api/ask','/api/ask-stream','/api/regenerate','/api/branch','/api/rename','/api/pin','/api/delete','/api/restore','/api/delete-turn','/api/restore-turn','/api/uploads','/api/upload-file','/api/upload-pdf','/api/load-url','/api/delete-upload','/api/remove-upload','/api/rename-topic','/api/suggestions','/api/actions/prepare','/api/actions/execute'))
 # Building a visitor's own configuration. Reads expose the shared app's model
 # choice (never its key) and the caller's own drafts and workspaces.
 BUILD_READS = frozenset(('/api/settings','/api/settings/build/drafts','/api/settings/build/draft','/api/settings/build/active','/api/settings/build/job','/api/provider/status','/api/nerds'))
