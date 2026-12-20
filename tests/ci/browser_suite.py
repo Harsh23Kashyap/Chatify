@@ -23,7 +23,7 @@ def variants(name):
     if name == 'settings_native_browser_zoom_tab_order_browser.cjs':
         return [('default', [], {}), ('delayed-caret-frames', ['--delayed-caret-frames'], {})]
     if name in ('wizard_launch_retry_harness.cjs', 'workspace_review_confirm_harness.cjs'):
-        scenarios = ('retry-ticket','expired-review','start-wires-url','back-and-return','base-prefixed-live','base-prefixed-dead','versions-readonly-workspace','versions-readonly-noworkspace') if name.startswith('wizard') else ('consent-gate','confirm-once','failure-retry','no-zombies')
+        scenarios = ('retry-ticket','expired-review','start-wires-url','back-and-return','base-prefixed-live','base-prefixed-dead','versions-readonly-workspace','versions-readonly-noworkspace','restart-available','restart-fails') if name.startswith('wizard') else ('consent-gate','confirm-once','failure-retry','no-zombies')
         return [(s, [s], {}) for s in scenarios]
     if name.startswith(('button_hover_exact_duration_', 'button_hover_transition_', 'button_press_feedback_', 'button_release_inventory_')):
         return [(f'{w}-{m}', [], dict(RELEASE_WIDTH=str(w), RELEASE_MOTION=m, **({'RELEASE_LEVEL':'full'} if name.startswith('button_press') else {}))) for w,m in itertools.product((320,1280),('no-preference','reduce'))]

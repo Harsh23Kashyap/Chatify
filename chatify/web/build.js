@@ -562,9 +562,30 @@ async function probeYourApp(ws) {
       link.setAttribute("aria-disabled", "true");
       link.classList.add("disabled");
     }
+    // A workspace that is still on disk can be started again; the app never
+    // claims it is running until the probe says so.
+    let startBtn = $("#yourappStart");
+    if (!startBtn) { startBtn = el("button", "go", "Start this workspace again"); startBtn.type = "button"; startBtn.id = "yourappStart"; $("#yourappSub").after(startBtn); }
+    startBtn.hidden = false; startBtn.disabled = false; startBtn.textContent = "Start this workspace again";
+    startBtn.onclick = async () => {
+      startBtn.disabled = true; startBtn.textContent = "Starting…";
+      try {
+        const r = await fetch("/api/nerds/start", { method: "POST", headers: headers(), body: JSON.stringify({ id: ws.workspace }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw Error(d.error || "The workspace could not be started");
+        startBtn.hidden = true;
+        $("#yourappSub").textContent = "Starting your workspace. This can take a few seconds.";
+        probeYourApp(ws);
+      } catch (e) {
+        startBtn.disabled = false;
+        startBtn.textContent = "Start this workspace again";
+        $("#yourappSub").textContent = "This workspace is not answering right now, and it could not be started: " + (e.message || "unknown error") + ". The parent app is unchanged.";
+      }
+    };
     return;
   }
   $("#yourappTitle").textContent = title + " is running";
+  { const s = $("#yourappStart"); if (s) s.hidden = true; }
   if(ws.default_for_owner)$("#yourappSub").textContent="This is your default chat and configuration for this app while its workspace is running. Other visitors and saved data stay unchanged. Use Build to create another app or return to the parent app.";
   else $("#yourappSub").textContent="Your workspace is separate from the parent app. Opening it does not change your current default. Saved data stay unchanged.";
   $("#iterPrompts").href = ws.url + "/settings.html#sec-prompts";

@@ -3,7 +3,7 @@
 // Usage: node wizard_launch_retry_harness.cjs <retry-ticket|expired-review>
 const fs=require('fs'),path=require('path'),assert=require('node:assert/strict');
 const scenario=process.argv[2]||'retry-ticket';
-const calls=[],probes=[];let saveN=0;
+const calls=[],probes=[],starts=[];let saveN=0;
 const elements=new Map();
 function mkEl(sel){return trackClasses({sel,listeners:{},children:[],hidden:false,disabled:false,textContent:'',innerText:'',href:'',value:'',open:false,style:{},dataset:{},className:'',attrs:{},classes:new Set(),
  addEventListener(t,f){this.listeners[t]=f},removeEventListener(){},append(...c){this.children.push(...c)},replaceChildren(...c){this.children=c},appendChild(c){this.children.push(c)},
@@ -35,6 +35,10 @@ global.fetch=async(url,opts={})=>{
  // mutation-order contract. Model their real GET payload without consuming a
  // save/launch scripted response; never hide default-clear POST mutations.
  if(String(url).endsWith('/api/settings/build/default')&&(!opts.method||opts.method==='GET'))return respond(true,{default:null});
+ if(String(url).endsWith('/api/nerds/start')){
+  starts.push(body);
+  return scenario==='restart-fails'?respond(false,{error:'This workspace could not be read back from disk'},400):respond(true,{workspace:'ws-6',title:'Garden',url:'/w/ws-6/'});
+ }
  if(String(url).includes('/api/settings/versions')){
   // A read, not part of the mutation contract. The shared demo answers a read-only 403.
   if(scenario.startsWith('versions-readonly'))return respond(false,{error:'Shared gallery configuration is read-only. Public chat remains available.'},403);
@@ -43,6 +47,7 @@ global.fetch=async(url,opts={})=>{
  if(/\/w\/[^/]+\/api\/config/.test(String(url))){
   // The step-5 liveness probe. Only this harness answers it deliberately.
   probes.push(String(url));
+  if(scenario==='restart-available'||scenario==='restart-fails')return starts.length?respond(true,{}):respond(false,{error:'not found'},404);
   return scenario==='workspace-unavailable'||scenario==='base-prefixed-dead'?respond(false,{error:'not found'},404):respond(true,{});
  }
  calls.push({url:String(url),body});
@@ -67,6 +72,11 @@ global.fetch=async(url,opts={})=>{
  if(scenario==='workspace-unavailable'||scenario==='workspace-live'){
   if(ep==='save')return respond(true,{launch_ticket:'L5'});
   if(ep==='launch'&&body.ticket==='L5')return respond(true,{workspace:'ws-5',title:'Garden',url:'/w/ws-5/'});
+  return respond(false,{error:'unexpected '+ep});
+ }
+ if(scenario==='restart-available'||scenario==='restart-fails'){
+  if(ep==='save')return respond(true,{launch_ticket:'L6'});
+  if(ep==='launch'&&body.ticket==='L6')return respond(true,{workspace:'ws-6',title:'Garden',url:'/w/ws-6/'});
   return respond(false,{error:'unexpected '+ep});
  }
  if(scenario.startsWith('versions-readonly')){
@@ -161,6 +171,28 @@ eval(src);
    assert.equal(link.href,'/w/ws-7/build.html','the link opens the builder inside the workspace');
   } else {
    assert.equal(p.textContent,'Versions are saved in a workspace when you start one. Nothing has been saved for this app yet.','the no-workspace wording is used when there is nothing to link to');
+  }
+ }
+ if(scenario==='restart-available'||scenario==='restart-fails'){
+  await save.listeners.click();
+  await new Promise(r=>setTimeout(r,400));
+  assert.equal(probes.length,1,'the dead workspace is probed once: '+JSON.stringify(probes));
+  assert.equal(qs('#yourappTitle').textContent,'Garden is not available','a dead workspace is not called running');
+  const btn=qs('#yourappStart');
+  assert(btn,'the reader is offered a way to start the workspace again');
+  assert.equal(btn.hidden,false,'the start control is shown for a dead workspace');
+  assert.equal(typeof btn.onclick,'function','the start control has an action');
+  await btn.onclick();
+  await new Promise(r=>setTimeout(r,300));
+  assert.equal(starts.length,1,'the start control posts once: '+JSON.stringify(starts));
+  assert.equal(starts[0].id,'ws-6','the start request names the workspace');
+  if(scenario==='restart-available'){
+   assert.equal(probes.length,2,'the workspace is probed again after starting');
+   assert.equal(qs('#yourappTitle').textContent,'Garden is running','a started workspace is called running only after it answers');
+  } else {
+   assert(qs('#yourappSub').textContent.includes('could not be started'),'a failed start says so: '+qs('#yourappSub').textContent);
+   assert(!qs('#yourappSub').textContent.includes('is running'),'a failed start never reads as running');
+   assert.equal(qs('#yourappStart').disabled,false,'the reader can try again after a failure');
   }
  }
  if(baseScenario){
