@@ -182,6 +182,7 @@
   "configuration_query_rewrite_browser.cjs": "generic",
   "configuration_readonly_surface_browser.cjs": "gallery",
   "configuration_reset_look_browser.cjs": "generic",
+  "configuration_save_reliability_browser.cjs": "generic",
   "configuration_search_filter_browser.cjs": "generic",
   "configuration_sliders_persist_browser.cjs": "generic",
   "configuration_states_roundtrip_browser.cjs": "generic",

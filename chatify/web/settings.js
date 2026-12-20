@@ -518,7 +518,7 @@ function control(f) {
     input = el("div", { class: "rangerow" }, el("input", { type: "range", id, min: lo, max: hi, value: v, "aria-label": f.label }), out, el("small", { class: "rng", text: lo + (f.unit || "") + " to " + hi + (f.unit || "") }));
     input.firstChild.addEventListener("input", (e) => { out.textContent = e.target.value + (f.unit || ""); setv(f, +e.target.value); });
   } else if (f.type === "toggle") {
-    input = el("label", { class: "check" }, el("input", { type: "checkbox", id }), "On"); input.firstChild.checked = !!v; input.firstChild.addEventListener("change", (e) => setv(f, e.target.checked));
+    const state=el("span",{text:v?"On":"Off"}); input = el("label", { class: "check" }, el("input", { type: "checkbox", id }), state); input.firstChild.checked = !!v; input.firstChild.addEventListener("change", (e) => {state.textContent=e.target.checked?'On':'Off'; setv(f, e.target.checked)});
   } else if (f.type === "area") {
     input = el("textarea", { id, rows: "4", placeholder: f.ph || "(not filled)" }); input.value = v || ""; input.addEventListener("input", () => setv(f, input.value));
   } else {

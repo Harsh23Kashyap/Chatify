@@ -160,7 +160,7 @@ html body .common-nav .active::after{content:"";position:absolute;left:12px;righ
 .build-step:not(:last-child)::after{content:"";position:absolute;top:14px;left:40px;right:10px;height:1px;background:var(--line)}
 .build-step-link{position:relative;z-index:1;display:inline-flex;align-items:center;gap:8px;min-width:0;line-height:28px}
 .build-step-num{flex:0 0 28px;width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--mut);font-size:12px;font-weight:600}
-.build-step-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400;color:var(--mut)}
+.build-step-label{flex:0 0 auto;white-space:nowrap;font-weight:400;color:var(--mut)}
 .build-step[data-state=complete] .build-step-num{background:var(--build-action-soft);border-color:var(--build-action-line);color:var(--build-action)}
 .build-step[data-state=complete] .build-step-label{color:var(--pine);font-weight:500}
 .build-step[data-state=current] .build-step-num{background:var(--build-action);border-color:var(--build-action);color:var(--build-on-action)}
