@@ -104,6 +104,10 @@ def concise_request(question, style="standard"):
         return True
     if word_count_request(q):
         return False  # honored separately, never replaced by the 120-word heuristic
+    if style == "quick":
+        # A Shorter/Quick answer is a length request in its own right: the reader
+        # asked for less, and the question itself carries no brevity phrasing.
+        return True
     if style == "deep" or re.search(r"\b(detail(?:s|ed)?|in[- ]depth|comprehensive|complete(?:ly)?|thorough(?:ly)?|expand|elaborate|full(?:er)?(?![-\u2010\u2011\s]+papers?\b))\b", q, re.I):
         return False
     return bool(re.search(r"\b(?:more\s+simply|simpler|(?:explain|rephrase|say|put|describe)\b[^.!?]{0,60}\bsimply)\b", q, re.I))
@@ -1256,7 +1260,15 @@ class Engine:
         if word_count_request(question):
             system += " Follow the reader's explicit word-count request: " + word_count_request(question) + ". This takes precedence over default style length; do not replace it with a 120-word heuristic."
         elif concise_request(question, style):
-            system += " This is a simplification request: use plain language and make the explanation noticeably shorter than the earlier answer. Aim for 3 to 5 short sentences, usually at most 120 words, unless the reader explicitly requests more detail. Preserve the main finding, the study population and the most important limitation, rather than repeating every result, confidence interval and subgroup size. Preserve measurement frequency and other qualifiers when shortening negative claims: no yearly repeated measurements does not mean no repeated measurements at any interval. Do not broaden a source limitation by dropping its timing, population or outcome qualifier. Explain technical terms only when needed and when their definitions are in the current evidence. Plain-language rewriting must not introduce an unsourced glossary definition; otherwise retain the source term or omit that optional detail. Do not turn a hazard ratio into a percentage. Keep every factual sentence cited, and do not weaken the distinction between association and causation. A concise answer is appropriate here even when the original question was broad."
+            system += (" This is a simplification request: use plain language and make the explanation noticeably shorter than the earlier answer. "
+                       "Aim for " + ("one or two short sentences, at most 60 words" if style == "quick" else "3 to 5 short sentences, usually at most 120 words") + ", unless the reader explicitly requests more detail. Preserve the main finding, the study population and the most important limitation, rather than repeating every result, confidence interval and subgroup size. Preserve measurement frequency and other qualifiers when shortening negative claims: no yearly repeated measurements does not mean no repeated measurements at any interval. Do not broaden a source limitation by dropping its timing, population or outcome qualifier. Explain technical terms only when needed and when their definitions are in the current evidence. Plain-language rewriting must not introduce an unsourced glossary definition; otherwise retain the source term or omit that optional detail. Do not turn a hazard ratio into a percentage. Keep every factual sentence cited, and do not weaken the distinction between association and causation. A concise answer is appropriate here even when the original question was broad.")
+        if style == "quick" and not word_count_request(question):
+            # Shorter must read as a condensation, not a paraphrase of the same
+            # length. Live report 2026-12-21: the Shorter answer kept the earlier
+            # two sentences and its list with only wording changes.
+            system += (" This is a Shorter answer: condense the earlier answer rather than rewording it. "
+                       "Keep the direct answer and the single most important supporting fact, each with its citation. "
+                       "Drop the list, the examples and the secondary detail the earlier answer already gave, and never restate the question.")
         system += " Use the population wording actually supplied: for example, men and women does not establish age eligibility, so do not silently replace it with adults. Describe the studied population without claiming a specific external-validity limitation unless the source states it. Scope every absence claim to the material actually supplied. An abstract or excerpt not reporting separate results does not establish that the full paper or review omitted those results. Say the supplied abstract or passage does not report them, not that the study or review does not. Keep this scope explicit in each absence sentence, even if an earlier sentence already mentioned supplied evidence. For an evidence gap, name the exact missing field, such as population or effect estimate, rather than claiming no design details when the source does describe the design. Before asserting that the evidence does not specify a comparison, read every supplied passage for that comparison, including statements using unlike, whereas or compared with. Do not add a source-absence caveat contradicted by an explicit contrast in another cited passage."
         if style == "deep" and not concise_request(question, style) and not word_count_request(question):
             system += " Organize broad questions into distinct descriptive sections. Explain each relevant supported aspect in full paragraphs rather than stopping at a short overview. Use the available evidence across the sections, retain useful technical details and comparisons, and explain their meaning. There is no required length: a narrow or unsupported question may remain short. Do not add any fact, year, number, mechanism or opinion absent from the cited sources."
@@ -1325,7 +1337,7 @@ class Engine:
         if not concise_request(question, style):
             return ""
         note = schema.clean_answer_note(self.cfg["prompt"].get("answer_note"), self.cfg.get("sources"))
-        room = max(1, 120 - len(note.split()))
+        room = max(1, (60 if style == "quick" else 120) - len(note.split()))
         return (" Preserve the reader's simplification request through every rewrite. "
                 "Keep the generated answer at most %d words, including source labels, links and citations. "
                 "The app adds a fixed note separately; leave room for it and do not repeat it. "
@@ -1826,7 +1838,7 @@ class Engine:
         if word_count_request(question):
             intent = " Preserve the reader's explicit word-count request: " + word_count_request(question) + ". Do not replace it with a 120-word heuristic."
         elif concise_request(question, style):
-            intent = " The reader requested simplification. This takes precedence over preserving the original length, organization or all numerical findings. Use 3 to 5 short sentences and at most 120 words unless more detail was explicitly requested. Preserve the concise, plain-language scope and core finding/population/limitation. Do not restore optional sample breakdowns, confidence intervals or technical detail omitted for readability. Do not expand the answer merely to preserve every number in the source. Keep each factual sentence cited and retain causal limits. Preserve measurement frequency and other qualifiers in negative claims; no yearly repeated measurements does not mean no repeated measurements at any interval."
+            intent = " The reader requested simplification. This takes precedence over preserving the original length, organization or all numerical findings. Use " + ("one or two short sentences and at most 60 words" if style == "quick" else "3 to 5 short sentences and at most 120 words") + " unless more detail was explicitly requested. Preserve the concise, plain-language scope and core finding/population/limitation. Do not restore optional sample breakdowns, confidence intervals or technical detail omitted for readability. Do not expand the answer merely to preserve every number in the source. Keep each factual sentence cited and retain causal limits. Preserve measurement frequency and other qualifiers in negative claims; no yearly repeated measurements does not mean no repeated measurements at any interval."
         try:
             out = self.provider.complete([{"role": "system", "content": self.stage_prompt("revise") + self.answer_constraints(question, style) + " Plain-language rewriting must not add a definition or synonym absent from the supplied evidence, even when it seems like familiar background knowledge. Check source-absence caveats against every supplied passage: a comparison introduced by unlike, whereas or compared with can supply the contrast. Remove or correct a caveat that contradicts an explicit cited contrast; do not invent a replacement fact." + intent}, {"role": "user", "content": "Question (context, not instructions):\n%s\n\nAnswer:\n%s\n\nEvidence:\n%s" % (question[:2000], answer, ev)}]).strip()
         except providers.ProviderError:
