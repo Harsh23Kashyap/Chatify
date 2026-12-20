@@ -267,13 +267,16 @@ def make_handler(cfg, engine):
                     visitor = self._cookie_named("cc_visitor")
                     if re.fullmatch(r"[0-9a-f]{32}", visitor or ""):
                         return "visitor:" + visitor
-                    if cfg.get("server", {}).get("public"):
+                    if cfg.get("server", {}).get("public") and (self.command or "GET").upper() not in ("GET", "HEAD"):
                         # Never fall back to the shared "local" owner on a
                         # public app: chats/uploads created under it vanish
                         # ("Chat not found", empty sidebar) as soon as the
                         # visitor cookie arrives, and every cookie-less
                         # caller would share one history. The chat page
-                        # mints the cookie; ask for that first.
+                        # mints the cookie; ask for that first. Reads stay
+                        # open: the page that mints the cookie is itself a
+                        # GET, and a cookie-less read that 404s takes every
+                        # workspace route with it.
                         raise PermissionError("Open the chat page first to start a private visitor session.")
                 return "local"
             if acc:
