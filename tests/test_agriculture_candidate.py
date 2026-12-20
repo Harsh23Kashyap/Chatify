@@ -27,15 +27,19 @@ class AgricultureCandidate(unittest.TestCase):
    results=source.search(question,k=4);self.assertTrue(results);self.assertTrue(any(expected in x['title'] for x in results))
  def test_every_retrievable_passage_keeps_original_source_scope(self):
   source=LocalFiles(self.cfg['sources'][0],str(self.path))
-  self.assertEqual(len(source.docs),7)
+  expected={'01-fao-principles.md':'General principles, not a field prescription.',
+            '02-irri-rice-scope.md':'Rice-specific, not all crops or countries.',
+            '03-minnesota-soil-tests.md':'Minnesota/North-Central US examples; do not transfer local calibration globally.'}
+  # Chunk boundaries can change without changing the source or scope of any passage.
+  self.assertEqual({doc['document'] for doc in source.docs},set(expected))
+  source_lines={name:next(line for line in (self.path/'docs'/name).read_text().splitlines()
+                         if line.startswith('Source: https://')) for name in expected}
   for doc in source.docs:
    with self.subTest(document=doc['document'],chunk=doc['id']):
-    self.assertIn('Source: https://',doc['text'])
+    self.assertLessEqual(len(doc['text']),900)
+    self.assertIn(source_lines[doc['document']],doc['text'].splitlines())
     self.assertIn('Fetched: 2026-11-01',doc['text'])
     self.assertIn('not the full source',doc['text'])
-    expected={'01-fao-principles.md':'General principles, not a field prescription.',
-              '02-irri-rice-scope.md':'Rice-specific, not all crops or countries.',
-              '03-minnesota-soil-tests.md':'Minnesota/North-Central US examples; do not transfer local calibration globally.'}
     self.assertIn('Scope: '+expected[doc['document']],doc['text'])
  def test_fetch_date_never_masquerades_as_publication_date(self):
   source=LocalFiles(self.cfg['sources'][0],str(self.path))
