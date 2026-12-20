@@ -504,7 +504,7 @@ function positionAnswerMore(d) {
     // ends where the composer starts, not where the thread box does.
     const tb=thread.getBoundingClientRect(),bb=box.getBoundingClientRect();
     const bar=document.querySelector('.composer');const limit=bar?Math.min(tb.bottom,bar.getBoundingClientRect().top):tb.bottom;
-    if(bb.bottom>limit)thread.scrollTop+=Math.ceil(bb.bottom-limit)+8;
+    if(bb.bottom>limit){let shift=Math.ceil(bb.bottom-limit)+8;const keepTop=keep.length?Math.min(...keep.map(x=>x.getBoundingClientRect().top)):null;if(keepTop!=null)shift=Math.min(shift,Math.max(0,Math.floor(keepTop-tb.top-8)));thread.scrollTop+=shift;}
     else if(bb.top<tb.top)thread.scrollTop-=Math.ceil(tb.top-bb.top)+8;
   });};
   if(!fits(dir)){const other=dir==='up'?'down':'up';if(fits(other)&&!(other==='up'&&blocked))dir=other;else{inline();return;}}
@@ -530,6 +530,7 @@ async function branchQuestion(t) {
   } catch(e) { toast(e.message); }
 }
 async function download(path, name) {
+  document.querySelectorAll('.more[open]').forEach(d=>{d.open=false});
   const h = S.token ? { Authorization: "Bearer " + S.token } : {};
   const r = await fetch(path, { headers: h }); if (!r.ok) { const failure = await r.json().catch(() => ({})); return toast(typeof failure.error === "string" ? failure.error : "Download failed"); }
   const a = el("a", { href: URL.createObjectURL(await r.blob()), download: name }); a.click();

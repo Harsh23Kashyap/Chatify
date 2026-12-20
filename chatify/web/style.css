@@ -305,7 +305,7 @@ html.preview .bar .title{font-size:13px!important}
 .meta>button{background:transparent!important}
 @media(hover:hover){.meta>button:hover{background:color-mix(in srgb,var(--brand) 8%,transparent)!important}}
 .meta>button:active{background:color-mix(in srgb,var(--brand) 12%,transparent)!important}
-@media(hover:hover){.item.on:not(:hover):not(:focus-within) .acts{display:none}.item.on:not(:hover):not(:focus-within) .tm{display:block}.item.on .t,.item:hover .t{max-width:none}.item:hover .t{max-width:calc(100% - 96px)}}
+@media(hover:hover){.item.on .tm{display:none}.item.on .t,.item:hover .t{max-width:none}.item:hover .t{max-width:calc(100% - 96px)}}
 @media(min-width:1000px){.thread{padding-left:max(30px,calc((100% - 780px)/2));padding-right:max(30px,calc((100% - 780px)/2))}}
 .srcs button.s{border-radius:10px;padding:6px 10px;border-color:#dfe6e1}
 .row.u .bubble{max-width:88%}.thread .row.u{padding-right:4px}

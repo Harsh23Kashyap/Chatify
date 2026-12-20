@@ -19,13 +19,14 @@ const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=requ
   const box=details.locator('.more-box');await box.waitFor();
   // The toggle handler positions the menu; wait for that, not just for the element.
   await p.waitForFunction(()=>{const b=document.querySelector('details.more[open] .more-box');return !!b&&(b.classList.contains('inline')||b.getAttribute('style'))});
+  await p.waitForTimeout(400);
   const geo=await p.evaluate(()=>{
     const r=e=>{const b=e.getBoundingClientRect();return{top:b.top,bottom:b.bottom,left:b.left,right:b.right}};
     const menu=document.querySelector('details.more[open] .more-box');
     const tips=[...document.querySelectorAll('.nf-tips .tip')];
     const overlap=(a,c)=>!(a.bottom<=c.top||c.bottom<=a.top||a.right<=c.left||c.right<=a.left);
     const m=r(menu);
-    return {menu:m,inline:menu.classList.contains('inline'),tips:tips.map(t=>{const g=r(t),x=g.left+8,y=(g.top+g.bottom)/2,el=document.elementFromPoint(x,y);return {rect:g,overlaps:overlap(m,g),hitIsTip:!!(el&&el.closest&&el.closest('.tip'))}})};
+    return {menu:m,inline:menu.classList.contains('inline'),tips:tips.map(t=>{const g=r(t),x=g.left+8,y=(g.top+g.bottom)/2,el=document.elementFromPoint(x,y);return {rect:g,overlaps:overlap(m,g),hitIsTip:!!(el&&el.closest&&el.closest('.tip')),hit:el?(el.tagName+'.'+(el.className||'')+' '+(el.textContent||'').trim().slice(0,60)):null}})};
   });
   // Let the placement settle, then capture before the assertions so a failing
   // run still leaves the evidence.
@@ -33,7 +34,7 @@ const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=requ
   await p.screenshot({path:'/downloads/chatify-details-menu-1024.png'});
   for(const t of geo.tips){
     assert.equal(t.overlaps,false,'Details menu overlaps a recovery link at 1024x664: '+JSON.stringify({menu:geo.menu,tip:t.rect,inline:geo.inline}));
-    assert.equal(t.hitIsTip,true,'recovery link is not the topmost element at its own left edge');
+    assert.equal(t.hitIsTip,true,'recovery link is not the topmost element at its own left edge; hit='+t.hit+' rect='+JSON.stringify(t.rect));
   }
   console.log('PASS Details menu clears the recovery links at 1024x664'+(geo.inline?' (opened in the flow of the answer)':''));
   await b.close();
