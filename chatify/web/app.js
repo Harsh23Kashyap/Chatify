@@ -981,6 +981,19 @@ function contextDialog(t) {
     el("div", { class: "modal-act" }, el("button", { class: "btn-out", onclick: () => m.remove() }, "Close"))));
   mountModal(m);
 }
+// Inside the viewport is not the same as visible: the composer is sticky over the
+// bottom of the thread, so a row scrolled to the viewport edge sits behind it.
+function scrollClear(el) {
+  el.scrollIntoView({ block: "center" });
+  const composer = document.querySelector(".composer");
+  const limit = (composer ? composer.getBoundingClientRect().top : window.innerHeight) - 12;
+  const box = el.getBoundingClientRect();
+  const delta = box.bottom > limit ? box.bottom - limit : (box.top < 8 ? box.top - 8 : 0);
+  if (!delta) return;
+  let sc = el.parentElement;
+  while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+  if (sc && sc !== document.body) sc.scrollTop += delta; else window.scrollBy(0, delta);
+}
 async function regen(turn, style, from) {
   // One click must show it is working: a pending row where the variant will
   // land, in view, removed when the variant lands (drawThread rebuilds the
@@ -994,8 +1007,7 @@ async function regen(turn, style, from) {
   if (pending) {
     const row = from && from.closest ? from.closest(".row") : null;
     if (row && row.parentNode === wrap) row.after(pending); else wrap.append(pending);
-    const box = pending.getBoundingClientRect(), vh = window.innerHeight || document.documentElement.clientHeight;
-    if (box.top < 0 || box.bottom > vh) pending.scrollIntoView({ block: "center" });
+    scrollClear(pending);
   }
   try { const r = await api("/api/regenerate", { turn, style }); S.turns.push(r); resetSources(); drawThread(); anchorLatestAnswer(); }
   catch (e) { if (pending) pending.remove(); toast(e.message); }
