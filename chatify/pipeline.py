@@ -1070,7 +1070,35 @@ class Engine:
             except Exception:
                 gate_question = question
             if not plan:
-                found = relevance_gate(gate_question, found, public_ids=search_ids)
+                # Gate each question form against the same candidate pool and keep
+                # the union in score order. One form decides too much: a passage
+                # written in the source's own wording ("about 400 kilometres") is
+                # found by the synonym variant and still dropped, because the form
+                # "How far is the ISS from Earth?" shares too little of it. The
+                # forms are the reader's question, the gate vocabulary and the
+                # curated synonym variants only, so the union adds no new search.
+                forms = [gate_question, question]
+                try:
+                    from . import synonyms
+                    forms += synonyms.variants(question)
+                except Exception:
+                    pass
+                seen_forms, ordered = set(), []
+                for one in forms:
+                    form_key = (one or "").lower().strip()  # never shadow the cache key below
+                    if form_key and form_key not in seen_forms:
+                        seen_forms.add(form_key)
+                        ordered.append(one)
+                if len(ordered) == 1:
+                    found = relevance_gate(gate_question, found, public_ids=search_ids)
+                else:
+                    kept, order = {}, []
+                    for one in ordered:
+                        for e in relevance_gate(one, found, public_ids=search_ids):
+                            if e["id"] not in kept:
+                                kept[e["id"]] = e
+                                order.append(e)
+                    found = sorted(order, key=lambda e: -(e.get("score") or 0))
             else:
                 # Agent mode searched once per sub-question, but the gate still judged every passage against
                 # the whole compound question. The passage answering the second part shares less of the

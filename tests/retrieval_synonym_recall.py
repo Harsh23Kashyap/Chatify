@@ -69,14 +69,17 @@ class IssAlias(unittest.TestCase):
         hits = conn.search("How far is the International space station from Earth?", 8)
         self.assertTrue([h for h in hits if "400 kilometres" in (h.get("text") or "")], [h.get("id") for h in hits])
 
-    def test_known_limit_the_gate_still_drops_it(self):
-        # Documented, not fixed: the chunk is found but the relevance gate's
-        # relative cutoff and the score sort drop it from the final evidence.
+    def test_the_gate_now_keeps_it(self):
+        # This was the documented limit: the chunk was found by the alias query but
+        # the relevance gate's relative cutoff dropped it, because every passage was
+        # judged against one question form. The gate now judges each form (the
+        # reader's question, the gate vocabulary and the synonym variants) and keeps
+        # the union, so the answering passage survives.
         e = engine()
         q = "How far is the ISS from Earth?"
         ev, _ = e.retrieve(q, style="standard")
         blob = " ".join((x.get("text") or "") for x in ev).lower()
-        self.assertNotIn("400 kilometres", blob)
+        self.assertIn("400 kilometres", blob)
 
 
 class UnsupportedControlsStayHonest(unittest.TestCase):
