@@ -383,7 +383,12 @@ const unverifiedAnswerNote='Not independently verified. Citations point to retri
 function turnView(t, prev) {
   const nodes = [];
   if (prev && prev.chat !== t.chat) nodes.push(el("div", { class: "divider", text: "Earlier chat" }));
-  nodes.push(el("div", { class: "row u" }, avatar("you"), el("div", { class: "bubble ub", text: t.question })));
+  // A Shorter or Deeper turn is a variant of the answer above it, not a
+  // second question: keep the original visible, label the variant, and
+  // never render the same question twice.
+  const variant = prev && prev.question === t.question && (t.style === "quick" || t.style === "deep");
+  if (variant) nodes.push(el("div", { class: "row variant" }, el("div", { class: "variant-label", text: t.style === "quick" ? "Shorter answer" : "Deeper answer" })));
+  else nodes.push(el("div", { class: "row u" }, avatar("you"), el("div", { class: "bubble ub", text: t.question })));
   const bub = el("div", { class: "bubble bb" + (t.evidence.length ? "" : " none") }, renderAnswer(t.answer, t.evidence, t.question));
   // A failure turn may still carry evidence (source cards for a withheld
   // answer, passages for a provider failure). Answer-only actions and
@@ -977,7 +982,14 @@ function contextDialog(t) {
   mountModal(m);
 }
 async function regen(turn, style) {
-  try { const r = await api("/api/regenerate", { turn, style }); S.turns.push(r); resetSources(); drawThread(); anchorLatestAnswer(); } catch (e) { toast(e.message); }
+  // One click must show it is working: a pending row in place, removed when
+  // the variant lands (drawThread rebuilds the thread) or the call fails.
+  const wrap = $("#thread .wrap");
+  const pending = wrap ? el("div", { class: "row variant pending", id: "regenPending" },
+    el("div", { class: "variant-label", text: (style === "quick" ? "Shorter answer" : "Deeper answer") + " - writing..." })) : null;
+  if (pending) { wrap.append(pending); pending.scrollIntoView({ block: "nearest" }); }
+  try { const r = await api("/api/regenerate", { turn, style }); S.turns.push(r); resetSources(); drawThread(); anchorLatestAnswer(); }
+  catch (e) { if (pending) pending.remove(); toast(e.message); }
 }
 const autosize = () => { const q = $("#q"); q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 160) + "px"; };
 
@@ -1288,7 +1300,7 @@ async function accountGate() {
 }
 function applyWording() {
   const a = S.cfg.app;
-  { const b = $("#brand"); b.replaceChildren(el("img",{class:"tb-logo",src:"/icons/chatify.svg",alt:""}),document.createTextNode(TV("txt_title")||a.title));b.title="Workspace: "+(TV("txt_title")||a.title); } document.title = TV("txt_title") || a.title;
+  { const b = $("#brand"); b.replaceChildren(el("img",{class:"tb-logo",src:"/icons/chatify.svg",alt:""}),el("span",{class:"tb-title",text:TV("txt_title")||a.title}));b.title="Workspace: "+(TV("txt_title")||a.title); } document.title = TV("txt_title") || a.title;
   $("#noteName").textContent = TV("txt_title") || a.title; $("#noteText").textContent = S.cfg.configuration_readonly ? a.footer : (TV("txt_footer") || a.footer); $("#noteName").closest(".note").hidden = PREVIEW;
   $("#q").placeholder = TV("txt_placeholder") || "Ask a question"; $("#hint").textContent = TV("txt_hint") || "Answers cite their sources. Check important facts.";
   const d = document.querySelector(".cmeta span:last-child"); if (d) d.textContent = TV("txt_disclaimer") || "Not a substitute for professional advice.";
