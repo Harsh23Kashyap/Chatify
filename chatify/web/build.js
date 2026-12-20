@@ -542,7 +542,14 @@ async function probeYourApp(ws) {
   const title = ws.title || "Your app";
   let ok = false;
   try {
-    const r = await fetch(String(ws.url).replace(/\/$/, "") + "/api/config", { credentials: "include", cache: "no-store" });
+    // Resolve against the page origin before fetching. A host that mounts the app under
+    // a prefix installs a base shim that prefixes root-relative fetch URLs, and a
+    // workspace URL is not under the app's prefix: it would be rewritten to a 404 and
+    // read here as a dead workspace.
+    const probePath = String(ws.url).replace(/\/$/, "") + "/api/config";
+    let probeUrl = probePath;
+    try { probeUrl = new URL(probePath, location.origin).href; } catch (e) { probeUrl = probePath; }
+    const r = await fetch(probeUrl, { credentials: "include", cache: "no-store" });
     ok = r.ok;
   } catch (e) { ok = false; }
   if (token !== yourAppProbe || state.workspace !== ws) return;
