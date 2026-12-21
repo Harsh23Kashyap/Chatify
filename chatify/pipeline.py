@@ -905,7 +905,19 @@ class Engine:
         # keep their BM25 score ordering in a mixed list, below.
         _SEARCH_TYPES = ("http_json", "arxiv", "pubmed", "wikipedia", "crossref", "openalex", "web_search")
         search_ids = {s["id"] for s in self.cfg["sources"] if s.get("type") in _SEARCH_TYPES}
-        if corpus_intent(question):
+        # A bare numbered-caption lookup supplies an exact local relevance signal,
+        # even when the caption spells Figure as FIG. or Table as Tab. The records
+        # here have already passed permissions, scope and score checks. Do not
+        # use this shortcut for substantive questions or public-search records.
+        from .connectors.local_files import caption_reference_tokens, direct_caption_reference
+        caption_refs = direct_caption_reference(question)
+        local_ids = {s["id"] for s in self.cfg["sources"] if s.get("type") == "local_files"} | {"uploads"}
+        caption_matches = [e for e in found
+                           if e.get("source") in local_ids and caption_refs.intersection(
+                               caption_reference_tokens(e["title"], e["text"]))] if caption_refs else []
+        if caption_matches:
+            found = sorted(caption_matches, key=lambda e: -e["score"])
+        elif corpus_intent(question):
             # The question named the owner's corpus: route through the corpus/public
             # gates even when no corpus chunks were retrieved. Otherwise a corpus
             # question with zero corpus hits fell through to the plain gate, whose

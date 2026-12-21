@@ -22,6 +22,21 @@ def caption_reference_tokens(title, text):
     return _reference_tokens(title + "\n" + text, _CAPTION_RE)
 
 
+def direct_caption_reference(question):
+    """Recognize a bare caption lookup, not a substantive question about a figure."""
+    match = _REFERENCE_RE.search(question or "")
+    if not match:
+        return set()
+    prefix = question[:match.start()].strip().lower()
+    suffix = question[match.end():].strip().rstrip("?!").strip().lower()
+    if suffix.endswith("."):
+        suffix = suffix[:-1].strip()
+    if (prefix == "what does" and suffix in {"show", "depict", "illustrate", "say"}
+            or prefix in {"what is in", "what is shown in", "explain", "summarize", "describe", "show me"} and not suffix):
+        return _reference_tokens(match.group(0))
+    return set()
+
+
 def tokens(s):
     return [t for t in TOKEN.findall(s.lower()) if t not in STOP] + sorted(_reference_tokens(s))
 
