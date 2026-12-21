@@ -16,6 +16,15 @@ CREATE INDEX IF NOT EXISTS turns_topic ON turns(topic, created);
 """
 
 
+class OtherSession(PermissionError):
+    """The chat row exists, but it belongs to a different owner.
+
+    A visitor identity is a browser cookie, so a chat made in one browser is
+    invisible to another. That is not the same as a chat that never existed,
+    and saying "Chat not found" for it tells the reader their work was lost.
+    """
+
+
 class Store:
     def __init__(self, path, url=None):
         self.path = path
@@ -138,6 +147,8 @@ class Store:
     def chat(self, owner, chat):
         r = self.q("SELECT * FROM chats WHERE id=? AND owner=? AND deleted IS NULL", (chat, owner), one=True)
         if not r:
+            if self.q("SELECT id FROM chats WHERE id=? AND deleted IS NULL", (chat,), one=True):
+                raise OtherSession("This chat was created in another browser session. Open it from the browser that created it, or start a new chat here.")
             raise PermissionError("Chat not found")
         return dict(r)
 

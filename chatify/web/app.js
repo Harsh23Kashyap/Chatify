@@ -808,6 +808,12 @@ async function openChat(id) {
     title = (await api("/api/chats")).find((c) => c.id === id)?.title || "Chat";
   } catch (e) {
     loadList();
+    // A chat that exists under another browser's visitor id is not a lost chat.
+    // Say what happened and where it opens, instead of "Chat not found".
+    if (/another browser session/i.test(String(e.message || ""))) {
+      toast(e.message, "Start a new chat", async () => { await newChat(); });
+      return;
+    }
     toast(chatMissing(e) ? "That chat is no longer available in this session. The chat on screen is unchanged." : "Could not open that chat: " + e.message, "Start a new chat", async () => { await newChat(); });
     return;
   }
