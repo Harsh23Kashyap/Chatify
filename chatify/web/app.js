@@ -492,7 +492,11 @@ function positionAnswerMore(d) {
   // gave them nothing, so the menu must never sit on top of them: try the other
   // side, and if that covers them too, open in the flow of the answer instead.
   const bubble=d.closest('.bubble.bb')||d.closest('.bubble')||d.parentElement;
-  const keep=[...bubble.querySelectorAll('.nf-tips,.fu')];
+  // The related-question block is a sibling of the answer row, not a child of the
+  // bubble, so a bubble-scoped lookup missed exactly the block the menu was covering.
+  // Anything below the trigger in the same wrap is something the menu must not sit on.
+  const wrap = d.closest('.wrap') || thread;
+  const keep = [...wrap.querySelectorAll('.nf-tips,.fu-label,.meta.fu')].filter((x) => !x.closest('.more') && x.getBoundingClientRect().top >= r.bottom - 2);
   const hits=(q)=>keep.some(x=>{const k=x.getBoundingClientRect();return !(q.bottom<=k.top||k.bottom<=q.top||q.right<=k.left||k.right<=q.left)});
   const need=box.scrollHeight,spaceUp=above,spaceDown=below;
   const fits=(dir)=>(dir==='up'?spaceUp:spaceDown)>=need;
@@ -507,8 +511,14 @@ function positionAnswerMore(d) {
     // Keep the opened menu inside the visible thread rather than below the fold.
     // The composer is pinned over the bottom of the thread, so the visible band
     // ends where the composer starts, not where the thread box does.
-    const tb=thread.getBoundingClientRect(),bb=box.getBoundingClientRect();
+    const tb=thread.getBoundingClientRect();
     const bar=document.querySelector('.composer');const limit=bar?Math.min(tb.bottom,bar.getBoundingClientRect().top):tb.bottom;
+    // A menu taller than the visible band cannot be brought into view by scrolling:
+    // scrolling it up only pushes its top under the header. Cap it to the band and
+    // let it scroll inside itself, then move the thread only by what is still left.
+    const band=Math.max(120,limit-tb.top-16),h0=box.getBoundingClientRect().height;
+    if(h0>band){box.style.maxHeight=band+'px';box.style.overflowY='auto';}
+    const bb=box.getBoundingClientRect();
     if(bb.bottom>limit)thread.scrollTop+=Math.ceil(bb.bottom-limit)+8;
     else if(bb.top<tb.top)thread.scrollTop-=Math.ceil(tb.top-bb.top)+8;
   });};
