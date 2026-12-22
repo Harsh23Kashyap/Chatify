@@ -105,7 +105,15 @@ class Management:
     for sid in spec['sources']:
      try:
       rows,errors=runner.retrieve(spec['questions'][0],[sid],owner)
-      result={'item':sid,'ok':not bool(errors),'count':len(rows),**(diagnosis(str(errors)) if errors else {'message':'Request completed. Empty results do not prove a failure.'})}
+      # A retrieved passage is the source's own public text, never a request string,
+      # URL, header or credential, so a short excerpt is safe to show beside the count.
+      sample=rows[0] if rows else {}
+      excerpt=' '.join(str(sample.get('text') or '').split())[:160]
+      result={'item':sid,'ok':not bool(errors),'count':len(rows),
+              'example_title':str(sample.get('title') or '')[:120],
+              'example_excerpt':excerpt,
+              'example_chars':len(str(sample.get('text') or '')),
+              **(diagnosis(str(errors)) if errors else {'message':'Request completed. Empty results do not prove a failure.'})}
       # This code is assembled from fixed labels and an integer HTTP status only.
       # Never publish an arbitrary exception string, URL, response body or credential.
       if sid in ('open-meteo-weather','weatherapi-weather'):
