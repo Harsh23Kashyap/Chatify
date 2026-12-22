@@ -26,6 +26,19 @@
       else if(r.top>=h+gap+pad){x=Math.max(pad,Math.min(innerWidth-w-pad,r.left));y=r.top-h-gap;edge='bottom'}
       else{x=r.left+r.width/2<innerWidth/2?Math.max(pad,innerWidth-w-pad):pad;y=Math.max(pad,innerHeight-h-pad);edge='top'}
       dialog.dataset.edge=edge;Object.assign(dialog.style,{left:x+'px',top:y+'px',bottom:'auto',right:'auto'});
+      // On a narrow or short window the card has to sit inside the target's own
+      // area. Shorten the highlight to the band the card leaves free instead of
+      // drawing it underneath the card, so the target stays visible beside it.
+      if(!glow.hidden){
+        const gTop=top,gBottom=Math.min(bottom,top+240),cardTop=y,cardBottom=y+h;
+        let a=gTop,b=gBottom;
+        if(cardBottom>a&&cardTop<b){
+          if(cardTop-gTop>=48)b=cardTop-8;
+          else if(gBottom-cardBottom>=48)a=cardBottom+8;
+          else b=Math.min(gBottom,gTop+48);
+        }
+        glow.style.top=a+'px';glow.style.height=Math.max(0,b-a)+'px';
+      }
     }
     function end(){mark(key);if(originalSettingsMode)window.CCSettingsSetMode?.(originalSettingsMode);dialog.close();dialog.remove();glow.remove();window.removeEventListener('resize',locate);window.removeEventListener('scroll',locate);window.scrollTo({top:scroll,behavior:'instant'});const returnTarget=before?.isConnected&&before.getClientRects().length?before:document.querySelector('.product-nav-toggle');if(returnTarget?.getClientRects().length)returnTarget.focus({preventScroll:true});onClose?.();}
     function draw(){
