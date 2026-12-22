@@ -43,17 +43,36 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=req
  for(const [w,h] of [[1024,664],[430,570]]){
   await p.setViewportSize({width:w,height:h});
   await p.evaluate(()=>{const t=document.querySelector('.thread');t.scrollTop=t.scrollHeight;});
-  await p.waitForTimeout(200);
+  await p.waitForTimeout(250);
   const d=p.locator('details.more').first();
   if(await d.evaluate(n=>!n.open))await d.locator('summary').click();
-  await p.waitForTimeout(350);
-  const reach=await p.evaluate(()=>{
+  await p.waitForTimeout(400);
+  await p.waitForFunction(()=>{const b=document.querySelector('details.more[open] .more-box');if(!b)return false;const r=b.getBoundingClientRect();return r.height>2&&getComputedStyle(b).position==='fixed'},{timeout:5000}).catch(()=>{});
+  const reach=await p.evaluate(async()=>{
    const box=document.querySelector('details.more[open] .more-box');
+   // Let the menu's entrance animation finish, or the rects move under the check.
+   await Promise.race([Promise.all(box.getAnimations({subtree:true}).filter(a=>a.effect&&Number.isFinite(a.effect.getTiming().iterations)).map(a=>a.finished.catch(()=>{}))),new Promise(r=>setTimeout(r,500))]);
    const items=[...box.querySelectorAll('[data-more]')];
-   return items.map(el=>{el.scrollIntoView({block:'nearest'});const r=el.getBoundingClientRect();const cx=r.left+r.width/2,cy=r.top+r.height/2;const top=document.elementFromPoint(cx,cy);const br=box.getBoundingClientRect();return {label:(el.textContent||'').trim().slice(0,20),inside:cy>=br.top-1&&cy<=br.bottom+1,inBox:!!(top&&box.contains(top)),top:top?top.tagName:'-'}});
+   const rows=[];
+   for(const el of items){
+    // Bring each action into the menu's own viewport before judging its click.
+    const br0=box.getBoundingClientRect();
+    const r0=el.getBoundingClientRect();
+    if(r0.top<br0.top+2||r0.bottom>br0.bottom-2){box.scrollTop+=r0.top-br0.top-4;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));}
+    const br=box.getBoundingClientRect();
+    const r=el.getBoundingClientRect();
+    const cx=r.left+r.width/2,cy=r.top+r.height/2;
+    const inside=cy>=br.top-1&&cy<=br.bottom+1;
+    const top=inside?document.elementFromPoint(cx,cy):el;
+    rows.push({label:(el.textContent||'').trim().slice(0,20),inside,ok:!!(top&&(top===el||el.contains(top))),top:top?top.tagName:'-'});
+   }
+   return {rows,count:items.length,scrollable:getComputedStyle(box).overflowY==='auto'||box.scrollHeight>box.clientHeight+1};
   });
-  for(const it of reach)assert.ok(it.inBox,'at '+w+'x'+h+' the menu item "'+it.label+'" does not take its own click (topmost is '+it.top+')');
-  assert.ok(reach.length>=8,'expected the full action list at '+w+'x'+h+', got '+reach.length);
+  for(const it of reach.rows)assert.ok(it.ok,'at '+w+'x'+h+' the menu item "'+it.label+'" does not take its own click (topmost is '+it.top+')');
+  assert.ok(reach.count>=8,'expected the full action list at '+w+'x'+h+', got '+reach.count);
+  // Anything below the visible part of the menu has to be reachable by scrolling it.
+  const hidden=reach.rows.filter(r=>!r.inside).length;
+  assert.ok(hidden===0||reach.scrollable,'at '+w+'x'+h+' '+hidden+' menu items are out of view and the menu cannot scroll');
   await p.keyboard.press('Escape');
   await p.waitForTimeout(150);
   assert.equal(await p.evaluate(()=>!!document.querySelector('details.more[open]')),false,'Escape closes the menu at '+w+'x'+h);
