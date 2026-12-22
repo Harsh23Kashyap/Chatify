@@ -944,6 +944,7 @@ async function send() {
     if (S.turns.length === 1 && !S.temp) $("#chatTitle").textContent = chatTitleFrom(q);
   } else {
     if (isChatGone(err)) { markChatGone(); if (!$("#q").value.trim()) { $("#q").value=q; autosize(); } toast("This chat is no longer available in this browser. Your question is still in the box.", "New chat", () => newChat()); }
+    else if (/disabled for this public preview|verified spending limit|daily limit reached|over the daily/i.test(err || "")) toast((err || "").replace(/[.?!]+$/, "") + ".", null);
     else toast((err || "Something went wrong").replace(/[.?!]+$/, "") + ".", "Retry", async () => { if(S.busy)throw Error("Wait for the current answer or stop it first."); if($("#q").value.trim() && $("#q").value.trim()!==q)throw Error("Your new draft is still here. Send or clear it before retrying the earlier question."); $("#q").value=q;await send(); });
   }
   clearInterval(waitTimer);
