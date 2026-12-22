@@ -24,7 +24,7 @@ gallery:
     - slug: dietchat
       url: https://dietchat.org
       title: DietChat
-      tagline: Evidence-based answers on diet and nutrition, cited from PubMed.
+      tagline: Evidence-based answers on diet and nutrition, with citations to PubMed.
       accent: '#30a46c'
       icon: leaf
       tags: [Nutrition, PubMed-cited]
@@ -53,7 +53,7 @@ gallery:
     - dir: recipechat
       slug: recipechat
       title: RecipeChat
-      tagline: Ask about any dish - recipes with ingredients and method, taste profiles, and nutrition per 100g, all cited from open food data.
+      tagline: Ask about any dish - recipes with ingredients and method, taste profiles, and nutrition per 100g, all citing open food data.
       accent: '#c1440e'
       icon: bowl
       tags: [Recipes, Nutrition]
@@ -70,7 +70,7 @@ gallery:
     - dir: weatherchat
       slug: weatherchat
       title: WeatherChat
-      tagline: Current conditions and a 3-day daily forecast from WeatherAPI.com, with cited times and places.
+      tagline: Current conditions and a 3-day forecast from WeatherAPI.com, with cited times and places.
       accent: '#0f7db8'
       icon: planet
       tags: [Weather, WeatherAPI]

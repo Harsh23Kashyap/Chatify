@@ -2,7 +2,7 @@
 app:
   id: peacechat
   title: PeaceChat 🕊️
-  tagline: Ask about peace-making that worked 🤝 - agreements, mediations and grassroots wins 🌍, cited from world news, research and reference sources.
+  tagline: Ask about peace-making that worked 🤝 - agreements, mediations and grassroots wins 🌍, citing world news, research and reference sources.
   accent: '#418fde'
   examples:
     - Which peace agreements ended long wars, and what made them stick? 🕊️
