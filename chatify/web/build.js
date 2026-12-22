@@ -314,6 +314,14 @@ function titleFromBrief(b) {
   t = cutWords(t, 48);
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+function topicFromBrief(b) {
+  let t = String(b || "").split(/[.!?\n]/)[0].trim().replace(/^(a|an|the)\s+/i, "");
+  t = t.replace(/^(research\s+)?(assistant|helper|coach|buddy|tool|app|guide|bot)\s+(for|that|to|which|about)\s+/i, "");
+  t = t.split(/,|:| - | \(/)[0].trim().replace(/\s+(cited|grounded)\s+.*$/i, "");
+  // Only a plain subject reads well inside "What do these sources say about ...".
+  if (/\b(me|my|we|our|you|your)\b/i.test(t) || /^(quizz|help|answer|explain|check|track|give|show|write|find|build|summar|tell)/i.test(t)) return "";
+  return cutWords(t, 60);
+}
 function sourceBlocks(selected) {
   const out = [], skipped = [];
   for (const id of selected) {
@@ -344,12 +352,12 @@ function starterConfig() {
       }
     };
   } else {
-    const title = titleFromBrief(state.brief);
+    const title = titleFromBrief(state.brief), topic = topicFromBrief(state.brief);
     cfg = {
       schema_version: 1,
       app: {
         id: slugify(title), title, tagline: cutWords(state.brief, 140),
-        examples: ["Summarize the strongest recent evidence on my topic", "What do the sources say about a question I have?", "Which sources do you use, and how current are they?"],
+        examples: topic ? ["What do these sources say about " + topic + "?", "Summarize the key points about " + topic, "Which sources do you use, and how current are they?"] : ["What do these sources say about my question?", "Summarize the key points from these sources", "Which sources do you use, and how current are they?"],
         footer: "Answers are grounded in the listed sources.", theme: "light"
       },
       provider, sources: src.out,
