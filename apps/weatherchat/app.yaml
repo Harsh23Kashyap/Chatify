@@ -13,7 +13,7 @@ app:
   tagline: Live weather for any place you name, with the source cited.
   accent: '#0f7db8'
   accent2: '#ffd166'
-  footer: Weather data by WeatherAPI.com. Current conditions and a 3-day daily forecast.
+  footer: Weather data by WeatherAPI.com. Current conditions and a 3-day forecast.
     Forecasts are predictions, not guarantees.
   examples:
   - What is the weather in Bangalore right now?
@@ -34,7 +34,7 @@ provider:
 sources:
 - id: weatherapi-weather
   type: python
-  label: WeatherAPI current conditions and 3-day daily forecast
+  label: WeatherAPI current conditions and 3-day forecast
   entry: weatherapi_sources:weatherapi
   api_key_env: WEATHERAPI_API_KEY
   weight: 1.0
