@@ -1075,7 +1075,7 @@ async function init() {
   const a = S.cfg.app;
   const syncShellPalette=()=>{document.documentElement.dataset.chatifyShell=String(!!window.CCIsShellTheme?.(window.CCTheme?.value))};
   syncShellPalette();window.addEventListener('cc-theme-applied',syncShellPalette); document.title = a.title;
-  $("#brand").textContent = a.title; $("#sideTitle").textContent = "Conversations"; $("#noteName").textContent = a.title; $("#noteText").textContent = a.footer; $("#noteName").closest(".note").hidden = PREVIEW; $("#tempPill").addEventListener("click", toggleTemp); $("#themeBtn").addEventListener("click", () => { const dark = document.documentElement.dataset.theme === "dark"; localStorage.setItem("cc_mode", dark ? "light" : "dark"); CCTheme.apply(CCTheme.value); });
+  $("#brand").textContent = a.title; $("#sideTitle").textContent = "Conversations"; $("#noteName").textContent = a.title; $("#noteText").textContent = a.footer; $("#noteName").closest(".note").hidden = false; $("#tempPill").addEventListener("click", toggleTemp); $("#themeBtn").addEventListener("click", () => { const dark = document.documentElement.dataset.theme === "dark"; localStorage.setItem("cc_mode", dark ? "light" : "dark"); CCTheme.apply(CCTheme.value); });
   updateModelBadge();
   $("#themeBtn").title = "Switch between light and dark theme";
   const modeHelp={quick:"2 to 4 sentences.",standard:"Short paragraphs.",deep:"More detail, with sections and caveats."};
@@ -1354,7 +1354,7 @@ async function accountGate() {
 function applyWording() {
   const a = S.cfg.app;
   { const b = $("#brand"); b.replaceChildren(el("img",{class:"tb-logo",src:"/icons/chatify.svg",alt:""}),el("span",{class:"tb-title",text:TV("txt_title")||a.title}));b.title="Workspace: "+(TV("txt_title")||a.title); } document.title = TV("txt_title") || a.title;
-  $("#noteName").textContent = TV("txt_title") || a.title; $("#noteText").textContent = S.cfg.configuration_readonly ? a.footer : (TV("txt_footer") || a.footer); $("#noteName").closest(".note").hidden = PREVIEW;
+  $("#noteName").textContent = TV("txt_title") || a.title; $("#noteText").textContent = S.cfg.configuration_readonly ? a.footer : (TV("txt_footer") || a.footer); $("#noteName").closest(".note").hidden = false;
   $("#q").placeholder = TV("txt_placeholder") || "Ask a question"; $("#hint").textContent = TV("txt_hint") || "Answers cite their sources. Check important facts.";
   const d = document.querySelector(".cmeta span:last-child"); if (d) d.textContent = TV("txt_disclaimer") || "Check the source before relying on it.";
   $("#sideTitle").textContent = TV("txt_sidebar") || "Chats";
