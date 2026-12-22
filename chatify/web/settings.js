@@ -909,6 +909,7 @@ async function loadBudget(preserveEdits=false) {
   const q=data.used.question||0,m=data.used.model||0;
   $("#budgetStatus").replaceChildren(el("div",{class:"status-card"},el("b",{text:"Today's usage"}),
     el("div",{class:"status-stats"},el("span",{text:q+" "+(q===1?"question":"questions")}),el("span",{text:m+" "+(m===1?"model call":"model calls")})),
+    el("small",{text:"One question can use several model calls for search, the answer and checks. Failed attempts count. These counts are local, not a provider invoice."}),
     el("small",{text:"Usage day: "+data.day+" · Resets at midnight UTC"}),el("details",{},el("summary",{text:"How dollar limits work"}),el("p",{text:data.spend_note}))));return preserveEdits;
 }
 $("#saveBudget").addEventListener("click", async function () {
