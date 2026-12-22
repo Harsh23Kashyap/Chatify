@@ -19,6 +19,9 @@ const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=requ
   const box=details.locator('.more-box');await box.waitFor();
   // The toggle handler positions the menu; wait for that, not just for the element.
   await p.waitForFunction(()=>{const b=document.querySelector('details.more[open] .more-box');return !!b&&(b.classList.contains('inline')||b.getAttribute('style'))});
+  // Measure only after the recovery links stop moving, so an entrance animation
+  // cannot make an overlap look real on a slower machine.
+  await p.evaluate(async()=>{const rects=()=>[...document.querySelectorAll('.nf-tips .tip')].map(t=>{const b=t.getBoundingClientRect();return [Math.round(b.top),Math.round(b.left),Math.round(b.width),Math.round(b.height)].join(',')}).join('|');let last=rects();for(let i=0;i<60;i++){await new Promise(r=>requestAnimationFrame(r));const now=rects();if(now===last)break;last=now}});
   const geo=await p.evaluate(()=>{
     const r=e=>{const b=e.getBoundingClientRect();return{top:b.top,bottom:b.bottom,left:b.left,right:b.right}};
     const menu=document.querySelector('details.more[open] .more-box');
