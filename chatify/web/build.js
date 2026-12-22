@@ -426,6 +426,7 @@ async function openReview() {
   const how = rvCard("How it answers");
   const pp = cfg.pipeline_prompts;
   if (pp && pp.on) {
+    how.append(el("p", "build-rv-muted", "Each step below is part of how one answer is put together. Turned off, that step is skipped; none of them change which sources the app can use."));
     Object.keys(STAGE_NAMES).forEach(k => {
       const on = pp.on[k] !== false;
       const r = el("div", "build-rv-row");
@@ -436,7 +437,14 @@ async function openReview() {
   } else {
     how.append(el("p", "build-rv-muted", "The nine answer steps run with this app's current wording. Change any of them after the app starts - every change is versioned."));
   }
-  if (cfg.prompt && cfg.prompt.system) how.append(el("p", "build-rv-muted", "Main instruction: “" + (cfg.prompt.system.length > 220 ? cfg.prompt.system.slice(0, 217) + "…" : cfg.prompt.system) + "”"));
+  if (cfg.prompt && cfg.prompt.system) {
+    const full = String(cfg.prompt.system);
+    if (full.length > 220) {
+      const d = el("details", "build-rv-instruction");
+      d.append(el("summary", null, "Main instruction"), el("p", "build-rv-instruction-text", full));
+      how.append(d);
+    } else how.append(el("p", "build-rv-muted", "Main instruction: “" + full + "”"));
+  }
   body.append(how);
 
   const look = rvCard("How it looks");
@@ -450,6 +458,17 @@ async function openReview() {
     if (colors.accent) { const sw = el("span", "build-swatch"); sw.style.background = colors.accent; s.append(sw); }
     s.append(document.createTextNode(mode + (colors.accent ? " · accent " + colors.accent : "") + (ap.font ? " · " + ap.font : "")));
     r.append(s); look.append(r);
+    const sample = el("div", "build-look-preview");
+    sample.dataset.mode = mode;
+    if (colors.accent) sample.style.setProperty("--sample-accent", colors.accent);
+    if (colors.bg) sample.style.setProperty("--sample-bg", colors.bg);
+    if (ap.font) sample.style.setProperty("--sample-font", String(ap.font).replaceAll("_", " "));
+    const sampleQuestion = (cfg.app && cfg.app.examples && cfg.app.examples[0]) || "What does the evidence say about this?";
+    const ask = el("p", "build-look-q", sampleQuestion);
+    const answer = el("p", "build-look-a", "Answers show the passages they came from, so you can check them before you rely on them.");
+    const meta = el("p", "build-look-meta", "Sample only. This is the app's theme, not an answer.");
+    sample.append(ask, answer, meta);
+    look.append(sample);
   } else {
     look.append(el("p", "build-rv-muted", "Keeps this app's current look. Change colors, fonts and motion in Configuration after the app starts."));
   }
