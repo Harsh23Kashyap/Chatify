@@ -474,46 +474,77 @@ function turnView(t, prev) {
     await api("/api/delete-turn", { turn: t.id }); S.turns = S.turns.filter((x) => x.id !== t.id); drawThread();
     toast("Answer deleted.", "Undo", async () => { await api("/api/restore-turn", { turn: t.id }); S.turns = await api(S.view === "topic" && S.topic ? "/api/topic-turns?topic=" + S.topic : "/api/turns?chat=" + S.chat); drawThread(); }); } }, "Delete"));
   const more = [...meta.querySelectorAll("[data-more]")];
-  if (more.length) { const d = el("details", { class: "more" }, el("summary", { class: "chip" }, usable ? "More" : "Details")); const box = el("div", { class: "more-box" }); more.forEach((b) => box.append(b)); d.append(box);d.addEventListener('toggle',()=>{if(d.open)document.querySelectorAll('.more[open]').forEach(x=>{if(x!==d)x.open=false});positionAnswerMore(d);requestAnimationFrame(()=>positionAnswerMore(d))}); meta.append(d); }
+  if (more.length) { const d = el("details", { class: "more" }, el("summary", { class: "chip" }, usable ? "More" : "Details")); const box = el("div", { class: "more-box" }); more.forEach((b) => box.append(b)); d.append(box);d.addEventListener('toggle',()=>{if(d.open)document.querySelectorAll('.more[open]').forEach(x=>{if(x!==d)x.open=false});positionAnswerMore(d);requestAnimationFrame(()=>positionAnswerMore(d))});box.addEventListener('click',e=>{if(e.target.closest('[data-more]'))d.open=false}); meta.append(d); }
   return nodes;
 }
-function positionAnswerMore(d) {
-  if(!d.open)return;
+// The answer menu has to sit above everything else in the answer, including the
+// related questions and the fixed toolbar and composer, and every item has to
+// receive its own click. It is placed in the browser's top layer (popover) so no
+// ancestor's clipping, transform or stacking order can cover it, and it is
+// clamped to the band of the thread the reader can actually see.
+function answerMoreBand(d){
+  const thread=d.closest('.thread'),bar=document.querySelector('.composer');
+  const tb=thread?thread.getBoundingClientRect():{top:0,bottom:window.innerHeight};
+  const top=Math.max(tb.top,0);
+  const bottom=Math.min(tb.bottom,window.innerHeight,bar?bar.getBoundingClientRect().top:tb.bottom);
+  return {top,bottom:Math.max(bottom,top+120)};
+}
+function closeAnswerMore(d){
+  const box=d.querySelector('.more-box');if(!box)return;
+  if(box.matches(':popover-open')){try{box.hidePopover()}catch(e){}}
+  box.style.cssText='';box.classList.remove('inline');
+}
+function positionAnswerMore(d){
+  if(!d.open){closeAnswerMore(d);return;}
   const box=d.querySelector('.more-box'),summary=d.querySelector('summary'),thread=d.closest('.thread');if(!box||!thread)return;
-  box.classList.remove('inline');
-  const bounds=thread.getBoundingClientRect(),r=summary.getBoundingClientRect(),above=Math.max(0,r.top-bounds.top-22),below=Math.max(0,bounds.bottom-r.bottom-22),up=above>=box.scrollHeight||above>=below;
-  const place=(dir)=>{
-    box.style.maxHeight=Math.max(44,dir==='up'?above:below)+'px';box.style.overflowY='auto';box.style.boxSizing='border-box';
-    box.style.bottom=dir==='up'?'calc(100% + 6px)':'auto';box.style.top=dir==='up'?'auto':'calc(100% + 6px)';
-    box.style.left='0px';const br=box.getBoundingClientRect();box.style.left=Math.min(0,bounds.right-8-br.right)+'px';
-    return box.getBoundingClientRect();
+  const band=answerMoreBand(d),r=summary.getBoundingClientRect();
+  // Start from the element's normal place in the answer so it can be measured
+  // and, if it has to, open in the flow of the answer again.
+  if(box.matches(':popover-open')){try{box.hidePopover()}catch(e){}}
+  box.removeAttribute('popover');box.classList.remove('inline');box.style.cssText='';
+  const nat=box.getBoundingClientRect();
+  const width=Math.min(Math.max(Math.round(nat.width)||180,180),Math.max(180,window.innerWidth-16));
+  const need=Math.min(box.scrollHeight||nat.height||240,band.bottom-band.top-16);
+  // The recovery links under a failed answer and the related questions under a
+  // good one are what a reader uses next, so the menu stops before them instead
+  // of landing on them.
+  const bubble=d.closest('.bubble')||d.parentElement;
+  const keep=[...bubble.querySelectorAll('.nf-tips,.fu')].map(x=>x.getBoundingClientRect());
+  const limitFor=(dir)=>{
+    let space=dir==='up'?r.top-band.top-8:band.bottom-r.bottom-8;
+    for(const k of keep){
+      if(dir==='down'&&k.top>=r.bottom-1)space=Math.min(space,k.top-r.bottom-8);
+      if(dir==='up'&&k.bottom<=r.top+1)space=Math.min(space,r.top-k.bottom-8);
+    }
+    return Math.max(0,space);
   };
-  // The recovery links and the suggestions are what a reader uses when the answer
-  // gave them nothing, so the menu must never sit on top of them: try the other
-  // side, and if that covers them too, open in the flow of the answer instead.
-  const bubble=d.closest('.bubble.bb')||d.closest('.bubble')||d.parentElement;
-  const keep=[...bubble.querySelectorAll('.nf-tips,.fu')];
-  const hits=(q)=>keep.some(x=>{const k=x.getBoundingClientRect();return !(q.bottom<=k.top||k.bottom<=q.top||q.right<=k.left||k.right<=q.left)});
-  const need=box.scrollHeight,spaceUp=above,spaceDown=below;
-  const fits=(dir)=>(dir==='up'?spaceUp:spaceDown)>=need;
-  // The recovery links and the suggestions are what a reader uses when the answer
-  // gave them nothing, so the menu must not sit on top of them. A recovery block
-  // above the trigger rules out opening upward; if neither side has room for the
-  // whole menu, open it in the flow of the answer instead of squeezing it.
-  const blocked=keep.some(x=>x.getBoundingClientRect().bottom<=r.top+2);
-  let dir=blocked?'down':(up?'up':'down');
-  const inline=()=>{box.classList.add('inline');box.style.cssText='';requestAnimationFrame(()=>{
-    if(!d.open)return;
-    // Keep the opened menu inside the visible thread rather than below the fold.
-    // The composer is pinned over the bottom of the thread, so the visible band
-    // ends where the composer starts, not where the thread box does.
-    const tb=thread.getBoundingClientRect(),bb=box.getBoundingClientRect();
-    const bar=document.querySelector('.composer');const limit=bar?Math.min(tb.bottom,bar.getBoundingClientRect().top):tb.bottom;
-    if(bb.bottom>limit)thread.scrollTop+=Math.ceil(bb.bottom-limit)+8;
-    else if(bb.top<tb.top)thread.scrollTop-=Math.ceil(tb.top-bb.top)+8;
-  });};
-  if(!fits(dir)){const other=dir==='up'?'down':'up';if(fits(other)&&!(other==='up'&&blocked))dir=other;else{inline();return;}}
-  if(hits(place(dir)))inline();
+  const room={up:limitFor('up'),down:limitFor('down')};
+  let dir=room.up>=need?'up':(room.down>=need?'down':(room.up>=room.down?'up':'down'));
+  if(room[dir]<96){
+    // No usable room on either side: open in the flow of the answer, where it
+    // pushes the recovery links down instead of covering them, and scroll the
+    // whole menu into the band the reader can see.
+    box.dataset.placement='inline';
+    box.classList.add('inline');box.style.cssText='';box.style.maxHeight=(band.bottom-band.top-16)+'px';box.style.overflowY='auto';box.style.boxSizing='border-box';
+    requestAnimationFrame(()=>{if(!d.open)return;const bb=box.getBoundingClientRect();
+      if(bb.top<band.top)thread.scrollTop-=Math.ceil(band.top-bb.top)+8;
+      else if(bb.bottom>band.bottom)thread.scrollTop+=Math.ceil(bb.bottom-band.bottom)+8;});
+    return;
+  }
+  if(typeof box.showPopover==='function'){
+    box.setAttribute('popover','manual');
+    if(!box.matches(':popover-open')){try{box.showPopover()}catch(e){}}
+  }
+  box.dataset.placement=dir;
+  const height=Math.max(96,Math.min(need,room[dir]));
+  const top=dir==='up'?r.top-8-height:r.bottom+8;
+  const left=Math.max(8,Math.min(r.left,window.innerWidth-8-width));
+  Object.assign(box.style,{position:'fixed',margin:'0',padding:'4px',boxSizing:'border-box',
+    width:width+'px',maxHeight:height+'px',overflowY:'auto',overflowX:'hidden',
+    left:left+'px',top:Math.max(8,Math.min(top,window.innerHeight-8-height))+'px',
+    right:'auto',bottom:'auto',zIndex:'9999'});
+  // A menu that opens upward should keep its first item under the trigger.
+  if(dir==='up'&&box.scrollHeight>height)box.scrollTop=0;
 }
 window.addEventListener('resize',()=>document.querySelectorAll('.more[open]').forEach(positionAnswerMore));
 document.addEventListener('click',e=>{document.querySelectorAll('.more[open]').forEach(d=>{if(!d.contains(e.target))d.open=false})});
