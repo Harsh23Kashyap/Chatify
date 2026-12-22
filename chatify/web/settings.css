@@ -1363,3 +1363,6 @@ dialog.app-builder .builder-job-parts .builder-failure-recovery{display:block!im
 /* Settings search: name first, guidance underneath, and a visible keyboard focus row. */
 .settings-search-results button .settings-search-help{color:#53665b;font-size:11px;line-height:1.45;margin-top:2px;font-weight:400}
 .settings-search-results button:focus,.settings-search-results button:focus-visible{outline:2px solid #173f35;outline-offset:-2px;background:#e6eede}
+
+/* The appearance save button sits beside an automatic save; say so where there is room. */
+@media(min-width:761px){body.settings-tabs #savebar .save-scope{display:inline-block!important}}
