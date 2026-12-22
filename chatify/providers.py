@@ -503,6 +503,8 @@ def list_models(cfg, kind, base=""):
 def test_connection(cfg, kind, model, base=""):
     """One tiny real request. Returns (ok, plain-language message)."""
     import time
+    if kind == "mock":
+        return True, "Offline Demo answered instantly. No AI provider was contacted and no credits were used."
     if not model and kind != "mock":
         return False, "Pick or type a model first."
     t0 = time.time()
