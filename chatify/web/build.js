@@ -32,6 +32,21 @@ const CONNECTORS = [
   { id: "http_json", name: "Custom JSON API", icon: "plug", what: "Any documented HTTP JSON API you point the app at.", why: "Connects a specific service you name, once you supply its endpoint.", kw: [], names: ["api", "json api"] }
 ];
 
+const NAMED_SOURCES = [
+  { name: "NASA", re: /\bNASA\b/ },
+  { name: "NOAA", re: /\bNOAA\b/ },
+  { name: "the WHO", re: /\bWHO\b/ },
+  { name: "the CDC", re: /\bCDC\b/ },
+  { name: "SEC EDGAR", re: /\bSEC\b|\bEDGAR\b/ },
+  { name: "the UN", re: /\bUnited Nations\b|\bUN\b/ },
+  { name: "the World Bank", re: /\bWorld Bank\b/ },
+  { name: "Cochrane", re: /\bCochrane\b/ },
+  { name: "ClinicalTrials.gov", re: /\bClinicalTrials\b/ },
+  { name: "Nature", re: /\bNature\b/ },
+  { name: "IEEE", re: /\bIEEE\b/ },
+  { name: "GitHub", re: /\bGitHub\b/ }
+];
+
 const STAGE_NAMES = { question_check: "Question check", standalone: "Follow-up rewrite", queries: "Search queries", relevance: "Relevance filter", answer: "Answer", faithfulness: "Support check", revise: "Revise against the sources", followups: "Follow-up suggestions", summary: "Conversation summary" };
 
 const state = { brief: "", selected: [], provider: null, model: "", canEdit: false, canBuild: false, providerOk: false, jobId: null, timer: null, running: false, currentYaml: "", currentSections: [], draftId: "", workspace: null, restoring: "" };
@@ -114,6 +129,13 @@ function paintSources() {
     wrap.append(card);
   });
   if (!state.selected.length) wrap.append(el("p", "build-note", "No sources selected. Pick from the catalog below, or go back and describe what your app should answer in more detail."));
+  const named = NAMED_SOURCES.filter(n => n.re.test(state.brief));
+  if (named.length) {
+    const note = el("p", "build-note build-named-source");
+    note.setAttribute("role", "note");
+    note.textContent = "You named " + named.map(n => n.name).join(" and ") + ". Chatify has no connector for that, so the suggestions above do not cover it and the build will not pretend they do. Add it below with + Custom JSON API if it publishes a JSON API, or with + Live web search to read its public pages (that needs a search-provider key after the build), or narrow the description so it does not promise a source you cannot supply.";
+    wrap.append(note);
+  }
   const cat = $("#sourceCatalog"); cat.replaceChildren();
   for (const c of CONNECTORS) {
     const b = el("button", "build-cat", "+ " + c.name); b.type = "button"; b.setAttribute("role", "listitem");
