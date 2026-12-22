@@ -101,11 +101,18 @@ def render(raw,evidence,question=None):
         keys.append(row['fact_id'])
     if not keys:
         return UNKNOWN
-    parts=[];noted=set()
+    parts=[];noted=set();group=None
     for key in keys:
         f=known[key]
         if f.get('place_note') and f['n'] not in noted:
             parts.append('Source place match note: %s [%s]' % (f['place_note'],f['n']));noted.add(f['n'])
+        # One heading carries the place, the valid time and when it was retrieved;
+        # the measurements under it stay short instead of repeating all three.
+        here=(f['place'],f['valid'],f['timezone'],f['retrieved'],f['forecast'],f['n'])
+        if here==group:
+            parts.append('- %s %s%s [%s]' % (f['label'].lower(),f['value'],('' if f['unit']=='%' else ' ')+f['unit'],f['n']))
+            continue
+        group=here
         parts.append('%s, %s (%s): %s %s %s%s; retrieved %s. [%s]' % (
             f['place'],f['valid'],f['timezone'],'forecast' if f['forecast'] else 'reported current',
             f['label'].lower(),f['value'],('' if f['unit']=='%' else ' ')+f['unit'],f['retrieved'],f['n']))
