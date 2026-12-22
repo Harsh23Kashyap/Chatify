@@ -648,7 +648,7 @@ function playgroundLanding(a, exs) {
   if(document.querySelector('.common-nav a[href="/settings.html"]'))actions.push(["connect","Connect a model","Choose an AI provider",()=>{location.href=(window.CC_APP_BASE||"") + "/settings.html#sec-model"}]);
   return el("section",{class:"hero playground"},
     el("div",{class:"playground-intro"},el("div",{class:"rise"},
-      el("div",{class:"kicker","aria-hidden":"true"},document.createTextNode("Grounded in your sources")),
+      el("div",{class:"kicker","aria-hidden":"true"},document.createTextNode("Grounded in cited sources")),
       el("h1",{text:TV("txt_title")||((a.title==="Chatify")?"Ask the documents, get the receipts.":a.title)}),el("p",{class:"lede",text:TV("txt_tagline")||((a.title==="Chatify")?"Answers grounded in the sources you choose, with the passages shown so you can check them.":a.tagline)})),scene),
     exs.length?el("div",{class:"rise",style:"--rise-order:1"},el("h2",{class:"playground-label",text:"Follow your curiosity"}),
       el("div",{class:"playground-questions"},exs.map((x,i)=>el("button",{class:"playground-question",style:"--question-order:"+i,onclick:()=>{$("#q").value=x;send()}},el("span",{text:x}),el("b",{"aria-hidden":"true",text:"↗"}))))):null,
@@ -1355,7 +1355,7 @@ function applyWording() {
   { const b = $("#brand"); b.replaceChildren(el("img",{class:"tb-logo",src:"/icons/chatify.svg",alt:""}),el("span",{class:"tb-title",text:TV("txt_title")||a.title}));b.title="Workspace: "+(TV("txt_title")||a.title); } document.title = TV("txt_title") || a.title;
   $("#noteName").textContent = TV("txt_title") || a.title; $("#noteText").textContent = S.cfg.configuration_readonly ? a.footer : (TV("txt_footer") || a.footer); $("#noteName").closest(".note").hidden = PREVIEW;
   $("#q").placeholder = TV("txt_placeholder") || "Ask a question"; $("#hint").textContent = TV("txt_hint") || "Answers cite their sources. Check important facts.";
-  const d = document.querySelector(".cmeta span:last-child"); if (d) d.textContent = TV("txt_disclaimer") || "Not a substitute for professional advice.";
+  const d = document.querySelector(".cmeta span:last-child"); if (d) d.textContent = TV("txt_disclaimer") || "Check the source before relying on it.";
   $("#sideTitle").textContent = TV("txt_sidebar") || "Chats";
 }
 function applyIcons() {
