@@ -45,7 +45,7 @@ STAGES = {
     },
     "answer": {
         "label": "Answer", "optional": False, "on": True,
-        "help": "The main instruction for writing the answer. The answer style (short, standard, detailed) is added after it.",
+        "help": "The main instruction for writing the answer. The depth you pick in chat (Quick, Standard, Deep) adds its own style line after it.",
         "default": "",  # empty means the app file's prompt.system
     },
     "faithfulness": {
