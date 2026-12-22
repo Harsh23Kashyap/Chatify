@@ -57,7 +57,7 @@ class SharedBoundary(unittest.TestCase):
   self.assertEqual(self.call('/foo/../shared-settings.html')[0],403)
  def test_build_page_is_the_real_builder_and_settings_alias_stays_readonly(self):
   status,body,_=self.call('/build.html');self.assertEqual(status,200)
-  self.assertIn(b'Build your own app',body);self.assertNotIn(b'This shared app is read-only',body)
+  self.assertIn(b'Build with AI',body);self.assertIn(b'id="buildBrief"',body);self.assertNotIn(b'This shared app is read-only',body)
   self.assertIn(b'This shared app is read-only',self.call('/foo/../settings.html')[1])
  def test_config_and_deephealth_do_not_resolve_or_expose_key_details(self):
   with patch('chatify.providers._key',side_effect=AssertionError('shared config must not inspect keys')):
