@@ -1359,3 +1359,7 @@ body.simple #testres[data-assumed="1"]{display:none}.info-pop-more{margin-top:8p
 .builder-failure-recovery{grid-column:1/-1;flex:1 0 100%;width:100%;min-width:0;padding:10px 0;overflow-wrap:anywhere}.builder-failure-recovery p{margin:0 0 10px;line-height:1.55}.builder-failure-recovery button{white-space:normal;text-align:left;max-width:100%}
 
 dialog.app-builder .builder-job-parts .builder-failure-recovery{display:block!important;grid-template-columns:none!important;max-height:none;overflow:visible}dialog.app-builder .builder-failure-recovery p{display:block;width:100%;max-width:none;grid-column:1/-1}
+
+/* Settings search: name first, guidance underneath, and a visible keyboard focus row. */
+.settings-search-results button .settings-search-help{color:#53665b;font-size:11px;line-height:1.45;margin-top:2px;font-weight:400}
+.settings-search-results button:focus,.settings-search-results button:focus-visible{outline:2px solid #173f35;outline-offset:-2px;background:#e6eede}
