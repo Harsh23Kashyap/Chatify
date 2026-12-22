@@ -1,14 +1,14 @@
 # PeaceChat: peace-making efforts that succeeded, grounded in world news, research and reference sources.
 app:
   id: peacechat
-  title: PeaceChat 🕊️
-  tagline: Ask about peace-making that worked 🤝 - agreements, mediations and grassroots wins 🌍, citing world news, research and reference sources.
+  title: PeaceChat
+  tagline: Ask about peace-making that worked - agreements, mediations and grassroots wins, citing world news, research and reference sources.
   accent: '#418fde'
   examples:
-    - Which peace agreements ended long wars, and what made them stick? 🕊️
-    - How did the Good Friday Agreement come together? ☘️
-    - What role did women play in Liberia's peace process? ✊
-    - Recent news about peace talks that actually worked 🌍
+    - Which peace agreements ended long wars, and what made them stick?
+    - How did the Good Friday Agreement come together?
+    - What role did women play in Liberia's peace process?
+    - Recent news about peace talks that actually worked
   footer: Peace reporting and research summarize complex events; outcomes are often contested, so read the linked sources for the full picture.
   theme: light
 provider:
