@@ -38,6 +38,26 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=req
  await p.waitForTimeout(700);
  const after=await p.locator('.thread .turn').count();
  assert.equal(after,before,'clicking PDF must not add a submitted question');
+ // Every item, not only the one in the middle: at a short viewport the top of the
+ // menu used to be scrolled under the toolbar, so its first actions took no click.
+ for(const [w,h] of [[1024,664],[430,570]]){
+  await p.setViewportSize({width:w,height:h});
+  await p.evaluate(()=>{const t=document.querySelector('.thread');t.scrollTop=t.scrollHeight;});
+  await p.waitForTimeout(200);
+  const d=p.locator('details.more').first();
+  if(await d.evaluate(n=>!n.open))await d.locator('summary').click();
+  await p.waitForTimeout(350);
+  const reach=await p.evaluate(()=>{
+   const box=document.querySelector('details.more[open] .more-box');
+   const items=[...box.querySelectorAll('[data-more]')];
+   return items.map(el=>{el.scrollIntoView({block:'nearest'});const r=el.getBoundingClientRect();const cx=r.left+r.width/2,cy=r.top+r.height/2;const top=document.elementFromPoint(cx,cy);const br=box.getBoundingClientRect();return {label:(el.textContent||'').trim().slice(0,20),inside:cy>=br.top-1&&cy<=br.bottom+1,inBox:!!(top&&box.contains(top)),top:top?top.tagName:'-'}});
+  });
+  for(const it of reach)assert.ok(it.inBox,'at '+w+'x'+h+' the menu item "'+it.label+'" does not take its own click (topmost is '+it.top+')');
+  assert.ok(reach.length>=8,'expected the full action list at '+w+'x'+h+', got '+reach.length);
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(150);
+  assert.equal(await p.evaluate(()=>!!document.querySelector('details.more[open]')),false,'Escape closes the menu at '+w+'x'+h);
+ }
  await b.close();
- console.log('PASS more menu is topmost over related questions at 1024x664, its item takes the click, nothing behind it is submitted');
+ console.log('PASS more menu is topmost over related questions at 1024x664, every item takes its own click at 1024x664 and 430x570, Escape closes it, nothing behind it is submitted');
 })().catch(e=>{console.error(e);process.exit(1)});
