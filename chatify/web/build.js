@@ -193,9 +193,17 @@ $("#buildModelKeySave").addEventListener("click", async () => {
   } catch (e) { note.textContent = "Could not confirm the key was saved: " + e.message + ". No build was started. Recheck before trying again."; }
   finally { button.disabled = false; input.disabled = false; }
 });
+const PROVIDER_NAMES = { openai: "OpenAI", anthropic: "Anthropic", google: "Google", ollama: "Ollama on this machine", openai_compatible: "your OpenAI-compatible endpoint", mock: "the offline Demo" };
+function paintCostNote() {
+  const note = $("#buildCostNote"); if (!note) return;
+  if (!state.providerOk) { note.hidden = true; note.textContent = ""; return; }
+  note.hidden = false;
+  note.textContent = "Build requests go to " + state.model + " (" + (PROVIDER_NAMES[state.provider] || state.provider) + "). A full build makes several requests; the progress screen counts them as they happen. Chatify has no price list for your provider, so check its pricing before you confirm.";
+}
 function updateStart() {
   $("#buildStart").disabled = !(state.providerOk && $("#buildConsent").checked);
   $("#buildStarter").disabled = !(state.canBuild && state.selected.length);
+  paintCostNote();
 }
 $("#buildConsent").addEventListener("change", updateStart);
 
