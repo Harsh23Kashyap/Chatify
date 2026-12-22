@@ -67,7 +67,10 @@ class Management:
   if kind=='smoke':
    questions=self.store.get_state(owner,'workspace-questions') if 'workspace-questions' in self.store.states(owner) else []
    if not questions:raise ValueError('Save test questions first')
-  else:questions=['Chatify connection check']
+  else:
+   # Show the app's own first example in the consent review, not a hidden probe.
+   examples=[str(q).strip() for q in (self.cfg.get('app',{}).get('examples') or []) if str(q).strip()]
+   questions=[examples[0]] if examples else ['Chatify connection check']
   from . import permissions
   selected=data.get('sources',[])
   if not isinstance(selected,list) or len(selected)>20 or any(s not in self.engine.connectors or not permissions.allowed(self.cfg,owner,s) for s in selected):raise ValueError('Choose configured sources')
