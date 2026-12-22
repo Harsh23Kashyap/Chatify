@@ -5,8 +5,8 @@
 # An app entry may instead give a url: its card links out and /<slug>/ redirects,
 # so nothing runs on the host key. Card look: icon, tags, accent.
 gallery:
-  title: Curiosity has many doors.
-  tagline: Chat apps built with Chatify, each grounded in its own sources. Pick one and start asking.
+  title: Chat apps that answer from their sources.
+  tagline: Each app below is grounded in its own sources. Pick one and start asking; every answer cites what it used.
   provider:
     type: openai
     model: gpt-4o-mini
