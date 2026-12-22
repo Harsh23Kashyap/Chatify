@@ -227,3 +227,4 @@ html body .common-nav .active::after{content:"";position:absolute;left:12px;righ
 .build-look-preview[data-mode="dark"]{background:#1f1b18;border-color:#3a332e}
 .build-look-preview[data-mode="dark"] .build-look-q,.build-look-preview[data-mode="dark"] .build-look-a{color:#f4ece5}
 .build-look-preview[data-mode="dark"] .build-look-meta{color:#b7a99d}
+.build-alt-note{color:var(--mut)}
