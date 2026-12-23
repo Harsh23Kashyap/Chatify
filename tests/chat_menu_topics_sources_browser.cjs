@@ -87,16 +87,38 @@ const longAnswer = {
   // More menu at short viewport: the menu item, not Related, receives the click.
   // Summary near the top of the thread viewport: the menu opens downward
   // over Related, as in the review repro at 1024x664.
+  // The answer can still be settling when this scroll runs, which leaves the
+  // summary lower than asked. Settle it first, then scroll as far as the thread
+  // allows and state the precondition this case needs: either the summary is at
+  // the top of the thread, or the thread is already at its end.
+  await p.waitForTimeout(1200);
   await p.evaluate(() => {
     const summary = document.querySelector('details.more summary');
     const t = document.querySelector('#thread');
     t.scrollTop += summary.getBoundingClientRect().top - t.getBoundingClientRect().top - 8;
   });
   await p.waitForTimeout(150);
+  const place = await p.evaluate(() => {
+    const t = document.querySelector('#thread');
+    const summary = document.querySelector('details.more summary');
+    return {
+      gap: Math.round(summary.getBoundingClientRect().top - t.getBoundingClientRect().top),
+      atEnd: Math.abs(t.scrollTop - (t.scrollHeight - t.clientHeight)) <= 1,
+    };
+  });
+  assert.ok(place.gap >= 0 && (place.gap <= 40 || place.atEnd),
+    'the More summary must sit at the top of the thread, or the thread must be scrolled to its end, got gap ' + place.gap + 'px, atEnd ' + place.atEnd);
   await p.locator('details.more summary').last().click();
   const pdf = p.locator('.more-box button', { hasText: 'PDF' }).last();
   await pdf.waitFor();
   await p.waitForTimeout(250);
+  // This is the review repro: the menu opens downward over Related. Say so, then
+  // bring the action into the menu the way a reader scrolls it before checking
+  // that the action itself takes the click.
+  assert.equal(await p.evaluate(() => document.querySelector('.more-box').dataset.placement), 'down',
+    'the menu should open downward over Related in this case');
+  await pdf.evaluate((node) => node.scrollIntoView({ block: 'nearest' }));
+  await p.waitForTimeout(100);
   const hit = await pdf.evaluate((node) => {
     const r = node.getBoundingClientRect();
     const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
