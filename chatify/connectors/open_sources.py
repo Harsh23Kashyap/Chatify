@@ -5,7 +5,7 @@ raises on network errors, which the pipeline reports as a source error without b
 Crossref asks polite users to send a contact address; set `mailto` on the source block to do that.
 OpenAlex keys come from the private store or OPENALEX_API_KEY. No key pauses searches.
 """
-import json, os, re, time, urllib.parse, urllib.request, urllib.error
+import html, json, os, re, time, urllib.parse, urllib.request, urllib.error
 from .base import Evidence
 
 UA = "chatify/1.0 (+https://github.com/Harsh23Kashyap/chatify)"
@@ -24,7 +24,17 @@ def _get(url, timeout=20):
 
 
 def _clean(t):
-    return " ".join(re.sub(r"<[^>]+>", " ", str(t or "")).split())
+    """Strip markup and decode entities.
+
+    Crossref returns JATS abstracts with escaped entities, often double-encoded ("&amp;gt;" for ">"), so a single
+    unescape leaves "&gt;" in the excerpt the reader sees. Decode, strip, then decode and strip again so tags
+    revealed by the first decode are removed too.
+    """
+    s = html.unescape(str(t or ""))
+    s = re.sub(r"<[^>]+>", " ", s)
+    s = html.unescape(s)
+    s = re.sub(r"<[^>]+>", " ", s)
+    return " ".join(s.split())
 
 
 class Wikipedia:
