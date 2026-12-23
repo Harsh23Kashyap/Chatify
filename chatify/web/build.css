@@ -232,3 +232,7 @@ html body .common-nav .active::after{content:"";position:absolute;left:12px;righ
 .build-look-preview[data-mode="dark"] .build-look-q,.build-look-preview[data-mode="dark"] .build-look-a{color:#f4ece5}
 .build-look-preview[data-mode="dark"] .build-look-meta{color:#b7a99d}
 .build-alt-note{color:var(--mut)}
+
+.build-rv-stage{margin:0 0 10px}
+.build-rv-stage .build-rv-row{margin-top:0}
+.build-rv-stage-help{margin:1px 0 0;max-width:60ch}
