@@ -35,7 +35,8 @@
  const draftNow=()=>JSON.stringify([...document.querySelectorAll('[data-workspace-field]')].map(n=>[n.dataset.workspaceField,n.value,n.checked]));
  let savedDraft=draftNow();
  const refreshDirty=()=>{const dirty=draftNow()!==savedDraft;document.querySelectorAll('.workspace-fields-dirty').forEach(n=>n.textContent=dirty?'Unsaved additional-field changes. Apply saves only the provider timeout among these fields; use Save source and additional fields for the rest, then restart this workspace.':'');if(dirty)status.textContent='Unsaved additional-field changes. Nothing in these fields is saved yet.';return dirty};
- document.addEventListener('input',e=>{if(e.target.matches?.('[data-workspace-field]'))refreshDirty()});
+
+ document.addEventListener('cc-sections-rebuilt',()=>{savedDraft=draftNow();refreshDirty()}); document.addEventListener('input',e=>{if(e.target.matches?.('[data-workspace-field]'))refreshDirty()});
  document.addEventListener('change',e=>{if(e.target.matches?.('[data-workspace-field]'))refreshDirty()});
  document.addEventListener('cc-workspace-saved',e=>{if(e.detail?.submittedDraft)savedDraft=e.detail.submittedDraft;refreshDirty()});
  const msg=document.querySelector('#msg');if(msg)new MutationObserver(()=>{if(!/Provider timeout saved/.test(msg.textContent||''))return;const rows=JSON.parse(savedDraft),input=document.querySelector('[data-workspace-field="provider.timeout"]');if(input){const row=rows.find(r=>r[0]==='provider.timeout');if(row)row[1]=input.value;savedDraft=JSON.stringify(rows)}api().then(latest=>{d.revision=latest.revision}).catch(()=>{});refreshDirty()}).observe(msg,{childList:true,characterData:true,subtree:true});

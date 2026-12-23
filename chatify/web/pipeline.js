@@ -190,7 +190,7 @@ async function init() {
 }
 document.addEventListener('cc-builder-saved',async()=>{
   const dirty=[...document.querySelectorAll('#sec-prompts [data-saved-editor-value],#sec-code [data-saved-editor-value]')].some(n=>n.value!==n.dataset.savedEditorValue)||[...document.querySelectorAll('#sec-code .helper-dirty')].some(n=>n.textContent.includes('Unsaved'));
-  if(!dirty){const active=focusSection;$('#sec-prompts')?.remove();$('#sec-code')?.remove();await init();window.CCSettingsFind?.openSection('sec-'+(active||'prompts'));return}
+  if(!dirty){const active=focusSection;$('#sec-prompts')?.remove();$('#sec-code')?.remove();await init();window.CCSettingsFind?.openSection('sec-'+(active||'prompts'));document.dispatchEvent(new Event('cc-sections-rebuilt'));return}
   for(const kind of ['prompts','code']){
     const section=$('#sec-'+kind);if(!section||section.querySelector('.saved-builder-editor-notice'))continue;
     const notice=el('div',{class:'saved-builder-editor-notice',role:'status'},el('p',{text:'Generated setup was saved. Your newer manual editor changes were kept. Reload Configuration to load the saved prompts and helpers; unsaved manual edits on this page will be lost.'}));
