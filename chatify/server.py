@@ -59,10 +59,13 @@ def _workspace_base(ws):
         base='http://127.0.0.1:%d' % port
     return base.rstrip('/')
 
-def workspace_check(loader,wid):
-    """Run a launched workspace's own source preflight (no model calls) over loopback."""
+def workspace_check(loader,wid,owner=None):
+    """Run a launched workspace's own source preflight (no model calls) over loopback.
+    Only the caller's own workspaces resolve: a shared-app visitor may check the
+    workspace they launched, and a workspace belonging to someone else answers
+    exactly as an unknown one does, so the reply cannot confirm it exists."""
     import urllib.request,urllib.parse,urllib.error
-    ws=next((w for w in loader.list() if w['id']==wid or w['id']==wid.rsplit('/',1)[-1] or w['url']==wid),None)
+    ws=next((w for w in loader.list(owner=owner) if w['id']==wid or w['id']==wid.rsplit('/',1)[-1] or w['url']==wid),None)
     if not ws:raise ValueError('Unknown workspace. Launch it again from the Review step.')
     if not ws['running']:raise ValueError('This workspace is not running anymore. Launch it again from the Review step.')
     base=_workspace_base(ws)
@@ -705,7 +708,7 @@ def make_handler(cfg, engine):
                         except Exception:pass
                     return self._send(200,{'revision':rev,'launch_ticket':launch_ticket,'restart_required':False,'message':('Your reviewed app is saved as your own build. Choose Use this app to start it as a separate workspace - the shared demo app stays unchanged. No helper code installed or executed.' if hosted else 'Reviewed configuration saved. Choose Use this app to start a separate workspace. Current chat stays unchanged. No helper code installed or executed.')})
                 if path.endswith('/workspace-check'):
-                    return self._send(200,workspace_check(loader,str(b.get('workspace',''))))
+                    return self._send(200,workspace_check(loader,str(b.get('workspace','')),owner=o))
                 raise ValueError('Unknown builder action')
             if path == '/api/settings/versions' and method == 'GET':
                 if not can_edit(self):raise PermissionError('Only the app owner can manage versions')
