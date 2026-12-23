@@ -68,6 +68,8 @@ const longAnswer = {
   await p.locator('#history-topics').click();
   const topicRows = p.locator('#list .item');
   await topicRows.first().waitFor();
+  // The list renders row by row; wait for all three stubbed topics before counting.
+  await p.waitForFunction(() => document.querySelectorAll('#list .item').length === 3, null, { timeout: 8000 }).catch(() => {});
   assert.equal(await topicRows.count(), 3);
 
   // Topics search: label follows the tab and the query filters topic rows.
@@ -151,12 +153,16 @@ const longAnswer = {
   await p.getByText('3 used for this answer', { exact: true }).waitFor();
   await topicRows.nth(1).click();
   await p.getByText('Unscoped answer', { exact: false }).first().waitFor();
+  // closeSources() plays a 160ms exit animation and clears the class when it finishes,
+  // so wait for the panel to close instead of sampling a single instant.
+  await p.waitForFunction(() => !document.querySelector('#app').classList.contains('src'), null, { timeout: 4000 }).catch(() => {});
   assert.equal(await p.evaluate(() => document.querySelector('#app').classList.contains('src')), false,
     'Sources panel should close on topic switch');
   await p.locator('.cite', { hasText: '[3]' }).last().click();
   await p.getByText('5 used for this answer', { exact: true }).waitFor();
   await topicRows.first().click();
   await p.getByText('Scoped answer', { exact: false }).first().waitFor();
+  await p.waitForFunction(() => !document.querySelector('#app').classList.contains('src'), null, { timeout: 4000 }).catch(() => {});
   assert.equal(await p.evaluate(() => document.querySelector('#app').classList.contains('src')), false,
     'Sources panel should close on topic switch back');
   await p.keyboard.press('Escape').catch(() => {});
