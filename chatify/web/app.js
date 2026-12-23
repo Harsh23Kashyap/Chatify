@@ -529,9 +529,11 @@ function positionAnswerMore(d){
   };
   const room={up:limitFor('up'),down:limitFor('down')};
   let dir=room.up>=need?'up':(room.down>=need?'down':(room.up>=room.down?'up':'down'));
-  // A menu capped by the space it has slices the action at its edge, and a sliced
-  // action cannot be clicked at its centre. Stop at the last whole action instead;
-  // the rest stay reachable by scrolling the menu.
+  // A menu capped by the space it has can cut an action so low that its centre is
+  // outside the menu, and a click there lands on whatever sits behind it. Cut the
+  // menu above an action only when its centre is out of reach; an action more than
+  // half in view keeps its own click and stays where it is. The rest are reachable
+  // by scrolling the menu.
   function fitToWholeActions(target){
     const bb=target.getBoundingClientRect();
     if(!(bb.height>0))return;
@@ -539,9 +541,9 @@ function positionAnswerMore(d){
     const first=kids[0]?kids[0].getBoundingClientRect().height:0;
     for(const k of kids){
       const r=k.getBoundingClientRect();
-      if(r.top>=bb.bottom-0.5)break;                 // starts below the cap: nothing sliced
-      if(r.bottom>bb.bottom+0.5){                    // sliced by the bottom edge
-        const trimmed=bb.height-(bb.bottom-r.top);
+      if(r.top>=bb.bottom-0.5)break;                 // starts below the cap: nothing cut
+      if(r.bottom>bb.bottom+0.5&&r.top+r.height/2>bb.bottom+0.5){
+        const trimmed=bb.height-(bb.bottom-r.top);   // the action's centre is out of reach
         if(trimmed>=first-0.5)target.style.maxHeight=trimmed+'px';
         break;
       }
