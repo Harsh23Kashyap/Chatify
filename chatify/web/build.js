@@ -32,6 +32,21 @@ const CONNECTORS = [
   { id: "http_json", name: "Custom JSON API", icon: "plug", what: "Any documented HTTP JSON API you point the app at.", why: "Connects a specific service you name, once you supply its endpoint.", kw: [], names: ["api", "json api"] }
 ];
 
+const NAMED_SOURCES = [
+  { name: "NASA", re: /\bNASA\b/ },
+  { name: "NOAA", re: /\bNOAA\b/ },
+  { name: "the WHO", re: /\bWHO\b/ },
+  { name: "the CDC", re: /\bCDC\b/ },
+  { name: "SEC EDGAR", re: /\bSEC\b|\bEDGAR\b/ },
+  { name: "the UN", re: /\bUnited Nations\b|\bUN\b/ },
+  { name: "the World Bank", re: /\bWorld Bank\b/ },
+  { name: "Cochrane", re: /\bCochrane\b/ },
+  { name: "ClinicalTrials.gov", re: /\bClinicalTrials\b/ },
+  { name: "Nature", re: /\bNature\b/ },
+  { name: "IEEE", re: /\bIEEE\b/ },
+  { name: "GitHub", re: /\bGitHub\b/ }
+];
+
 const STAGE_NAMES = { question_check: "Question check", standalone: "Follow-up rewrite", queries: "Search queries", relevance: "Relevance filter", answer: "Answer", faithfulness: "Support check", revise: "Revise against the sources", followups: "Follow-up suggestions", summary: "Conversation summary" };
 
 const state = { brief: "", selected: [], provider: null, model: "", canEdit: false, canBuild: false, providerOk: false, jobId: null, timer: null, running: false, currentYaml: "", currentSections: [], draftId: "", workspace: null, restoring: "" };
@@ -114,6 +129,13 @@ function paintSources() {
     wrap.append(card);
   });
   if (!state.selected.length) wrap.append(el("p", "build-note", "No sources selected. Pick from the catalog below, or go back and describe what your app should answer in more detail."));
+  const named = NAMED_SOURCES.filter(n => n.re.test(state.brief));
+  if (named.length) {
+    const note = el("p", "build-note build-named-source");
+    note.setAttribute("role", "note");
+    note.textContent = "You named " + named.map(n => n.name).join(" and ") + ". Chatify has no connector for that, so the suggestions above do not cover it and the build will not pretend they do. Add it below with + Custom JSON API if it publishes a JSON API, or with + Live web search to read its public pages (that needs a search-provider key after the build), or narrow the description so it does not promise a source you cannot supply.";
+    wrap.append(note);
+  }
   const cat = $("#sourceCatalog"); cat.replaceChildren();
   for (const c of CONNECTORS) {
     const b = el("button", "build-cat", "+ " + c.name); b.type = "button"; b.setAttribute("role", "listitem");
@@ -193,9 +215,17 @@ $("#buildModelKeySave").addEventListener("click", async () => {
   } catch (e) { note.textContent = "Could not confirm the key was saved: " + e.message + ". No build was started. Recheck before trying again."; }
   finally { button.disabled = false; input.disabled = false; }
 });
+const PROVIDER_NAMES = { openai: "OpenAI", anthropic: "Anthropic", google: "Google", ollama: "Ollama on this machine", openai_compatible: "your OpenAI-compatible endpoint", mock: "the offline Demo" };
+function paintCostNote() {
+  const note = $("#buildCostNote"); if (!note) return;
+  if (!state.providerOk) { note.hidden = true; note.textContent = ""; return; }
+  note.hidden = false;
+  note.textContent = "Build requests go to " + state.model + " (" + (PROVIDER_NAMES[state.provider] || state.provider) + "). A full build makes several requests; the progress screen counts them as they happen. Chatify has no price list for your provider, so check its pricing before you confirm.";
+}
 function updateStart() {
   $("#buildStart").disabled = !(state.providerOk && $("#buildConsent").checked);
   $("#buildStarter").disabled = !(state.canBuild && state.selected.length);
+  paintCostNote();
 }
 $("#buildConsent").addEventListener("change", updateStart);
 
@@ -314,6 +344,14 @@ function titleFromBrief(b) {
   t = cutWords(t, 48);
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+function topicFromBrief(b) {
+  let t = String(b || "").split(/[.!?\n]/)[0].trim().replace(/^(a|an|the)\s+/i, "");
+  t = t.replace(/^(research\s+)?(assistant|helper|coach|buddy|tool|app|guide|bot)\s+(for|that|to|which|about)\s+/i, "");
+  t = t.split(/,|:| - | \(/)[0].trim().replace(/\s+(cited|grounded)\s+.*$/i, "");
+  // Only a plain subject reads well inside "What do these sources say about ...".
+  if (/\b(me|my|we|our|you|your)\b/i.test(t) || /^(quizz|help|answer|explain|check|track|give|show|write|find|build|summar|tell)/i.test(t)) return "";
+  return cutWords(t, 60);
+}
 function sourceBlocks(selected) {
   const out = [], skipped = [];
   for (const id of selected) {
@@ -344,12 +382,12 @@ function starterConfig() {
       }
     };
   } else {
-    const title = titleFromBrief(state.brief);
+    const title = titleFromBrief(state.brief), topic = topicFromBrief(state.brief);
     cfg = {
       schema_version: 1,
       app: {
         id: slugify(title), title, tagline: cutWords(state.brief, 140),
-        examples: ["Summarize the strongest recent evidence on my topic", "What do the sources say about a question I have?", "Which sources do you use, and how current are they?"],
+        examples: topic ? ["What do these sources say about " + topic + "?", "Summarize the key points about " + topic, "Which sources do you use, and how current are they?"] : ["What do these sources say about my question?", "Summarize the key points from these sources", "Which sources do you use, and how current are they?"],
         footer: "Answers are grounded in the listed sources.", theme: "light"
       },
       provider, sources: src.out,
@@ -418,6 +456,7 @@ async function openReview() {
   const how = rvCard("How it answers");
   const pp = cfg.pipeline_prompts;
   if (pp && pp.on) {
+    how.append(el("p", "build-rv-muted", "Each step below is part of how one answer is put together. Turned off, that step is skipped; none of them change which sources the app can use."));
     Object.keys(STAGE_NAMES).forEach(k => {
       const on = pp.on[k] !== false;
       const r = el("div", "build-rv-row");
@@ -428,7 +467,14 @@ async function openReview() {
   } else {
     how.append(el("p", "build-rv-muted", "The nine answer steps run with this app's current wording. Change any of them after the app starts - every change is versioned."));
   }
-  if (cfg.prompt && cfg.prompt.system) how.append(el("p", "build-rv-muted", "Main instruction: “" + (cfg.prompt.system.length > 220 ? cfg.prompt.system.slice(0, 217) + "…" : cfg.prompt.system) + "”"));
+  if (cfg.prompt && cfg.prompt.system) {
+    const full = String(cfg.prompt.system);
+    if (full.length > 220) {
+      const d = el("details", "build-rv-instruction");
+      d.append(el("summary", null, "Main instruction"), el("p", "build-rv-instruction-text", full));
+      how.append(d);
+    } else how.append(el("p", "build-rv-muted", "Main instruction: “" + full + "”"));
+  }
   body.append(how);
 
   const look = rvCard("How it looks");
@@ -442,6 +488,17 @@ async function openReview() {
     if (colors.accent) { const sw = el("span", "build-swatch"); sw.style.background = colors.accent; s.append(sw); }
     s.append(document.createTextNode(mode + (colors.accent ? " · accent " + colors.accent : "") + (ap.font ? " · " + ap.font : "")));
     r.append(s); look.append(r);
+    const sample = el("div", "build-look-preview");
+    sample.dataset.mode = mode;
+    if (colors.accent) sample.style.setProperty("--sample-accent", colors.accent);
+    if (colors.bg) sample.style.setProperty("--sample-bg", colors.bg);
+    if (ap.font) sample.style.setProperty("--sample-font", String(ap.font).replaceAll("_", " "));
+    const sampleQuestion = (cfg.app && cfg.app.examples && cfg.app.examples[0]) || "What does the evidence say about this?";
+    const ask = el("p", "build-look-q", sampleQuestion);
+    const answer = el("p", "build-look-a", "Answers show the passages they came from, so you can check them before you rely on them.");
+    const meta = el("p", "build-look-meta", "Sample only. This is the app's theme, not an answer.");
+    sample.append(ask, answer, meta);
+    look.append(sample);
   } else {
     look.append(el("p", "build-rv-muted", "Keeps this app's current look. Change colors, fonts and motion in Configuration after the app starts."));
   }

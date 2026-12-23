@@ -321,6 +321,31 @@ class DraftJSONRepairTests(unittest.TestCase):
   self.assertIsNone(buildjobs.parse_draft_json('{"light":'))
   self.assertEqual(buildjobs.parse_draft_json('{"brief":"only"}'),{'brief':'only'})
 
+class LandingIdentityTests(unittest.TestCase):
+ def test_landing_title_matches_reviewed_app_title(self):
+  class Split(Fixture):
+   def complete(self,m):
+    out=super().complete(m)
+    try:data=json.loads(out)
+    except ValueError:return out
+    if isinstance(data,dict):
+     if data.get('title')=='Garden Field Guide':data['title']='Solar System Guide'
+     if 'txt_title' in data:data['txt_title']='Solar System Explorer'
+    return json.dumps(data)
+  jobs=buildjobs.BuildJobs();data=jobs.start('owner',Split(),schema.DEFAULTS,{'brief':'Garden advice'})
+  for _ in range(500):
+   data=jobs.view('owner',data['id'])
+   if data['state']!='running':break
+   time.sleep(.01)
+  self.assertEqual(data['state'],'done',data)
+  raw=yaml.safe_load(data['yaml'])
+  self.assertEqual(raw['app']['title'],'Solar System Guide')
+  self.assertEqual(raw['appearance']['txt_title'],'Solar System Guide')
+ def test_long_title_keeps_drafted_landing_heading(self):
+  self.assertEqual(buildjobs.landing_title('A'*70,'Short heading'),'Short heading')
+  self.assertEqual(buildjobs.landing_title('Solar System Guide','Solar System Explorer'),'Solar System Guide')
+  self.assertEqual(buildjobs.landing_title('','Heading'),'Heading')
+
 class BrandingRetryTests(unittest.TestCase):
  def test_final_branding_redrafts_identity_only(self):
   from unittest.mock import patch

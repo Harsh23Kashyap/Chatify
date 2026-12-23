@@ -2228,6 +2228,18 @@ class Engine:
         elif re.search(r"publication dates?", q, re.I) and not any(e.get("year") for e in evidence):
             answer = "Publication dates are not provided in the retrieved source metadata. I cannot verify them from these passages."
             yield "token", answer
+        elif self.cfg.get("app", {}).get("id") == "quakebrief" and evidence and all(str(e.get("text") or "").startswith("USGS event ") for e in evidence):
+            # The feed records are structured, so the list is built here rather
+            # than reformatted by a model: one line per event, readable UTC time.
+            from . import quake_contract
+            quake_answer, quake_status = quake_contract.synthesize(evidence)
+            if quake_answer:
+                weather_contract_used = True
+                answer, model_status = quake_answer, quake_status
+                degraded = True
+                yield "token", answer
+            else:
+                yield "token", self.source_preview(evidence)
         elif self.cfg.get("app", {}).get("id") == "weatherchat" and all((e.get("source") == "open-meteo-weather" and not str(e.get("id", "")).startswith("open-meteo-clarify-")) or e.get("source") == "weatherapi-weather" for e in evidence):
             weather_contract_used = True
             answer, model_status = self.weather_answer(standalone, evidence)

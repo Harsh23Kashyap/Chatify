@@ -10,6 +10,21 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "${{ matrix.python }}"}
       - run: pip install -r requirements.txt
-      - run: python -m unittest discover -s tests -v
+      - name: Run the unit suite
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests -v 2>&1 | tee /tmp/chatify-unittest.log
+      - name: Annotate the failing tests
+        if: failure()
+        run: |
+          test -f /tmp/chatify-unittest.log || exit 0
+          python - <<'PY'
+          import re
+          lines = open('/tmp/chatify-unittest.log', errors='replace').read().splitlines()
+          for line in lines:
+              match = re.match(r'^(FAIL|ERROR): (\S+)', line)
+              if match:
+                  print('::error title=Python test ' + match.group(1) + '::' + line.replace('%', '%25')[:900])
+          PY
       - run: for a in apps/*/app.yaml; do python -m chatify validate $a; done
       - run: python -m chatify validate apps/gallery.yaml

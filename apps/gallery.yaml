@@ -5,8 +5,8 @@
 # An app entry may instead give a url: its card links out and /<slug>/ redirects,
 # so nothing runs on the host key. Card look: icon, tags, accent.
 gallery:
-  title: Curiosity has many doors.
-  tagline: Chat apps built with Chatify, each grounded in its own sources. Pick one and start asking.
+  title: Chat apps that answer from their sources.
+  tagline: Each app below is grounded in its own sources. Pick one and start asking; every answer cites what it used.
   provider:
     type: openai
     model: gpt-4o-mini
@@ -24,7 +24,7 @@ gallery:
     - slug: dietchat
       url: https://dietchat.org
       title: DietChat
-      tagline: Evidence-based answers on diet and nutrition, cited from PubMed.
+      tagline: Evidence-based answers on diet and nutrition, with citations to PubMed.
       accent: '#30a46c'
       icon: leaf
       tags: [Nutrition, PubMed-cited]
@@ -53,7 +53,7 @@ gallery:
     - dir: recipechat
       slug: recipechat
       title: RecipeChat
-      tagline: Ask about any dish - recipes with ingredients and method, taste profiles, and nutrition per 100g, all cited from open food data.
+      tagline: Ask about any dish - recipes with ingredients and method, taste profiles, and nutrition per 100g, all citing open food data.
       accent: '#c1440e'
       icon: bowl
       tags: [Recipes, Nutrition]
@@ -70,16 +70,16 @@ gallery:
     - dir: weatherchat
       slug: weatherchat
       title: WeatherChat
-      tagline: Current conditions and a 3-day daily forecast from WeatherAPI.com, with cited times and places.
+      tagline: Current conditions and a 3-day forecast from WeatherAPI.com, with cited times and places.
       accent: '#0f7db8'
-      icon: planet
+      icon: cloud
       tags: [Weather, WeatherAPI]
     - dir: quakebrief
       slug: quakebrief
       title: QuakeBrief
       tagline: Recent M4.5+ USGS event records with cited UTC times. Not alerts or safety advice.
       accent: '#b34329'
-      icon: signal
+      icon: quake
       tags: [USGS, Past-day records]
     - dir: paper-trail
       slug: paper-trail
@@ -87,5 +87,5 @@ gallery:
       title: Paper Trail - preview
       tagline: Discover scholarly paper metadata from Crossref and arXiv. Preview only; paid answers are disabled pending a verified spending limit.
       accent: '#B94735'
-      icon: signal
+      icon: paper
       tags: [Research metadata, Preview only]
