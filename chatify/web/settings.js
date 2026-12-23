@@ -908,8 +908,8 @@ async function loadBudget(preserveEdits=false) {
   if(!preserveEdits)$("#budgetSpend").value = limits.spend_cap_usd === null ? "" : limits.spend_cap_usd; budgetVisuals();
   const q=data.used.question||0,m=data.used.model||0;
   $("#budgetStatus").replaceChildren(el("div",{class:"status-card"},el("b",{text:"Today's usage"}),
-    el("div",{class:"status-stats"},el("span",{text:q+" "+(q===1?"question":"questions")}),el("span",{text:m+" "+(m===1?"model call":"model calls")})),
-    el("small",{text:"One question can use several model calls for search, the answer and checks. Failed attempts count. These counts are local, not a provider invoice."}),
+    el("div",{class:"status-stats"},el("span",{text:q+" "+(q===1?"question asked":"questions asked")}),el("span",{text:m+" "+(m===1?"model call attempted":"model calls attempted")})),
+    el("small",{text:"A question counts once when it is accepted, whatever the answer does. A model call counts once each time the app asks the model, for every stage that calls it (rewrite, answer, checks, related questions); a call that fails still counts. These counts are local, not a provider invoice."}),
     el("small",{text:"Usage day: "+data.day+" · Resets at midnight UTC"}),el("details",{},el("summary",{text:"How dollar limits work"}),el("p",{text:data.spend_note}))));return preserveEdits;
 }
 // A saved message must not sit over a field the reader has since changed: an
