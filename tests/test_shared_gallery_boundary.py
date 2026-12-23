@@ -115,6 +115,26 @@ class SharedBoundary(unittest.TestCase):
   for method in ['GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS']:
    self.assertFalse(shared_access.allowed('/api/new-admin-method',method))
   for p in shared_access.VISITOR_POSTS:self.assertTrue(shared_access.allowed(p,'POST'));self.assertFalse(shared_access.allowed(p,'DELETE'))
+ def test_workspace_check_runs_only_for_the_callers_own_workspace(self):
+  class Alive:
+   def poll(self): return None
+  loader=self.engine.nerd_loader
+  loader.workspaces['ws-a']={'title':'Visitor A app','url':'http://127.0.0.1:9','owner':'visitor:'+'a'*32,'process':Alive()}
+  # The visitor who launched it gets past the shared gate and reaches the check;
+  # the closed loopback port is what stops it, not the read-only boundary.
+  status,body,_=self.call('/api/settings/build/workspace-check',{'workspace':'ws-a'},cookie='a'*32)
+  message=json.loads(body).get('error','')
+  self.assertNotEqual(status,403)
+  self.assertNotIn('read-only',message)
+  self.assertIn('not answering',message)
+  # Another visitor naming the same workspace is refused as unknown, and the
+  # reply does not confirm that the workspace exists.
+  status,body,_=self.call('/api/settings/build/workspace-check',{'workspace':'ws-a'},cookie='b'*32)
+  message=json.loads(body).get('error','')
+  self.assertIn(status,(400,403))
+  self.assertIn('Unknown workspace',message)
+  self.assertNotIn('Visitor A app',body.decode())
+
 class ImportedProxyPreserved(unittest.TestCase):
  def test_preexisting_owner_bound_child_not_marked_shared(self):
   from chatify import server, nerdload
