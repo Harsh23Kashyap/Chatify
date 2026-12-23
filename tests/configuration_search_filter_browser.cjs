@@ -25,4 +25,11 @@ assert.ok(await p.locator('#settingsFindResults').isHidden(),'clear hides result
 await p.locator('#settingsFind').fill('qqqqzzzz');
 await p.waitForFunction(()=>document.querySelector('#settingsFindResults').dataset.resultState==='empty');
 assert.match(await p.locator('#settingsFindStatus').innerText(),/No matching setting/,'empty result announced');
+await p.locator('#settingsFind').fill('welcome');
+await p.waitForFunction(()=>document.querySelector('#settingsFindResults').dataset.resultState==='matches');
+assert.equal((await p.locator('#settingsFindResults button').first().innerText()).split('\n')[0].trim(),'Welcome line','an exact label ranks first');
+await p.locator('#settingsFind').fill('budget');
+await p.waitForFunction(()=>document.querySelector('#settingsFindResults').dataset.resultState==='matches');
+const labels=await p.locator('#settingsFindResults button').evaluateAll(bs=>bs.map(b=>b.childNodes[0].textContent.trim()));
+for(const name of ['Questions per day, whole app','Questions per user per day','Model calls per day'])assert.ok(labels.includes(name),'budget results name the field: '+name);
 await b.close();console.log('PASS settings search: ranked matches open their section with announcements, clear resets, empty queries are reported')})().catch(e=>{console.error(e);process.exit(1)});

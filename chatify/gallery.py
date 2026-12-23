@@ -45,6 +45,9 @@ ICONS = {
     "planet": '<circle cx="12" cy="12" r="5.2"/><path class="sway" d="M4.5 15.5c-1.6.8-2.5 1.7-2 2.5 1 1.6 6.5.8 12-1.8s8.6-6.2 7.7-7.8c-.4-.8-2-.7-4-.2"/><circle class="bob" cx="18.6" cy="5.6" r="1" fill="currentColor" stroke="none"/><circle class="bob" cx="5" cy="5.4" r=".8" fill="currentColor" stroke="none"/>',
     "bowl": '<path d="M4 12.5h16a8 8 0 0 1-6.4 7.6l.4 1.4H10l.4-1.4A8 8 0 0 1 4 12.5z"/><path d="M6.8 12.5a8.5 8.5 0 0 0 3.2 4.9" opacity=".45"/><g class="sway"><path d="M9.5 9.5c-.8-1 .8-1.8 0-3M12.5 9.5c-.8-1 .8-1.8 0-3M15.5 9.5c-.8-1 .8-1.8 0-3"/></g>',
     "dove": '<g class="sway"><path d="M4 15.5c2.5 0 4-1 5-2.5.5-4 3-6.5 6-7l1.5 2 2 .5-1.5 1.5c.5 3.5-1.5 6.5-5 7.5H7l-3 2z"/><path d="M9 13c1-3 3-4.5 5.5-5" opacity=".45"/></g><circle cx="14.2" cy="7.6" r=".8" fill="currentColor" stroke="none"/>',
+    "cloud": '<path d="M7 17.2h9.4a3.4 3.4 0 0 0 .5-6.8 5 5 0 0 0-9.6 1.1A3.2 3.2 0 0 0 7 17.2z"/><g class="bob"><path d="M9.6 20v1.4M12.6 20v1.4M15.6 20v1.4"/></g>',
+    "quake": '<path class="draw" d="M3 12h3.1l1.7-4.4 2.7 9 2.1-5.8 1.7 3.2H21"/><circle cx="6.1" cy="12" r=".9" fill="currentColor" stroke="none"/>',
+    "paper": '<path d="M7 3.6h6.8l4.2 4.2v12.6H7z"/><path d="M13.8 3.6v4.2H18"/><g class="draw" opacity=".6"><path d="M9.6 12h5.8M9.6 15h5.8M9.6 18h3.6"/></g>',
     "spark": '<path class="bob" d="M12 3.5 13.8 9 19.5 12 13.8 14.5 12 20.5 10.2 14.5 4.5 12 10.2 9z"/>',
 }
 

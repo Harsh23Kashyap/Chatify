@@ -2,7 +2,7 @@
 app:
   id: dietchat
   title: DietChat
-  tagline: Evidence-based answers on diet and nutrition, cited from PubMed.
+  tagline: Evidence-based answers on diet and nutrition, with citations to PubMed.
   accent: "#30a46c"
   examples:
     - Does intermittent fasting improve insulin sensitivity?

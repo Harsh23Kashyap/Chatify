@@ -59,6 +59,19 @@ jobs:
             grep -E '^CASE .* FAIL' /tmp/chatify-suite.log || echo 'no failing case recorded'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Annotate the failing cases for this shard
+        if: failure()
+        run: |
+          test -f /tmp/chatify-suite.log || exit 0
+          python - <<'PY'
+          import re
+          lines = open('/tmp/chatify-suite.log', errors='replace').read().splitlines()
+          for index, line in enumerate(lines):
+              if re.match(r'^CASE .* FAIL', line):
+                  detail = ' | '.join(part.strip() for part in lines[index + 1:index + 6] if part.strip())
+                  message = (line + ': ' + detail).replace('%', '%25').replace('\r', '%0D')
+                  print('::error title=Offline browser case::' + message)
+          PY
       - name: Upload the case log for this shard
         if: always()
         uses: actions/upload-artifact@v4
