@@ -260,8 +260,6 @@ async function states() {
 const C = (k, label, help) => ({ key: k, label, help, type: "color", colors: true });
 const SECTIONS = [
   { id: "wording", icon: "Aa", tone: "green", title: "Wording", sub: "The words people read", help: "Leave a box empty to keep the default text from the app file.", fields: [
-    { key: "logo_watermark", label: "Subtle logo watermark", help: "Optional background mark. It does not cover chat text and can be turned off.", type: "toggle" },
-    { key: "logo", label: "Logo", help: "Optional. Choose a picture; it blends into the page.", type: "logo" },
     { key: "txt_title", label: "App name", help: "Shown in the top bar, the welcome screen and the browser tab.", type: "text", ph: "Blank uses the app default" },
     { key: "txt_tagline", label: "Welcome line", help: "The sentence under the name on an empty chat.", type: "text", ph: "Blank uses the app default" },
     { key: "txt_examples", label: "Example questions", help: "One per line (up to 8). They appear as buttons on an empty chat.", type: "area", ph: "What is the source for this claim?\nWhich sources disagree, and why?" },
@@ -270,6 +268,10 @@ const SECTIONS = [
     { key: "txt_disclaimer", label: "Small line under the box (right)", help: "For example a disclaimer.", type: "text" },
     { key: "txt_sidebar", label: "Sidebar heading", help: "The title above your chat list.", type: "text", ph: "Conversations" },
     { key: "txt_footer", label: "Sidebar footer note", help: "Text at the bottom of the sidebar.", type: "text" } ] },
+  { id: "branding", icon: "\u25A3", tone: "blue", title: "Logo and imagery", sub: "Branding, not wording", help: "The logo and its watermark are pictures, not text. The logo blends into the page, and both can be turned off.", fields: [
+    { key: "logo_watermark", label: "Subtle logo watermark", help: "Optional background mark. It does not cover chat text and can be turned off.", type: "toggle" },
+    { key: "logo", label: "Logo", help: "Optional. Choose a picture; it blends into the page.", type: "logo" },
+  ] },
   { id: "colors", icon: "\u25D0", tone: "blue", title: "Colors", sub: "Every color, for light and dark", help: "Pick which set you are editing with the Light / Dark switch. The mode setting decides which set people see.", modeTabs: true, fields: [
     { key: "mode", label: "Which set to show", help: "Light, dark, or follow the person's device. Visitors can still flip it with the sun/moon button.", type: "select" },
     C("brand", "Main color", "Titles, your messages, buttons and links."),
