@@ -492,7 +492,16 @@ function answerMoreBand(d){
 function closeAnswerMore(d){
   const box=d.querySelector('.more-box');if(!box)return;
   if(box.matches(':popover-open')){try{box.hidePopover()}catch(e){}}
+  // Opening in the flow of the answer scrolls the thread to reveal the menu, and
+  // closing it shrinks the answer again. Put the reader back where they were,
+  // unless they have scrolled somewhere else since, so the related questions
+  // under the answer are in view again once the menu closes.
+  const thread=d.closest('.thread'),restore=d._moreRestore,opened=box.getBoundingClientRect().height||0;
+  delete d._moreRestore;
   box.style.cssText='';box.classList.remove('inline');
+  if(thread&&restore)requestAnimationFrame(()=>{
+    if(Math.abs(thread.scrollTop-restore.post)<=opened+40)thread.scrollTop=restore.pre;
+  });
 }
 function positionAnswerMore(d){
   if(!d.open){closeAnswerMore(d);return;}
@@ -520,15 +529,35 @@ function positionAnswerMore(d){
   };
   const room={up:limitFor('up'),down:limitFor('down')};
   let dir=room.up>=need?'up':(room.down>=need?'down':(room.up>=room.down?'up':'down'));
+  // A menu capped by the space it has slices the action at its edge, and a sliced
+  // action cannot be clicked at its centre. Stop at the last whole action instead;
+  // the rest stay reachable by scrolling the menu.
+  function fitToWholeActions(target){
+    const bb=target.getBoundingClientRect();
+    if(!(bb.height>0))return;
+    const kids=[...target.children].filter(k=>k.getBoundingClientRect().height);
+    const first=kids[0]?kids[0].getBoundingClientRect().height:0;
+    for(const k of kids){
+      const r=k.getBoundingClientRect();
+      if(r.top>=bb.bottom-0.5)break;                 // starts below the cap: nothing sliced
+      if(r.bottom>bb.bottom+0.5){                    // sliced by the bottom edge
+        const trimmed=bb.height-(bb.bottom-r.top);
+        if(trimmed>=first-0.5)target.style.maxHeight=trimmed+'px';
+        break;
+      }
+    }
+  }
   if(room[dir]<96){
     // No usable room on either side: open in the flow of the answer, where it
     // pushes the recovery links down instead of covering them, and scroll the
     // whole menu into the band the reader can see.
     box.dataset.placement='inline';
     box.classList.add('inline');box.style.cssText='';box.style.maxHeight=(band.bottom-band.top-16)+'px';box.style.overflowY='auto';box.style.boxSizing='border-box';
-    requestAnimationFrame(()=>{if(!d.open)return;const bb=box.getBoundingClientRect();
+    requestAnimationFrame(()=>{if(!d.open||box.dataset.placement!=='inline')return;fitToWholeActions(box);const bb=box.getBoundingClientRect();
+      const pre=thread.scrollTop;
       if(bb.top<band.top)thread.scrollTop-=Math.ceil(band.top-bb.top)+8;
-      else if(bb.bottom>band.bottom)thread.scrollTop+=Math.ceil(bb.bottom-band.bottom)+8;});
+      else if(bb.bottom>band.bottom)thread.scrollTop+=Math.ceil(bb.bottom-band.bottom)+8;
+      if(thread.scrollTop!==pre)d._moreRestore={pre:(d._moreRestore?d._moreRestore.pre:pre),post:thread.scrollTop};});
     return;
   }
   if(typeof box.showPopover==='function'){
@@ -545,12 +574,17 @@ function positionAnswerMore(d){
     right:'auto',bottom:'auto',zIndex:'9999'});
   // A menu that opens upward should keep its first item under the trigger.
   if(dir==='up'&&box.scrollHeight>height)box.scrollTop=0;
+  fitToWholeActions(box);
+  setTimeout(()=>{if(d.open)fitToWholeActions(box);},240);
 }
 window.addEventListener('resize',()=>document.querySelectorAll('.more[open]').forEach(positionAnswerMore));
 document.addEventListener('click',e=>{document.querySelectorAll('.more[open]').forEach(d=>{if(!d.contains(e.target))d.open=false})});
 document.addEventListener('focusout',e=>{const d=e.target.closest?.('.more[open]');if(d&&e.relatedTarget&&!d.contains(e.relatedTarget))d.open=false});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const d=document.querySelector('.more[open]');if(!d)return;e.preventDefault();e.stopImmediatePropagation();d.open=false;d.querySelector('summary')?.focus()});
-document.addEventListener('scroll',e=>{if(e.target.classList?.contains('thread'))e.target.querySelectorAll('.more[open]').forEach(positionAnswerMore)},true);
+document.addEventListener('scroll',e=>{if(!e.target.classList?.contains('thread'))return;
+  // A menu in the flow of the answer moves with the text it belongs to, and
+  // re-measuring it on every scroll only makes the thread chase its own layout.
+  e.target.querySelectorAll('.more[open]').forEach(d=>{const box=d.querySelector('.more-box');if(box&&box.dataset.placement==='inline')return;positionAnswerMore(d)})},true);
 async function branchQuestion(t) {
   if (S.busy) return toast("Wait for the current answer or stop it first");
   const question = await CCDialog.prompt("Edit this question. A new branch keeps earlier context and leaves the original unchanged.", t.question, {title:"Edit + branch", multiline:true, okText:"Branch"});
