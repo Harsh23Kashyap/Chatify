@@ -1095,9 +1095,11 @@ def make_handler(cfg, engine):
             if path == "/api/delete-upload":
                 store.delete_upload(o, b.get("upload")); engine._cache.clear(); return self._send(200, {"ok": True})
             if path == "/api/topics":
-                # Topics with no saved turn are leftovers of stopped first
-                # questions; listing them opens an empty conversation.
-                return self._send(200, [dict(t,summary="") if permissions.restricted(cfg) else t for t in store.topics(o) if t.get("turns")])
+                # A topic with no saved turn is a leftover of a stopped first question,
+                # and listing it opens an empty conversation. The exception is a topic
+                # whose only chat was just deleted: it stays listed inside the undo
+                # window so the deletion is visible and reversible, then drops out.
+                return self._send(200, [dict(t,summary="") if permissions.restricted(cfg) else t for t in store.topics(o) if t.get("turns") or t.get("recoverable")])
             if path == "/api/topic-turns":
                 return self._send(200, turn_scopes(o, store.topic_turns(o, qs.get("topic", ""))))
             if path == "/api/rename-topic":
