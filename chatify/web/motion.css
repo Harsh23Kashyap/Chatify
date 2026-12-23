@@ -541,7 +541,10 @@ html .side .list .item,html .side .list .item.on,html .side .list .item:focus-wi
 html .side .list .item .t,html .side .list .item.on .t,html .side .list .item:hover .t,html .side .list .item:focus-within .t{display:block;grid-column:1/-1;grid-row:1;width:100%;max-width:100%;min-width:0;height:20px;max-height:20px;line-height:20px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0;box-sizing:border-box}
 html .side .list .item:has(.pinned) .t{padding-right:24px;max-width:100%}
 html .side .list .item .acts,html .side .list .item.on .acts,html .side .list .item:has(.tm) .acts,html .side .list .item:hover .acts,html .side .list .item:focus-within .acts{display:flex;position:static;translate:none;grid-column:2;grid-row:2;align-self:center;justify-self:end;gap:0;opacity:1;visibility:visible;pointer-events:auto}
-html .side .list .item .acts button{display:inline-flex;min-width:36px!important;min-height:36px!important;width:36px;height:36px;padding:0}
+html .side .list .item .acts button{display:inline-flex;min-width:36px!important;min-height:36px!important;width:36px;height:36px;padding:0;position:relative}
+/* The row is 36px tall on desktop, so the icon keeps its size and the touch target grows to 44px around it
+   without covering the row's centre, which is what the old three-button row did. */
+html .side .list .item .acts button::after{content:'';position:absolute;inset:-4px;border-radius:10px}
 html .side .list .item .tm,html .side .list .item.on .tm,html .side .list .item:has(.tm) .tm,html .side .list .item:hover .tm,html .side .list .item:focus-within .tm{display:block;position:static;grid-column:1;grid-row:2;align-self:center;visibility:visible;min-width:0;margin:0;padding:0;font-size:11px;line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
 html .side .list .item .pinned,html .side .list .item:has(.tm) .pinned,html .side .list .item:hover .pinned,html .side .list .item:focus-within .pinned{display:block;position:absolute;right:10px;top:9px;translate:none;visibility:visible}
 html .side .list .item:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
