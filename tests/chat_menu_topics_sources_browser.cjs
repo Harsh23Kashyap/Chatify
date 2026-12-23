@@ -68,6 +68,8 @@ const longAnswer = {
   await p.locator('#history-topics').click();
   const topicRows = p.locator('#list .item');
   await topicRows.first().waitFor();
+  // The list renders row by row; wait for all three stubbed topics before counting.
+  await p.waitForFunction(() => document.querySelectorAll('#list .item').length === 3, null, { timeout: 8000 }).catch(() => {});
   assert.equal(await topicRows.count(), 3);
 
   // Topics search: label follows the tab and the query filters topic rows.
