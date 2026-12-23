@@ -1115,7 +1115,7 @@ function updateModelBadge() {
   let bar = $("#keyBar");
   if (noKey && !bar) {
     bar = el("div", { id: "keyBar", class: "key-bar", role: "note" },
-      el("span", { text: "No API key is available in this session. New requests cannot use this AI provider. Saved answers keep their original status. " }),
+      el("span", { text: "No API key is available in this session. New requests cannot use this AI provider. New answers use only the saved sources, not the AI model, until a key is added. Saved answers keep their original status. " }),
       el("a", { href: (window.CC_APP_BASE || "") + "/settings.html#sec-model", text: "Add a key in Configuration" }));
     const main = document.querySelector("main") || document.body;
     main.prepend(bar);
