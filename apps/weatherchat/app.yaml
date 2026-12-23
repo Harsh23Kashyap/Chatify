@@ -13,7 +13,7 @@ app:
   tagline: Live weather for any place you name, with the source cited.
   accent: '#0f7db8'
   accent2: '#ffd166'
-  footer: Weather data by WeatherAPI.com. Current conditions and a 3-day daily forecast.
+  footer: Weather data by WeatherAPI.com. Current conditions and a 3-day forecast.
     Forecasts are predictions, not guarantees.
   examples:
   - What is the weather in Bangalore right now?
@@ -34,7 +34,7 @@ provider:
 sources:
 - id: weatherapi-weather
   type: python
-  label: WeatherAPI current conditions and 3-day daily forecast
+  label: WeatherAPI current conditions and 3-day forecast
   entry: weatherapi_sources:weatherapi
   api_key_env: WEATHERAPI_API_KEY
   weight: 1.0
@@ -58,7 +58,7 @@ prompt:
     a place note listing other places with the same name, say which one you used and name the others, citing that item. If the evidence says the place name matches several places and lists candidates, present those candidates and do not report any weather.'
   style:
     quick: Answer in 2 to 3 sentences with citations.
-    standard: Give the direct answer first, then the key numbers (current conditions or the relevant forecast days) with citations.
+    standard: Give the direct answer first, then the key numbers (current conditions or the relevant forecast days) with citations. Name the place and the retrieval time once at the top; do not repeat the place name, local time or retrieval time on every line.
     deep: Give a structured answer - current conditions, today, tomorrow and the next 3 days as relevant - with times, units
       and citations.
   answer_note: Weather data by WeatherAPI.com. Only current conditions and 3 daily forecast days are supported, not a 7-day or hourly answer. Sources can be cached for up to 15 minutes; each source shows its Retrieved time; conditions change, so re-ask for the latest.

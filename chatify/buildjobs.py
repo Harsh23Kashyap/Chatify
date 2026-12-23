@@ -88,6 +88,17 @@ EST_IN_USD_PER_MTOK=5.0
 EST_OUT_USD_PER_MTOK=25.0
 MAX_PART_ATTEMPTS=8
 CHEAP_MODEL={'openai':'gpt-6-luna'}
+def landing_title(title, heading):
+ """The name the app shows must be the name the user reviewed. txt_title overrides
+ the app title on the rendered page, so a separately drafted heading would make
+ the running app announce a different name. Keep the reviewed name and leave the
+ heading editable in Appearance; a title longer than the wording limit keeps the
+ drafted heading rather than being cut mid-word."""
+ title = str(title or "").strip()
+ heading = str(heading or "").strip()
+ return title if title and len(title) <= 60 else heading
+
+
 class BuildJobs:
  @staticmethod
  def _fingerprint(cfg):
@@ -417,6 +428,8 @@ class BuildJobs:
    if not raw['app'].get(name):raise ValueError('App '+name+' is blank')
   for name in ('txt_title','txt_tagline','txt_examples','txt_placeholder','txt_footer','txt_disclaimer','txt_hint','txt_sidebar'):
    if not raw['appearance'].get(name):raise ValueError('Appearance '+name+' is blank')
+  # One identity: the landing heading is the app's name (see landing_title).
+  raw['appearance']['txt_title']=landing_title(raw['app'].get('title'),raw['appearance'].get('txt_title'))
   if not raw.get('api_suggestions') and 'api' not in job.get('defaulted',[]) and not (no_external_api_recommendations(job['brief']) and 'api' in job['parts'] and job['parts']['api']==[]):raise ValueError('API recommendations missing')
   from .apipicks import complete_drafts
   raw=complete_drafts(raw,activate_sources=False)

@@ -358,7 +358,7 @@ function showSources(evidence, hl, trigger, question) {
   const draw = (only) => {
     list.replaceChildren(...evidence.filter((e) => !only || e.source === only).map((e) => el("div", { class: "src" + (e.n === hl ? " hl" : "") },
       el("b", { text: e.n + ". " + plainText(e.title) }),
-      el("small", { text: [(e.authors || []).slice(0, 3).join(", "), e.year, e.venue, e.document, e.page ? "page " + e.page : e.section, e.ocr ? "OCR text, check original" : "", e.content_kind === "title_only" ? "Title only; no abstract or article text" : ""].filter(Boolean).join(" · ") }),
+      el("small", { text: [(e.authors || []).slice(0, 3).join(", "), e.year, e.venue, e.document, e.page ? "page " + e.page : e.section, e.attribution, e.retrieved ? "fetched " + e.retrieved : "", e.ocr ? "OCR text, check original" : "", e.content_kind === "title_only" ? "Title only; no abstract or article text" : ""].filter(Boolean).join(" · ") }),
       highlight(el("p", {class:e.text ? "source-text" : "source-unavailable"}), e.text ? excerptWindow(plainText(e.text), basis, 280) : "Source excerpt unavailable. This saved reference has no text to inspect.", terms),
       e.url ? el("a", { href: e.url, target: "_blank", rel: "noopener noreferrer", text: "Open source" }) : null)));
   };
@@ -430,7 +430,7 @@ function turnView(t, prev) {
     else if (t.response_kind !== "question_refused") bub.append(el("div", { class: "nf-tips" }, tip("Try a different question", () => { $("#q").focus(); }), tip("Use words from your documents", () => { $("#q").focus(); }), tip("Choose which documents to search", () => { scopeDialog(); })));
   }
   const srcLabel = (e) => (S.cfg.sources.find((x) => x.id === e.source) || {}).label || e.source || "";
-  const srcs = !t.evidence.length ? null : (el("div", { class: "srcs" }, el("div", { class: "srcs-h", text: "Evidence for this answer" }), t.evidence.slice(0, 5).map((e) => el("button", { class: "s", title: plainText(e.title), onclick: (ev) => showSources(t.evidence, e.n, ev.currentTarget, t.question) }, el("span", { class: "n", text: "[" + e.n + "]" }), el("span", { class: "sx" }, el("span", { class: "st", text: srcLabel(e) ? srcLabel(e) + " / " + plainText(e.title) : plainText(e.title) }), el("span", {class:"source-excerpt",text:e.text ? excerptWindow(plainText(e.text), t.question, 240) : "Source excerpt unavailable"}), el("span", { class: "sm", text: [srcLabel(e), e.year, e.page ? "page " + e.page : e.section, e.ocr ? "OCR text, check original" : "", e.content_kind === "title_only" ? "Title only; no abstract or article text" : "", e._demoted ? "loosely related" : ""].filter(Boolean).join(" \u00b7 ") })), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" })))));
+  const srcs = !t.evidence.length ? null : (el("div", { class: "srcs" }, el("div", { class: "srcs-h", text: "Evidence for this answer" }), t.evidence.slice(0, 5).map((e) => el("button", { class: "s", title: plainText(e.title), onclick: (ev) => showSources(t.evidence, e.n, ev.currentTarget, t.question) }, el("span", { class: "n", text: "[" + e.n + "]" }), el("span", { class: "sx" }, el("span", { class: "st", text: srcLabel(e) ? srcLabel(e) + " / " + plainText(e.title) : plainText(e.title) }), el("span", {class:"source-excerpt",text:e.text ? excerptWindow(plainText(e.text), t.question, 240) : "Source excerpt unavailable"}), el("span", { class: "sm", text: [srcLabel(e), e.year, e.page ? "page " + e.page : e.section, e.attribution, e.retrieved ? "fetched " + e.retrieved : "", e.ocr ? "OCR text, check original" : "", e.content_kind === "title_only" ? "Title only; no abstract or article text" : "", e._demoted ? "loosely related" : ""].filter(Boolean).join(" \u00b7 ") })), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" })))));
   nodes.push(el("div", { class: "row" }, avatar("bot"), bub));
   const meta = el("div", { class: "meta" });
   const weak = (t.ledger || []).filter((l) => !l.supported || (l.overlap !== undefined && l.overlap < 0.35));
@@ -474,52 +474,119 @@ function turnView(t, prev) {
     await api("/api/delete-turn", { turn: t.id }); S.turns = S.turns.filter((x) => x.id !== t.id); drawThread();
     toast("Answer deleted.", "Undo", async () => { await api("/api/restore-turn", { turn: t.id }); S.turns = await api(S.view === "topic" && S.topic ? "/api/topic-turns?topic=" + S.topic : "/api/turns?chat=" + S.chat); drawThread(); }); } }, "Delete"));
   const more = [...meta.querySelectorAll("[data-more]")];
-  if (more.length) { const d = el("details", { class: "more" }, el("summary", { class: "chip" }, usable ? "More" : "Details")); const box = el("div", { class: "more-box" }); more.forEach((b) => box.append(b)); d.append(box);d.addEventListener('toggle',()=>{if(d.open)document.querySelectorAll('.more[open]').forEach(x=>{if(x!==d)x.open=false});positionAnswerMore(d);requestAnimationFrame(()=>positionAnswerMore(d))}); meta.append(d); }
+  if (more.length) { const d = el("details", { class: "more" }, el("summary", { class: "chip" }, usable ? "More" : "Details")); const box = el("div", { class: "more-box" }); more.forEach((b) => box.append(b)); d.append(box);d.addEventListener('toggle',()=>{if(d.open)document.querySelectorAll('.more[open]').forEach(x=>{if(x!==d)x.open=false});positionAnswerMore(d);requestAnimationFrame(()=>positionAnswerMore(d))});box.addEventListener('click',e=>{if(e.target.closest('[data-more]'))d.open=false}); meta.append(d); }
   return nodes;
 }
-function positionAnswerMore(d) {
-  if(!d.open)return;
+// The answer menu has to sit above everything else in the answer, including the
+// related questions and the fixed toolbar and composer, and every item has to
+// receive its own click. It is placed in the browser's top layer (popover) so no
+// ancestor's clipping, transform or stacking order can cover it, and it is
+// clamped to the band of the thread the reader can actually see.
+function answerMoreBand(d){
+  const thread=d.closest('.thread'),bar=document.querySelector('.composer');
+  const tb=thread?thread.getBoundingClientRect():{top:0,bottom:window.innerHeight};
+  const top=Math.max(tb.top,0);
+  const bottom=Math.min(tb.bottom,window.innerHeight,bar?bar.getBoundingClientRect().top:tb.bottom);
+  return {top,bottom:Math.max(bottom,top+120)};
+}
+function closeAnswerMore(d){
+  const box=d.querySelector('.more-box');if(!box)return;
+  if(box.matches(':popover-open')){try{box.hidePopover()}catch(e){}}
+  // Opening in the flow of the answer scrolls the thread to reveal the menu, and
+  // closing it shrinks the answer again. Put the reader back where they were,
+  // unless they have scrolled somewhere else since, so the related questions
+  // under the answer are in view again once the menu closes.
+  const thread=d.closest('.thread'),restore=d._moreRestore,opened=box.getBoundingClientRect().height||0;
+  delete d._moreRestore;
+  box.style.cssText='';box.classList.remove('inline');
+  if(thread&&restore)requestAnimationFrame(()=>{
+    if(Math.abs(thread.scrollTop-restore.post)<=opened+40)thread.scrollTop=restore.pre;
+  });
+}
+function positionAnswerMore(d){
+  if(!d.open){closeAnswerMore(d);return;}
   const box=d.querySelector('.more-box'),summary=d.querySelector('summary'),thread=d.closest('.thread');if(!box||!thread)return;
-  box.classList.remove('inline');
-  const bounds=thread.getBoundingClientRect(),r=summary.getBoundingClientRect(),above=Math.max(0,r.top-bounds.top-22),below=Math.max(0,bounds.bottom-r.bottom-22),up=above>=box.scrollHeight||above>=below;
-  const place=(dir)=>{
-    box.style.maxHeight=Math.max(44,dir==='up'?above:below)+'px';box.style.overflowY='auto';box.style.boxSizing='border-box';
-    box.style.bottom=dir==='up'?'calc(100% + 6px)':'auto';box.style.top=dir==='up'?'auto':'calc(100% + 6px)';
-    box.style.left='0px';const br=box.getBoundingClientRect();box.style.left=Math.min(0,bounds.right-8-br.right)+'px';
-    return box.getBoundingClientRect();
+  const band=answerMoreBand(d),r=summary.getBoundingClientRect();
+  // Start from the element's normal place in the answer so it can be measured
+  // and, if it has to, open in the flow of the answer again.
+  if(box.matches(':popover-open')){try{box.hidePopover()}catch(e){}}
+  box.removeAttribute('popover');box.classList.remove('inline');box.style.cssText='';
+  const nat=box.getBoundingClientRect();
+  const width=Math.min(Math.max(Math.round(nat.width)||180,180),Math.max(180,window.innerWidth-16));
+  const need=Math.min(box.scrollHeight||nat.height||240,band.bottom-band.top-16);
+  // The recovery links under a failed answer and the related questions under a
+  // good one are what a reader uses next, so the menu stops before them instead
+  // of landing on them.
+  const bubble=d.closest('.bubble')||d.parentElement;
+  const keep=[...bubble.querySelectorAll('.nf-tips,.fu')].map(x=>x.getBoundingClientRect());
+  const limitFor=(dir)=>{
+    let space=dir==='up'?r.top-band.top-8:band.bottom-r.bottom-8;
+    for(const k of keep){
+      if(dir==='down'&&k.top>=r.bottom-1)space=Math.min(space,k.top-r.bottom-8);
+      if(dir==='up'&&k.bottom<=r.top+1)space=Math.min(space,r.top-k.bottom-8);
+    }
+    return Math.max(0,space);
   };
-  // The recovery links and the suggestions are what a reader uses when the answer
-  // gave them nothing, so the menu must never sit on top of them: try the other
-  // side, and if that covers them too, open in the flow of the answer instead.
-  const bubble=d.closest('.bubble.bb')||d.closest('.bubble')||d.parentElement;
-  const keep=[...bubble.querySelectorAll('.nf-tips,.fu')];
-  const hits=(q)=>keep.some(x=>{const k=x.getBoundingClientRect();return !(q.bottom<=k.top||k.bottom<=q.top||q.right<=k.left||k.right<=q.left)});
-  const need=box.scrollHeight,spaceUp=above,spaceDown=below;
-  const fits=(dir)=>(dir==='up'?spaceUp:spaceDown)>=need;
-  // The recovery links and the suggestions are what a reader uses when the answer
-  // gave them nothing, so the menu must not sit on top of them. A recovery block
-  // above the trigger rules out opening upward; if neither side has room for the
-  // whole menu, open it in the flow of the answer instead of squeezing it.
-  const blocked=keep.some(x=>x.getBoundingClientRect().bottom<=r.top+2);
-  let dir=blocked?'down':(up?'up':'down');
-  const inline=()=>{box.classList.add('inline');box.style.cssText='';requestAnimationFrame(()=>{
-    if(!d.open)return;
-    // Keep the opened menu inside the visible thread rather than below the fold.
-    // The composer is pinned over the bottom of the thread, so the visible band
-    // ends where the composer starts, not where the thread box does.
-    const tb=thread.getBoundingClientRect(),bb=box.getBoundingClientRect();
-    const bar=document.querySelector('.composer');const limit=bar?Math.min(tb.bottom,bar.getBoundingClientRect().top):tb.bottom;
-    if(bb.bottom>limit)thread.scrollTop+=Math.ceil(bb.bottom-limit)+8;
-    else if(bb.top<tb.top)thread.scrollTop-=Math.ceil(tb.top-bb.top)+8;
-  });};
-  if(!fits(dir)){const other=dir==='up'?'down':'up';if(fits(other)&&!(other==='up'&&blocked))dir=other;else{inline();return;}}
-  if(hits(place(dir)))inline();
+  const room={up:limitFor('up'),down:limitFor('down')};
+  let dir=room.up>=need?'up':(room.down>=need?'down':(room.up>=room.down?'up':'down'));
+  // A menu capped by the space it has can cut an action so low that its centre is
+  // outside the menu, and a click there lands on whatever sits behind it. Cut the
+  // menu above an action only when its centre is out of reach; an action more than
+  // half in view keeps its own click and stays where it is. The rest are reachable
+  // by scrolling the menu.
+  function fitToWholeActions(target){
+    const bb=target.getBoundingClientRect();
+    if(!(bb.height>0))return;
+    const kids=[...target.children].filter(k=>k.getBoundingClientRect().height);
+    const first=kids[0]?kids[0].getBoundingClientRect().height:0;
+    for(const k of kids){
+      const r=k.getBoundingClientRect();
+      if(r.top>=bb.bottom-0.5)break;                 // starts below the cap: nothing cut
+      if(r.bottom>bb.bottom+0.5&&r.top+r.height/2>bb.bottom+0.5){
+        const trimmed=bb.height-(bb.bottom-r.top);   // the action's centre is out of reach
+        if(trimmed>=first-0.5)target.style.maxHeight=trimmed+'px';
+        break;
+      }
+    }
+  }
+  if(room[dir]<96){
+    // No usable room on either side: open in the flow of the answer, where it
+    // pushes the recovery links down instead of covering them, and scroll the
+    // whole menu into the band the reader can see.
+    box.dataset.placement='inline';
+    box.classList.add('inline');box.style.cssText='';box.style.maxHeight=(band.bottom-band.top-16)+'px';box.style.overflowY='auto';box.style.boxSizing='border-box';
+    requestAnimationFrame(()=>{if(!d.open||box.dataset.placement!=='inline')return;fitToWholeActions(box);const bb=box.getBoundingClientRect();
+      const pre=thread.scrollTop;
+      if(bb.top<band.top)thread.scrollTop-=Math.ceil(band.top-bb.top)+8;
+      else if(bb.bottom>band.bottom)thread.scrollTop+=Math.ceil(bb.bottom-band.bottom)+8;
+      if(thread.scrollTop!==pre)d._moreRestore={pre:(d._moreRestore?d._moreRestore.pre:pre),post:thread.scrollTop};});
+    return;
+  }
+  if(typeof box.showPopover==='function'){
+    box.setAttribute('popover','manual');
+    if(!box.matches(':popover-open')){try{box.showPopover()}catch(e){}}
+  }
+  box.dataset.placement=dir;
+  const height=Math.max(96,Math.min(need,room[dir]));
+  const top=dir==='up'?r.top-8-height:r.bottom+8;
+  const left=Math.max(8,Math.min(r.left,window.innerWidth-8-width));
+  Object.assign(box.style,{position:'fixed',margin:'0',padding:'4px',boxSizing:'border-box',
+    width:width+'px',maxHeight:height+'px',overflowY:'auto',overflowX:'hidden',
+    left:left+'px',top:Math.max(8,Math.min(top,window.innerHeight-8-height))+'px',
+    right:'auto',bottom:'auto',zIndex:'9999'});
+  // A menu that opens upward should keep its first item under the trigger.
+  if(dir==='up'&&box.scrollHeight>height)box.scrollTop=0;
+  fitToWholeActions(box);
+  setTimeout(()=>{if(d.open)fitToWholeActions(box);},240);
 }
 window.addEventListener('resize',()=>document.querySelectorAll('.more[open]').forEach(positionAnswerMore));
 document.addEventListener('click',e=>{document.querySelectorAll('.more[open]').forEach(d=>{if(!d.contains(e.target))d.open=false})});
 document.addEventListener('focusout',e=>{const d=e.target.closest?.('.more[open]');if(d&&e.relatedTarget&&!d.contains(e.relatedTarget))d.open=false});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const d=document.querySelector('.more[open]');if(!d)return;e.preventDefault();e.stopImmediatePropagation();d.open=false;d.querySelector('summary')?.focus()});
-document.addEventListener('scroll',e=>{if(e.target.classList?.contains('thread'))e.target.querySelectorAll('.more[open]').forEach(positionAnswerMore)},true);
+document.addEventListener('scroll',e=>{if(!e.target.classList?.contains('thread'))return;
+  // A menu in the flow of the answer moves with the text it belongs to, and
+  // re-measuring it on every scroll only makes the thread chase its own layout.
+  e.target.querySelectorAll('.more[open]').forEach(d=>{const box=d.querySelector('.more-box');if(box&&box.dataset.placement==='inline')return;positionAnswerMore(d)})},true);
 async function branchQuestion(t) {
   if (S.busy) return toast("Wait for the current answer or stop it first");
   const question = await CCDialog.prompt("Edit this question. A new branch keeps earlier context and leaves the original unchanged.", t.question, {title:"Edit + branch", multiline:true, okText:"Branch"});
@@ -617,7 +684,7 @@ function playgroundLanding(a, exs) {
   if(document.querySelector('.common-nav a[href="/settings.html"]'))actions.push(["connect","Connect a model","Choose an AI provider",()=>{location.href=(window.CC_APP_BASE||"") + "/settings.html#sec-model"}]);
   return el("section",{class:"hero playground"},
     el("div",{class:"playground-intro"},el("div",{class:"rise"},
-      el("div",{class:"kicker","aria-hidden":"true"},document.createTextNode("Grounded in your sources")),
+      el("div",{class:"kicker","aria-hidden":"true"},document.createTextNode("Grounded in cited sources")),
       el("h1",{text:TV("txt_title")||((a.title==="Chatify")?"Ask the documents, get the receipts.":a.title)}),el("p",{class:"lede",text:TV("txt_tagline")||((a.title==="Chatify")?"Answers grounded in the sources you choose, with the passages shown so you can check them.":a.tagline)})),scene),
     exs.length?el("div",{class:"rise",style:"--rise-order:1"},el("h2",{class:"playground-label",text:"Follow your curiosity"}),
       el("div",{class:"playground-questions"},exs.map((x,i)=>el("button",{class:"playground-question",style:"--question-order:"+i,onclick:()=>{$("#q").value=x;send()}},el("span",{text:x}),el("b",{"aria-hidden":"true",text:"↗"}))))):null,
@@ -913,6 +980,7 @@ async function send() {
     if (S.turns.length === 1 && !S.temp) $("#chatTitle").textContent = chatTitleFrom(q);
   } else {
     if (isChatGone(err)) { markChatGone(); if (!$("#q").value.trim()) { $("#q").value=q; autosize(); } toast("This chat is no longer available in this browser. Your question is still in the box.", "New chat", () => newChat()); }
+    else if (/disabled for this public preview|verified spending limit|daily limit reached|over the daily/i.test(err || "")) toast((err || "").replace(/[.?!]+$/, "") + ".", null);
     else toast((err || "Something went wrong").replace(/[.?!]+$/, "") + ".", "Retry", async () => { if(S.busy)throw Error("Wait for the current answer or stop it first."); if($("#q").value.trim() && $("#q").value.trim()!==q)throw Error("Your new draft is still here. Send or clear it before retrying the earlier question."); $("#q").value=q;await send(); });
   }
   clearInterval(waitTimer);
@@ -973,11 +1041,23 @@ async function uploadDialog() {
 }
 
 function contextDialog(t) {
+  // A withheld, uncovered or unfinished answer was not answered, so the context
+  // says what happened instead of reporting how long an answer took.
+  const sourcesUsed = (n) => n + " source" + (n === 1 ? "" : "s") + " used";
+  const took = t.seconds === undefined ? "" : (t.seconds < 1 ? "under 1s" : t.seconds + "s");
+  const failed = ["unreachable", "invalid_answer", "cut", "no_key"].includes(t.model_status);
+  const n = (t.evidence || []).length;
+  let outcome;
+  if (t.response_kind === "question_refused") outcome = "The question was not answered.";
+  else if (failed) outcome = "No answer was returned" + (took ? " after " + took : "") + ".";
+  else if (t.model_status === "abstained") outcome = "These sources did not cover the question" + (took ? "; checked in " + took : "") + ".";
+  else if (!n) outcome = "No source was used, so there was nothing to answer from.";
+  else outcome = sourcesUsed(n) + (took ? ", answered in " + took : "") + ".";
   const m = el("div", { class: "modal-back", onclick: (e) => e.target === m && m.remove() }, el("div", { class: "modal", role: "dialog", "aria-label": "Answer context" },
     el("h2", { text: "How this answer was built" }),
     el("p", { text: "You asked: " + t.question }),
     el("p", { text: "Understood as: " + (t.standalone || t.question) }),
-    el("p", { text: (t.evidence || []).length + " source" + ((t.evidence || []).length === 1 ? "" : "s") + " used" + (t.seconds !== undefined ? ", answered in " + (t.seconds < 1 ? "under 1s" : t.seconds + "s") : "") + "." }),
+    el("p", { text: outcome }),
     el("div", { class: "modal-act" }, el("button", { class: "btn-out", onclick: () => m.remove() }, "Close"))));
   mountModal(m);
 }
@@ -1043,7 +1123,7 @@ async function init() {
   const a = S.cfg.app;
   const syncShellPalette=()=>{document.documentElement.dataset.chatifyShell=String(!!window.CCIsShellTheme?.(window.CCTheme?.value))};
   syncShellPalette();window.addEventListener('cc-theme-applied',syncShellPalette); document.title = a.title;
-  $("#brand").textContent = a.title; $("#sideTitle").textContent = "Conversations"; $("#noteName").textContent = a.title; $("#noteText").textContent = a.footer; $("#noteName").closest(".note").hidden = PREVIEW; $("#tempPill").addEventListener("click", toggleTemp); $("#themeBtn").addEventListener("click", () => { const dark = document.documentElement.dataset.theme === "dark"; localStorage.setItem("cc_mode", dark ? "light" : "dark"); CCTheme.apply(CCTheme.value); });
+  $("#brand").textContent = a.title; $("#sideTitle").textContent = "Conversations"; $("#noteName").textContent = a.title; $("#noteText").textContent = a.footer; $("#noteName").closest(".note").hidden = false; $("#tempPill").addEventListener("click", toggleTemp); $("#themeBtn").addEventListener("click", () => { const dark = document.documentElement.dataset.theme === "dark"; localStorage.setItem("cc_mode", dark ? "light" : "dark"); CCTheme.apply(CCTheme.value); });
   updateModelBadge();
   $("#themeBtn").title = "Switch between light and dark theme";
   const modeHelp={quick:"2 to 4 sentences.",standard:"Short paragraphs.",deep:"More detail, with sections and caveats."};
@@ -1322,9 +1402,9 @@ async function accountGate() {
 function applyWording() {
   const a = S.cfg.app;
   { const b = $("#brand"); b.replaceChildren(el("img",{class:"tb-logo",src:"/icons/chatify.svg",alt:""}),el("span",{class:"tb-title",text:TV("txt_title")||a.title}));b.title="Workspace: "+(TV("txt_title")||a.title); } document.title = TV("txt_title") || a.title;
-  $("#noteName").textContent = TV("txt_title") || a.title; $("#noteText").textContent = S.cfg.configuration_readonly ? a.footer : (TV("txt_footer") || a.footer); $("#noteName").closest(".note").hidden = PREVIEW;
+  $("#noteName").textContent = TV("txt_title") || a.title; $("#noteText").textContent = S.cfg.configuration_readonly ? a.footer : (TV("txt_footer") || a.footer); $("#noteName").closest(".note").hidden = false;
   $("#q").placeholder = TV("txt_placeholder") || "Ask a question"; $("#hint").textContent = TV("txt_hint") || "Answers cite their sources. Check important facts.";
-  const d = document.querySelector(".cmeta span:last-child"); if (d) d.textContent = TV("txt_disclaimer") || "Not a substitute for professional advice.";
+  const d = document.querySelector(".cmeta span:last-child"); if (d) d.textContent = TV("txt_disclaimer") || "Check the source before relying on it.";
   $("#sideTitle").textContent = TV("txt_sidebar") || "Chats";
 }
 function applyIcons() {
@@ -1348,7 +1428,7 @@ function previewMode() {
   let demoAnimation=null;window.ccStopPreviewMotion=()=>{if(demoAnimation){demoAnimation.cancel();demoAnimation=null}};window.ccPreviewMotion=(t)=>{window.ccStopPreviewMotion();const node=[...document.querySelectorAll('.row:not(.u)')].at(-1);if(!node)return;if(matchMedia('(prefers-reduced-motion:reduce)').matches||['calm','none'].includes(t.motion)||t.entrance==='none')return;const frames=t.entrance==='slide'?[{opacity:0,transform:'translateY(18px)'},{opacity:1,transform:'none'}]:t.entrance==='pop'?[{opacity:0,transform:'scale(.94)'},{opacity:1,transform:'none'}]:[{opacity:0},{opacity:1}];demoAnimation=node.animate(frames,{duration:(t.motion==='subtle'?180:420)*100/t.speed,easing:'ease-out'})};
   document.querySelectorAll("input,textarea,select,button").forEach(control => { control.disabled=true; control.tabIndex=-1; });
   for (const id of ["q", "send", "menu", "sideClose", "jump"]) { const n = document.getElementById(id); if (n) { n.disabled = false; n.tabIndex = 0; } }
-  $("#q").placeholder="Ask a sample question";
+  $("#q").placeholder = TV("txt_placeholder") || "Ask a sample question";
   $("#q").value="";
   document.documentElement.classList.add("preview");
   S.turns = [{ id: "p1", chat: "p", question: "How will answers look in this app?", answer: "This is a sample answer with a source citation [1].\n\nAdjust the appearance on the left to see it here. This preview does not contact your model or sources.", evidence: [{ n: 1, title: "Sample source for visual preview", text: "Preview sample only, not a retrieved document." }], ledger: [], seconds: 0 }];
@@ -1361,7 +1441,7 @@ function previewMode() {
     const thread = $("#thread"), scroll = thread.scrollTop, copy = previewCopy();
     applyWording(); applyIcons(); updatePreviewAvatars();
     if (copy !== lastCopy) { drawThread(); thread.scrollTop = scroll; lastCopy = copy; }
-    $("#q").placeholder = "Ask a sample question"; $("#chatTitle").textContent = "Sample conversation";
+    $("#q").placeholder = TV("txt_placeholder") || "Ask a sample question"; $("#chatTitle").textContent = "Sample conversation";
   } });
 }
 function tour(replay=false) {

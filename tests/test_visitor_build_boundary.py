@@ -44,7 +44,8 @@ class VisitorBuild(unittest.TestCase):
     def test_visitor_session_can_open_the_builder_page(self):
         status, body = self.call('/build.html')
         self.assertEqual(status, 200)
-        self.assertIn(b'Build your own app', body)
+        self.assertIn(b'Build with AI', body)
+        self.assertIn(b'id="buildBrief"', body)
 
     def test_visitor_session_reads_settings_without_edit_rights(self):
         status, body = self.call('/api/settings')
