@@ -1250,6 +1250,62 @@ def _rewrite_app_html(data, base):
     return (shim + text).encode("utf-8")
 
 
+REDIRECT_PROBE_TIMEOUT = 5.0
+REDIRECT_PROBE_TTL = 30.0
+_REDIRECT_STATE = {}  # url -> (checked_at, reachable)
+
+
+def _redirect_probe(url, timeout=REDIRECT_PROBE_TIMEOUT):
+    """True when the external app answers at all, even with an HTTP error."""
+    import urllib.error
+    import urllib.request
+    try:
+        request = urllib.request.Request(url, method="GET", headers={"User-Agent": "ChatifyGallery/1"})
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return True
+    except urllib.error.HTTPError:
+        return True
+    except Exception:
+        return False
+
+
+def _redirect_probe_cached(url, timeout=REDIRECT_PROBE_TIMEOUT, ttl=REDIRECT_PROBE_TTL):
+    if os.environ.get("CHATIFY_REDIRECT_PROBE", "").lower() in ("off", "0", "false"):
+        return True  # tests and offline runs keep the plain redirect
+    now = time.monotonic()
+    hit = _REDIRECT_STATE.get(url)
+    if hit and now - hit[0] < ttl:
+        return hit[1]
+    ok = _redirect_probe(url, timeout=timeout)
+    _REDIRECT_STATE[url] = (now, ok)
+    return ok
+
+
+def _unavailable_page(title, slug, url):
+    """Shown instead of a redirect when the external app does not answer."""
+    safe_title = (title or slug).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    safe_url = url.replace('"', "%22")
+    return ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+            "<title>" + safe_title + " is unavailable - Chatify</title>"
+            "<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f2e8;color:#342e2b;"
+            "font:16px/1.6 system-ui,sans-serif;padding:24px}"
+            "main{max-width:34rem}h1{font:600 30px/1.2 Georgia,serif;margin:0 0 12px}"
+            "p{margin:0 0 12px;color:#5a4f48}a{color:#8a3a1f}"
+            "nav{display:flex;flex-wrap:wrap;gap:16px;margin-top:20px}"
+            "a.go{display:inline-block;padding:10px 18px;border-radius:10px;background:#173f35;color:#fff;text-decoration:none}"
+            "small{display:block;margin-top:18px;color:#7a6c63}</style></head><body><main>"
+            "<h1>" + safe_title + " is not answering right now</h1>"
+            "<p>We checked just now and the app behind this link did not respond within a few seconds. "
+            "It may be starting up, or it may be down. This gallery entry itself has not changed.</p>"
+            "<p>The other apps in the gallery are unaffected.</p>"
+            "<nav><a class=\"go\" href=\"/" + slug + "\">Check again</a>"
+            "<a href=\"" + safe_url + "\">Open it directly</a>"
+            "<a href=\"/\">Back to the gallery</a></nav>"
+            "<small>Checked less than a minute ago.</small>"
+            "</main></body></html>").encode("utf-8")
+
+
 def serve_gallery(path, host=None, port=None):
     """Host several apps on one server: / is the gallery, /<slug>/ is each app.
 
@@ -1270,7 +1326,7 @@ def serve_gallery(path, host=None, port=None):
     for app in g["apps"]:
         if app.get("url"):
             redirects[app["slug"]] = app["url"]
-            cards.append({"slug": app["slug"], "url": app["url"], "title": app["title"], "tagline": app.get("tagline", ""), "accent": app.get("accent") or "#173f35", "icon": app.get("icon") or "spark", "tags": app.get("tags") or [], "featured": bool(app.get("featured"))})
+            cards.append({"slug": app["slug"], "url": app["url"], "open": "/" + app["slug"], "title": app["title"], "tagline": app.get("tagline", ""), "accent": app.get("accent") or "#173f35", "icon": app.get("icon") or "spark", "tags": app.get("tags") or [], "featured": bool(app.get("featured"))})
             continue
         cfg = app["cfg"]
         cfg["_shared_gallery_builtin"] = True
@@ -1311,13 +1367,13 @@ def serve_gallery(path, host=None, port=None):
             others = [c for c in cards if c is not featured]
             cards_html = "".join(
                 '<a class="g-card" href="%s" aria-label="Open %s" style="--card-accent:%s"><span class="g-top"><span class="g-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">%s</svg></span><span class="g-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></span><span class="g-name">%s</span><span class="g-tag">%s</span><span class="g-tags">%s</span><span class="g-open">Open %s \u2192</span></a>'
-                % (_esc(c.get("url") or ("/" + c["slug"] + "/")), _esc(c["title"]), _esc(c["accent"]), gallerymod.ICONS.get(c["icon"]) or gallerymod.ICONS["spark"], _esc(c["title"]), _esc(c["tagline"]), "".join("<i>%s</i>" % _esc(t) for t in c["tags"]), _esc(c["title"]))
+                % (_esc(c.get("open") or c.get("url") or ("/" + c["slug"] + "/")), _esc(c["title"]), _esc(c["accent"]), gallerymod.ICONS.get(c["icon"]) or gallerymod.ICONS["spark"], _esc(c["title"]), _esc(c["tagline"]), "".join("<i>%s</i>" % _esc(t) for t in c["tags"]), _esc(c["title"]))
                 for c in others)
             featured_html = ""
             if featured:
                 f_title = featured.get("title") or featured["cfg"]["app"]["title"]
                 f_tagline = featured.get("tagline") or featured["cfg"]["app"].get("tagline") or ""
-                f_cta = featured.get("url") or ("/" + featured["slug"] + "/")
+                f_cta = featured.get("open") or featured.get("url") or ("/" + featured["slug"] + "/")
                 f_sub = ""
                 f_label = "Build with AI" if featured.get("url") else "Open public chat"
                 f_eyebrow = "Build your own" if featured.get("url") else "Public demo"
@@ -1457,7 +1513,12 @@ def serve_gallery(path, host=None, port=None):
             if seg and seg in children:
                 return self._proxy(seg)
             if seg and seg in redirects:
-                return self._send(302, b"", "text/plain", extra={"Location": redirects[seg]})
+                target = redirects[seg]
+                if _redirect_probe_cached(target):
+                    return self._send(302, b"", "text/plain", extra={"Location": target})
+                card = next((c for c in cards if c["slug"] == seg), {})
+                return self._send(503, _unavailable_page(card.get("title"), seg, target), "text/html; charset=utf-8",
+                                  extra={"Retry-After": "60", "Cache-Control": "no-store"})
             if raw in ("/", "/gallery.html", "/index.html"):
                 return self._gallery_page()
             if raw == "/api/health":
