@@ -38,6 +38,10 @@ html[data-theme] body{background:var(--cream);color:var(--ink)}
 .build-composer textarea::placeholder{color:var(--mut);opacity:.75}
 .build-go{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;background:var(--build-action);color:var(--build-on-action);font:inherit;font-weight:700;font-size:15px;padding:13px 22px;cursor:pointer;transition:transform .15s,box-shadow .2s,opacity .2s;box-shadow:0 10px 24px color-mix(in srgb,var(--ui-action) 22%,transparent)}
 .build-go:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 14px 30px color-mix(in srgb,var(--ui-action) 28%,transparent)}
+/* The Open button is an anchor, and the page's link colour beat the button's
+   foreground: #9b3821 on #b34329, a contrast of 1.26. An anchor carrying the
+   action style keeps the action foreground. */
+html body .build-screen a.build-go,html body .build-screen a.build-go:hover,html body .build-screen a.build-go:visited{color:var(--build-on-action)!important;text-decoration:none}
 .build-go:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
 .build-ghost{border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--build-action);font:inherit;font-weight:500;font-size:15px;padding:12px 20px;cursor:pointer}
 .build-ghost:hover:not(:disabled){border-color:var(--build-action)}
