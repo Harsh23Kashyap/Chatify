@@ -67,6 +67,35 @@ class GalleryConfig(unittest.TestCase):
         self.assertRaises(schema.ConfigError, gallery.load, os.path.join(base, "gallery.yaml"))
 
 
+class RedirectUnavailable(unittest.TestCase):
+    def test_unreachable_target_gets_a_page_not_a_hang(self):
+        from chatify import server as srv
+        page = srv._unavailable_page("Dead App", "dead", "https://dead.invalid/app").decode()
+        self.assertIn("Dead App is not answering right now", page)
+        self.assertIn("Check again", page)
+        self.assertIn("https://dead.invalid/app", page)
+        self.assertIn("Back to the gallery", page)
+        self.assertIn('href="/dead"', page)
+
+    def test_probe_caches_and_can_be_switched_off(self):
+        from chatify import server as srv
+        calls = []
+        real = srv._redirect_probe
+        try:
+            srv._redirect_probe = lambda url, timeout=None: (calls.append(url), False)[1]
+            srv._REDIRECT_STATE.clear()
+            self.assertFalse(srv._redirect_probe_cached("https://x.invalid/a"))
+            self.assertFalse(srv._redirect_probe_cached("https://x.invalid/a"))
+            self.assertEqual(calls, ["https://x.invalid/a"])   # second read comes from the cache
+            os.environ["CHATIFY_REDIRECT_PROBE"] = "off"
+            self.assertTrue(srv._redirect_probe_cached("https://y.invalid/b"))
+            self.assertEqual(calls, ["https://x.invalid/a"])   # probing skipped entirely
+        finally:
+            os.environ.pop("CHATIFY_REDIRECT_PROBE", None)
+            srv._redirect_probe = real
+            srv._REDIRECT_STATE.clear()
+
+
 class GalleryServer(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -75,7 +104,7 @@ class GalleryServer(unittest.TestCase):
         cls.port = 8937
         cls.proc = subprocess.Popen(
             [sys.executable, "-m", "chatify", "run", os.path.join(cls.base, "gallery.yaml"), "--port", str(cls.port), "--no-browser"],
-            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            cwd=ROOT, env=dict(os.environ, CHATIFY_REDIRECT_PROBE="off"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         for _ in range(40):
             time.sleep(0.25)
             if cls.proc.poll() is not None:
@@ -124,7 +153,7 @@ class GalleryServer(unittest.TestCase):
         self.assertIn("Alpha App", b); self.assertIn("Plain Beta", b)
         self.assertIn("Portable card copy", b)
         self.assertNotIn("The Beta App test app", b)
-        self.assertIn('href="https://example.com/ext"', b)   # redirect app card links out
+        self.assertIn('href="/ext"', b)                      # redirect app card goes through this server (see the redirect test)
         self.assertIn('class="g-ico"', b)                    # card icons render
         self.assertIn("TagOne", b)                           # card tags render
         self.assertIn('class="g-info"', b)                   # trust tile fills the grid
@@ -630,7 +659,7 @@ class GalleryFeaturedBuildCta(unittest.TestCase):
         cls.port = 8945
         cls.proc = subprocess.Popen(
             [sys.executable, "-m", "chatify", "run", os.path.join(cls.base, "gallery.yaml"), "--port", str(cls.port), "--no-browser"],
-            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            cwd=ROOT, env=dict(os.environ, CHATIFY_REDIRECT_PROBE="off"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         for _ in range(40):
             time.sleep(0.25)
             if cls.proc.poll() is not None:

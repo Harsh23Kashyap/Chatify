@@ -20,9 +20,16 @@ BUILD_READS = frozenset(('/api/settings','/api/settings/build/drafts','/api/sett
 # /api/websearch/key, /api/codegen/infer and every /api/settings write stay out.
 BUILD_POSTS = frozenset(('/api/settings/build/draft','/api/settings/build/talk','/api/settings/build/start','/api/settings/build/refine','/api/settings/build/deploy','/api/settings/build/parse','/api/settings/build/review','/api/settings/build/download','/api/settings/build/save','/api/settings/build/launch','/api/settings/build/cancel','/api/settings/build/retry','/api/settings/build/review-saved-provider','/api/codegen','/api/codegen/draft','/api/codegen/review','/api/codegen/test','/api/codegen/sample','/api/provider/models','/api/provider/test','/api/nerds/stop','/api/nerds/remove'))
 
+# The evidence check on the build page reads the visitor's own launched workspace
+# over loopback (source list, preflight, job) with no model calls and no writes to
+# the shared app. The gate cannot see which workspace a request names, so it lets
+# this one route reach the handler, which refuses any workspace the caller did not
+# launch. Every other build write stays listed in BUILD_POSTS.
+OWNER_CHECKED_POSTS = frozenset(('/api/settings/build/workspace-check',))
+
 def allowed(path, method):
     return ((method == 'GET' and path in PUBLIC_READS | VISITOR_READS | BUILD_READS)
-            or (method == 'POST' and path in VISITOR_POSTS | BUILD_POSTS))
+            or (method == 'POST' and path in VISITOR_POSTS | BUILD_POSTS | OWNER_CHECKED_POSTS))
 
 def needs_visitor(path):
     return path not in PUBLIC_READS

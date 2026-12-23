@@ -63,7 +63,7 @@
         <label>Questions per user per day<input id="budgetUser" inputmode="numeric" type="number" min="0" max="10000000" value="0"></label>
         <label>Model calls per day<input id="budgetCalls" inputmode="numeric" type="number" min="0" max="10000000" value="0"></label>
         <p class="h">One submitted chat question can use several model calls for searches, the answer, checks and follow-ups. Question limits apply to the whole app or one user as labelled; the model-call limit is shared by the app. 0 means no daily limit. Usage resets at midnight UTC.</p>
-        <p class="h">No verified provider billing meter is available. Leave Dollar cap blank for no local dollar cap. Any cap, including 0, blocks non-Demo model calls covered by this guardrail; use provider-side billing limits too.</p>
+        <p class="h" data-compact="1">A dollar cap blocks every non-Demo model call covered by this guardrail, including a cap of 0. Leave it blank for no local dollar cap. No provider billing meter is verified, so treat this as a local guardrail, not a bill; use provider-side limits too.</p>
         <label>Dollar cap (USD)<input id="budgetSpend" inputmode="decimal" type="number" min="0" max="1000000" step="0.01" placeholder="Not set"></label>
         <div class="help">Dollar accounting is not available yet. Setting any dollar cap blocks non-Demo answer-pipeline calls rather than guessing a bill. It does not limit owner-run configuration tests, external search fees or embedding costs. When a daily quota is reached, covered requests stop until midnight UTC or the owner changes the limit. Saving takes effect immediately; no restart is needed. Set provider-side billing limits before publishing.</div>
         <button type="button" class="go green" id="saveBudget">Save budget</button><div id="budgetStatus" role="status" aria-live="polite"></div>
@@ -82,7 +82,7 @@
       <div id="pvextra" class="pvextra" hidden></div>
     </aside>
   </div>
-  <div class="savebar clean" id="savebar"><span id="dirty">No unsaved changes</span><small class="save-scope">Appearance</small><button class="go blue" id="saveLook" title="Save appearance only. Prompts and budget use their own Save buttons. Helper drafts save when you write or check the code." aria-label="Save appearance">Save appearance</button><details class="floating-more"><summary aria-label="More look actions" title="More appearance actions">⋯</summary><button class="go ghost" id="resetAll">Reset all appearance</button></details></div>
+  <div class="savebar clean" id="savebar"><span id="dirty" role="status" aria-live="polite">All changes saved</span><small class="save-scope">Auto-saves after a short pause; this button saves now.</small><button class="go blue" id="saveLook" title="Save appearance only. Prompts and budget use their own Save buttons. Helper drafts save when you write or check the code." aria-label="Save appearance">Save appearance</button><details class="floating-more"><summary aria-label="More look actions" title="More appearance actions">⋯</summary><button class="go ghost" id="resetAll">Reset all appearance</button></details></div>
 </main>
 <script src="/brand.js"></script><script src="/confirmdialog.js"></script><script src="/settings.js"></script><script src="/codeeditor.js"></script><script src="/pipeline.js" defer></script><script src="/manualprompts.js" defer></script><script src="/panels.js" defer></script>
 <button type="button" id="pvfab" aria-label="Show live preview" hidden>Preview</button>

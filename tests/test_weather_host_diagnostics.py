@@ -34,6 +34,8 @@ class Tests(unittest.TestCase):
  def test_preflight_reviews_actual_example_and_zero_model_calls(self):
   e=self.engine();m=Management(e.cfg,e,lambda:{},lambda x:None,e.store.export_all);plan=m.prepare_live('owner',{'model':False,'sources':['open-meteo-weather']});self.assertEqual(plan['model_calls'],0);self.assertEqual(plan['questions'],[e.cfg['app']['examples'][0]])
   spec=m.reviews.take('owner','preflight',plan['ticket'],True);e.retrieve=Mock(return_value=([],{'open-meteo-weather':'Open-Meteo failed [weather:geocoding:http:403] SECREThttps://private.invalid'}));e.provider.complete=Mock(side_effect=AssertionError('No model allowed'));m.jobs['test']={'owner':'owner','state':'running'};m.active=True;m._run('test','owner','preflight',spec,e);e.retrieve.assert_called_once_with(e.cfg['app']['examples'][0],['open-meteo-weather'],'owner');self.assertEqual(e.provider.complete.call_count,0);result=m.jobs['test']['results'][0];self.assertIn('[weather:geocoding:http:403]',result['message']);self.assertNotIn('SECRET',json.dumps(result));self.assertNotIn('https:',json.dumps(result))
- def test_nonweather_preflight_query_unchanged(self):
-  e=self.engine();e.cfg['app']['id']='other';m=Management(e.cfg,e,lambda:{},lambda x:None,e.store.export_all);plan=m.prepare_live('owner',{'model':False,'sources':['open-meteo-weather']});self.assertEqual(plan['questions'],['Chatify connection check'])
+ def test_nonweather_preflight_asks_the_app_example(self):
+  e=self.engine();e.cfg['app']['id']='other';m=Management(e.cfg,e,lambda:{},lambda x:None,e.store.export_all);plan=m.prepare_live('owner',{'model':False,'sources':['open-meteo-weather']});self.assertEqual(plan['questions'],[e.cfg['app']['examples'][0]])
+ def test_preflight_falls_back_to_a_probe_without_examples(self):
+  e=self.engine();e.cfg['app']['id']='other';e.cfg['app']['examples']=[];m=Management(e.cfg,e,lambda:{},lambda x:None,e.store.export_all);plan=m.prepare_live('owner',{'model':False,'sources':['open-meteo-weather']});self.assertEqual(plan['questions'],['Chatify connection check'])
 if __name__=='__main__':unittest.main()

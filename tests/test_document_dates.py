@@ -10,7 +10,7 @@ said "March 2026". Two rules now hold:
 import os, sys, tempfile, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from chatify.connectors.local_files import LocalFiles, document_date
+from chatify.connectors.local_files import LocalFiles, document_attribution, document_date
 from chatify.pipeline import Engine
 
 
@@ -111,3 +111,44 @@ class FreshnessLineWording(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class DocumentAttribution(unittest.TestCase):
+    """The source pane must be able to say where a passage came from. A document
+    that names its source and the date its copy was taken carries both on every
+    evidence item; a document that names neither carries neither, never a guess."""
+
+    RAW = ('# Mars\n\n'
+           'Source: Wikipedia article "Mars", https://en.wikipedia.org/wiki/Mars (CC BY-SA 4.0)\n'
+           'Fetched 21 Oct 2026.\n\n'
+           'Mars is the fourth planet from the Sun and is known as the Red Planet.')
+
+    def test_source_line_and_fetched_date(self):
+        attribution, url, retrieved = document_attribution(self.RAW)
+        self.assertEqual(attribution, 'Wikipedia article "Mars", https://en.wikipedia.org/wiki/Mars (CC BY-SA 4.0)')
+        self.assertEqual(url, "https://en.wikipedia.org/wiki/Mars")
+        self.assertEqual(retrieved, "21 Oct 2026")
+
+    def test_document_without_metadata_stays_empty(self):
+        self.assertEqual(document_attribution('# Body\n\nText with no header.'), ("", "", ""))
+
+    def test_every_evidence_item_carries_the_document_attribution(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "01-mars.md"), "w") as f:
+                f.write(self.RAW)
+            conn = LocalFiles({"id": "reference", "label": "Public reference texts", "path": d}, d)
+            items = conn.search("why is Mars red", 3)
+            self.assertTrue(items, "the passage should be retrieved")
+            for item in items:
+                self.assertEqual(item["attribution"], 'Wikipedia article "Mars", https://en.wikipedia.org/wiki/Mars (CC BY-SA 4.0)')
+                self.assertEqual(item["url"], "https://en.wikipedia.org/wiki/Mars")
+                self.assertEqual(item["retrieved"], "21 Oct 2026")
+
+    def test_shipped_spacechat_sources_carry_attribution(self):
+        root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "apps", "spacechat", "docs")
+        if not os.path.isdir(root):
+            self.skipTest("SpaceChat sources are not present in this checkout")
+        conn = LocalFiles({"id": "reference", "label": "Public reference texts", "path": root}, root)
+        items = conn.search("why is Mars red", 3)
+        self.assertTrue(items)
+        self.assertTrue(all(item["attribution"] and item["url"] and item["retrieved"] for item in items),
+                        "every SpaceChat passage should name its source, link and fetch date")
