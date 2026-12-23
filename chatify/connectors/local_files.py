@@ -4,6 +4,9 @@ from .base import Evidence
 
 TOKEN = re.compile(r"[a-z0-9]{2,}")
 STOP = set("the of and to in is are for on with that this as by an be or it at from was were which can".split())
+# Question and auxiliary words carry no topic. Left in the query they match almost any
+# passage and can rank a page that shares no subject with the question.
+STOP |= set("why what how does do did have has had when where who whom whose if then than so but not no yes there here their them they we you your i me my our its about into over under more most".split())
 
 
 def tokens(s):
