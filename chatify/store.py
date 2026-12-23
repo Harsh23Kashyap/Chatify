@@ -175,9 +175,13 @@ class Store:
             raise PermissionError("Conversation not found")
         return dict(r)
 
-    def topics(self, owner):
-        return self.q("SELECT t.id,t.title,t.summary,t.created,(SELECT COUNT(*) FROM turns u JOIN chats c ON c.id=u.chat WHERE u.topic=t.id AND c.owner=t.owner AND c.deleted IS NULL AND u.style NOT LIKE 'deleted:%') AS turns "
-                      "FROM topics t WHERE t.owner=? ORDER BY t.created DESC", (owner,))
+    def topics(self, owner, recover_window=30):
+        # turns counts live chats only; recoverable counts a chat deleted inside the
+        # undo window, so a topic whose only chat was just deleted stays listed long
+        # enough to be seen and undone, then goes away instead of lingering empty.
+        return self.q("SELECT t.id,t.title,t.summary,t.created,(SELECT COUNT(*) FROM turns u JOIN chats c ON c.id=u.chat WHERE u.topic=t.id AND c.owner=t.owner AND c.deleted IS NULL AND u.style NOT LIKE 'deleted:%') AS turns,"
+                      "(SELECT COUNT(*) FROM turns u JOIN chats c ON c.id=u.chat WHERE u.topic=t.id AND c.owner=t.owner AND c.deleted IS NOT NULL AND c.deleted>? AND u.style NOT LIKE 'deleted:%') AS recoverable "
+                      "FROM topics t WHERE t.owner=? ORDER BY t.created DESC", (time.time()-recover_window, owner))
 
     def rename_topic(self, owner, topic, title):
         self.topic(owner, topic)
