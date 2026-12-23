@@ -1041,11 +1041,23 @@ async function uploadDialog() {
 }
 
 function contextDialog(t) {
+  // A withheld, uncovered or unfinished answer was not answered, so the context
+  // says what happened instead of reporting how long an answer took.
+  const sourcesUsed = (n) => n + " source" + (n === 1 ? "" : "s") + " used";
+  const took = t.seconds === undefined ? "" : (t.seconds < 1 ? "under 1s" : t.seconds + "s");
+  const failed = ["unreachable", "invalid_answer", "cut", "no_key"].includes(t.model_status);
+  const n = (t.evidence || []).length;
+  let outcome;
+  if (t.response_kind === "question_refused") outcome = "The question was not answered.";
+  else if (failed) outcome = "No answer was returned" + (took ? " after " + took : "") + ".";
+  else if (t.model_status === "abstained") outcome = "These sources did not cover the question" + (took ? "; checked in " + took : "") + ".";
+  else if (!n) outcome = "No source was used, so there was nothing to answer from.";
+  else outcome = sourcesUsed(n) + (took ? ", answered in " + took : "") + ".";
   const m = el("div", { class: "modal-back", onclick: (e) => e.target === m && m.remove() }, el("div", { class: "modal", role: "dialog", "aria-label": "Answer context" },
     el("h2", { text: "How this answer was built" }),
     el("p", { text: "You asked: " + t.question }),
     el("p", { text: "Understood as: " + (t.standalone || t.question) }),
-    el("p", { text: (t.evidence || []).length + " source" + ((t.evidence || []).length === 1 ? "" : "s") + " used" + (t.seconds !== undefined ? ", answered in " + (t.seconds < 1 ? "under 1s" : t.seconds + "s") : "") + "." }),
+    el("p", { text: outcome }),
     el("div", { class: "modal-act" }, el("button", { class: "btn-out", onclick: () => m.remove() }, "Close"))));
   mountModal(m);
 }
