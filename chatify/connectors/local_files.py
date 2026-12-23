@@ -208,6 +208,35 @@ def document_date(raw):
                 return d, "header"
     return "", ""
 
+def document_attribution(raw):
+    """Where the document says it came from, in its own words: a leading
+    "Source: ..." line (publisher, article, URL, licence) and a "Fetched ..."
+    line for when the copy was taken. Returns (attribution, url, retrieved);
+    empty strings when the document carries no such header."""
+    attribution = url = retrieved = ""
+    seen = 0
+    for line in raw.lstrip().splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        seen += 1
+        if seen > 8 or s.startswith("#"):
+            if seen > 8:
+                break
+            continue
+        m = re.match(r"source\s*:\s*(.+?)\s*$", s, re.I)
+        if m and not attribution:
+            attribution = m.group(1).strip().rstrip(".")
+            u = re.search(r"https?://[^\s)>,]+", attribution)
+            if u:
+                url = u.group(0).rstrip(".,;")
+            continue
+        m = re.match(r"fetched\s*:?\s*(.+?)\s*$", s, re.I)
+        if m and not retrieved:
+            retrieved = _norm_date(m.group(1)) or m.group(1).strip().rstrip(".")
+    return attribution, url, retrieved
+
+
 class LocalFiles:
     def __init__(self, block, base_dir="."):
         self.id, self.label = block["id"], block["label"]
@@ -309,6 +338,7 @@ class LocalFiles:
         raw = data.decode("utf-8", errors="replace")
         digest = digest or hashlib.sha256(data).hexdigest()
         doc_date, doc_date_src = document_date(raw)
+        attribution, attribution_url, retrieved = document_attribution(raw)
         title = os.path.splitext(os.path.relpath(path, root))[0]
         m = re.match(r"\s*#\s+(.+)", raw)
         if m:
@@ -330,7 +360,8 @@ class LocalFiles:
             for c in passages:
                 self.docs.append({"title": sec_title, "text": c, "tok": tokens(sec_title + " " + c),
                                   "id": "%s#%s%d" % (os.path.relpath(path, root), ("page-%d-" % page) if page else "", n), "document": os.path.relpath(path, root), "version": digest, "section": sec_title, "page": page, "ocr": ocr,
-                                  "date": doc_date, "date_src": doc_date_src})
+                                  "date": doc_date, "date_src": doc_date_src,
+                                  "attribution": attribution, "attribution_url": attribution_url, "retrieved": retrieved})
                 n += 1
 
     def search(self, query, k=6, documents=None, recent=False):
@@ -377,7 +408,8 @@ class LocalFiles:
             predictions = self._reranker.predict([(query, d["text"]) for _, d in candidate])
             ranked = sorted([(float(value), d) for value, (_, d) in zip(predictions, candidate)], key=lambda x: -x[0])
             scored = [(1.0 / (rank + 1), d) for rank, (_, d) in enumerate(ranked)]
-        return [{**Evidence(d["title"], d["text"], "", [], d.get("date", ""), "", self.id, s, d["id"]),
+        return [{**Evidence(d["title"], d["text"], d.get("attribution_url", ""), [], d.get("date", ""), "", self.id, s, d["id"],
+                            attribution=d.get("attribution", ""), retrieved=d.get("retrieved", "")),
                  **({"document": d["document"], "version": d["version"], "section": d["section"], "page": d["page"], "ocr": d["ocr"]} if "version" in d else {})} for s, d in scored[:k]]
 
     @staticmethod

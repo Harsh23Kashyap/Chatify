@@ -1,9 +1,13 @@
 import importlib, os, sys
 
 
-def Evidence(title="", text="", url="", authors=None, year="", venue="", source="", score=0.0, id=""):
+def Evidence(title="", text="", url="", authors=None, year="", venue="", source="", score=0.0, id="", attribution="", retrieved=""):
+    # attribution names where the passage came from in the publisher's own words
+    # (for example a Wikipedia article and its licence); retrieved is when the
+    # copy was taken. Both stay empty when the source carries no such metadata.
     return {"id": id or title[:60], "title": title, "text": text, "url": url, "authors": authors or [],
-            "year": str(year or ""), "venue": venue, "source": source, "score": float(score)}
+            "year": str(year or ""), "venue": venue, "source": source, "score": float(score),
+            "attribution": attribution, "retrieved": retrieved}
 
 
 def make_connector(block, base_dir="."):
