@@ -912,6 +912,17 @@ async function loadBudget(preserveEdits=false) {
     el("small",{text:"One question can use several model calls for search, the answer and checks. Failed attempts count. These counts are local, not a provider invoice."}),
     el("small",{text:"Usage day: "+data.day+" · Resets at midnight UTC"}),el("details",{},el("summary",{text:"How dollar limits work"}),el("p",{text:data.spend_note}))));return preserveEdits;
 }
+// A saved message must not sit over a field the reader has since changed: an
+// edit after a save replaces it with "Unsaved changes." until the next save.
+let budgetSavedValues=null;
+const budgetFieldIds=["budgetQuestions","budgetUser","budgetCalls","budgetSpend"];
+function budgetDirty(){return budgetSavedValues!==null&&budgetFieldIds.some((id,i)=>$("#"+id).value!==budgetSavedValues[i])}
+function markBudgetDirty(){
+  const status=$("#budgetStatus");if(!status)return;
+  status.querySelectorAll('p[role="status"]').forEach((p)=>p.remove());
+  if(budgetDirty()&&!status.querySelector(".budget-unsaved"))status.prepend(el("p",{class:"budget-unsaved",role:"status",text:"Unsaved changes."}));
+}
+budgetFieldIds.forEach((id)=>{const n=$("#"+id);if(n){n.addEventListener("input",markBudgetDirty);n.addEventListener("change",markBudgetDirty)}});
 $("#saveBudget").addEventListener("click", async function () {
   if (!canEdit||this.disabled) return;
   for(const id of ["budgetQuestions","budgetUser","budgetCalls","budgetSpend"]){const n=$("#"+id);if((id!=="budgetSpend"&&!n.value.trim())||!n.checkValidity()){n.setAttribute("aria-invalid","true");document.getElementById(id+"Error").hidden=false;$("#budgetStatus").textContent="Use a non-negative value within the shown limit; daily limits must be whole numbers.";n.reportValidity();return}n.setAttribute("aria-invalid","false");document.getElementById(id+"Error").hidden=true}
@@ -920,7 +931,7 @@ $("#saveBudget").addEventListener("click", async function () {
     const submitted=["budgetQuestions","budgetUser","budgetCalls","budgetSpend"].map(id=>$("#"+id).value);await api("/api/budget", { budget: { daily_questions: Number($("#budgetQuestions").value),
       user_daily_questions: Number($("#budgetUser").value), daily_model_calls: Number($("#budgetCalls").value),
       spend_cap_usd: $("#budgetSpend").value === "" ? null : Number($("#budgetSpend").value) } });
-    const edited=["budgetQuestions","budgetUser","budgetCalls","budgetSpend"].some((id,i)=>$("#"+id).value!==submitted[i]);const kept=await loadBudget(edited);$("#budgetStatus").prepend(el("p",{role:"status",text:kept?"Previous budget edits saved. Newer edits are still unsaved.":"Budget saved."}));
+    const edited=["budgetQuestions","budgetUser","budgetCalls","budgetSpend"].some((id,i)=>$("#"+id).value!==submitted[i]);const kept=await loadBudget(edited);budgetSavedValues=submitted.slice();$("#budgetStatus").prepend(el("p",{role:"status",text:kept?"Previous budget edits saved. Newer edits are still unsaved.":"Budget saved."}));
     didSave=true;
   } catch (error) { $("#budgetStatus").textContent = error.message; }
   finally { this.disabled = !canEdit;this.textContent=label;if(didSave)window.CCSavedFeedback(this,label); }
