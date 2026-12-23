@@ -30,6 +30,11 @@ class ConfigSaveReliability(unittest.TestCase):
     def test_toggle_label_syncs(self):
         s=read('chatify/web/settings.js')
         self.assertIn("state.textContent=e.target.checked?'On':'Off'",s)
+    def test_compact_step_badge_follows_step(self):
+        # The compact bar's number badge sits outside .build-step, so goStep's
+        # per-step loop never reached it and it stayed "1" beside "Step 5 of 6".
+        s=read('chatify/web/build.js')
+        self.assertIn('.build-steps-mobile .build-step-num',s)
     def test_stepper_labels_not_ellipsized(self):
         s=read('chatify/web/build.css')
         self.assertIn('.build-step-label{flex:0 0 auto',s)

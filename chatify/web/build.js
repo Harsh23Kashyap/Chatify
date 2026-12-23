@@ -63,6 +63,9 @@ function goStep(i) {
   });
   const mobileCur = document.querySelector(".build-steps-cur");
   if (mobileCur) mobileCur.textContent = `Step ${i + 1} of ${stepEls.length} · ${stepEls[i].querySelector(".build-step-label").textContent}`;
+  // The compact bar carries its own number badge; it sits outside .build-step, so the loop above never reached it.
+  const mobileNum = document.querySelector(".build-steps-mobile .build-step-num");
+  if (mobileNum) mobileNum.textContent = String(i + 1);
   const stepsNav = document.querySelector(".build-steps");
   if (stepsNav) { stepsNav.removeAttribute("data-open"); const t = $("#buildStepsToggle"); if (t) t.setAttribute("aria-expanded", "false"); }
   window.scrollTo({ top: 0, behavior: "instant" });
