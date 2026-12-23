@@ -151,12 +151,16 @@ const longAnswer = {
   await p.getByText('3 used for this answer', { exact: true }).waitFor();
   await topicRows.nth(1).click();
   await p.getByText('Unscoped answer', { exact: false }).first().waitFor();
+  // closeSources() plays a 160ms exit animation and clears the class when it finishes,
+  // so wait for the panel to close instead of sampling a single instant.
+  await p.waitForFunction(() => !document.querySelector('#app').classList.contains('src'), null, { timeout: 4000 }).catch(() => {});
   assert.equal(await p.evaluate(() => document.querySelector('#app').classList.contains('src')), false,
     'Sources panel should close on topic switch');
   await p.locator('.cite', { hasText: '[3]' }).last().click();
   await p.getByText('5 used for this answer', { exact: true }).waitFor();
   await topicRows.first().click();
   await p.getByText('Scoped answer', { exact: false }).first().waitFor();
+  await p.waitForFunction(() => !document.querySelector('#app').classList.contains('src'), null, { timeout: 4000 }).catch(() => {});
   assert.equal(await p.evaluate(() => document.querySelector('#app').classList.contains('src')), false,
     'Sources panel should close on topic switch back');
   await p.keyboard.press('Escape').catch(() => {});
