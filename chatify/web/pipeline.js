@@ -98,6 +98,18 @@ function editorList(section, cards, kind) {
 let dg;
 function redrawDiagram() { if (dg) { const n = diagram(); dg.replaceWith(n); dg = n; } }
 
+/* Saved drafts carry no separate name, so the card gets a short label from the brief's first clause and keeps
+   the whole brief visible on the card. Using the raw sentence as the title made the card look cut off. */
+function helperLabels(draft){
+  const clip=(text,max)=>{const t=String(text||'').replace(/\s+/g,' ').trim();if(t.length<=max)return t;const cut=t.slice(0,max);const at=cut.lastIndexOf(' ');return (at>12?cut.slice(0,at):cut).replace(/[\s.,;:]+$/,'')+'\u2026'};
+  const line=String(draft.brief||'').trim().split('\n')[0].replace(/\s+/g,' ').trim();
+  const given=String(draft.name||draft.service||'').trim();
+  if(given)return {title:clip(given,80),help:'Saved inert API helper. Not activated or run.'};
+  const clause=(line.split(/\s+(?:for|and|that|which|so|to)\s+|,\s+/)[0]||'').trim();
+  const title=clip(clause||line||'API helper',48);
+  const extra=line&&line!==title?' '+line:'';
+  return {title,help:'Saved inert API helper. Not activated or run.'+extra};
+}
 function codeCard(kind, title, help, ph, draftKey=kind) {
   const brief = el("textarea", { rows: "3", "aria-label": title + " description", placeholder: "Describe what this helper should do." });
   const example = el("details", {class:"helper-example"}, el("summary",{text:"Example description"}),el("p",{class:"h",text:ph.replace(/^Example: /, "")}));
@@ -171,7 +183,7 @@ function build(col) {
     codeCard("search", "Search connector", "Pulls passages from your own API or website.", "Example: search my clinic's JSON API at https://example.org/api, using the q parameter, and return title, text and link."),
     codeCard("clean_query", "Query cleaning", "Tidies a question before it is searched.", "Example: remove filler words, keep drug names and numbers, and lowercase everything."));
 
-  for(const [key,draft] of Object.entries(helperState))if(key.startsWith('search_'))code.append(codeCard('search',draft.service||draft.brief?.split('\n')[0]?.slice(0,70)||'API helper','Saved inert API helper. Not activated or run.','',key));
+  for(const [key,draft] of Object.entries(helperState))if(key.startsWith('search_')){const lab=helperLabels(draft);code.append(codeCard('search',lab.title,lab.help,'',key))}
   const promptCards = [...prompts.querySelectorAll(":scope > details.stage")];
   const codeCards = [...code.querySelectorAll(":scope > details.helper")];
   promptCards.forEach(c=>c.remove());codeCards.forEach(c=>c.remove());
