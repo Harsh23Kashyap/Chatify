@@ -10,20 +10,19 @@ budget:
 app:
   id: rag-paper-trail
   title: Paper Trail - preview
-  tagline: Public preview of scholarly paper discovery. Paid answers are disabled
-    until a verified spending limit is in place.
+  tagline: Search Crossref and arXiv records about retrieval-augmented generation.
+    This preview returns the records it finds; written answers stay off until a
+    spending limit is set.
   accent: '#B94735'
   accent2: '#E9D6B8'
   footer: Paper records and abstracts are provided by Crossref and arXiv when available.
     Metadata and abstracts are not full-paper reading; unavailable details remain
     unknown.
   examples:
-  - Find scholarly papers about retrieval-augmented generation and summarize the returned
-    records.
-  - What papers in the returned results study retrieval methods for retrieval-augmented
-    generation?
-  - Compare the abstracts and publication details of returned papers about evaluating
-    retrieval-augmented generation.
+  - Find scholarly papers about retrieval-augmented generation.
+  - Which returned papers study retrieval methods for retrieval-augmented generation?
+  - Show the abstracts and publication details of papers about evaluating retrieval-augmented
+    generation.
   language: en
   theme: auto
 provider:
@@ -85,7 +84,7 @@ prompt:
       the returned records establish it.
   answer_note: Answers depend on relevant records being available from the configured
     sources. Crossref and arXiv metadata or abstracts are not full-paper reading.
-  source_preview_only: false
+  source_preview_only: true
   revise: false
   no_evidence: I could not find a relevant RAG paper record in the configured sources.
 memory:
