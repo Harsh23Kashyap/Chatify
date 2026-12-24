@@ -5,9 +5,11 @@ from chatify import weather_contract as w, workspace, providers
 from chatify.pipeline import Engine
 from chatify.store import Store
 from chatify import schema
+from gate_support import NoKeyGate
 
-class Tests(unittest.TestCase):
+class Tests(NoKeyGate):
  def setUp(self):
+  super().setUp()
   self.ev=[{'n':1,'id':'open-meteo-current-x','source':'open-meteo-weather','text':'This weather data is for Bengaluru, Karnataka, India.\nLive conditions valid at 2026-11-06T20:45 (Asia/Kolkata).\n- Temperature: 21.8 C (feels like 22.2 C)\n- Humidity: 90%\n- Wind: 5.2 km/h\n- Precipitation in the 15 minutes up to that time: 0.1 mm. Retrieved: 2026-11-06 15:15 UTC. All times below are Asia/Kolkata.'}]
   self.key='1:2026-11-06T20:45:temperature_2m'
   self.day=[dict(self.ev[0],id='open-meteo-tomorrow-mumbai',text='This weather data is for Mumbai, India.\nTomorrow in Mumbai, India (Asia/Kolkata):\n2026-11-07: clear, high 31.2 C, low 24.3 C, rain chance 0%, rain total 0.0 mm, max wind 12.1 km/h. Retrieved: 2026-11-06 15:15 UTC. All times below are Asia/Kolkata.')]
@@ -52,7 +54,7 @@ class Tests(unittest.TestCase):
  def test_one_real_selection_call_and_effective_policy(self):
   p=Mock();p.complete.return_value=json.dumps({'answer':[{'fact_id':self.key}]});w.synthesize(p,'temperature?',self.ev,'ACTIVE POLICY');self.assertEqual(p.complete.call_count,1);messages=p.complete.call_args.args[0];self.assertIn('ACTIVE POLICY',messages[0]['content']);self.assertIn('temperature_2m',messages[1]['content']);self.assertNotIn('"evidence"',messages[1]['content'])
  def engine(self):
-  e=Engine(schema.load(str(pathlib.Path(__file__).resolve().parents[1]/'apps/minimal/app.yaml')),Store(':memory:'));e.missing_key=lambda:False  # this case is about the weather contract, not the key gate
+  e=Engine(schema.load(str(pathlib.Path(__file__).resolve().parents[1]/'apps/minimal/app.yaml')),Store(':memory:'))  # this case is about the weather contract, not the key gate
   return e
  def test_no_override_policy(self):
   e=self.engine();self.assertIn(e.cfg['prompt']['system'],e.answer_constraints())

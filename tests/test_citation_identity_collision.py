@@ -5,8 +5,9 @@ from unittest.mock import Mock
 from chatify import schema
 from chatify.store import Store
 from chatify.pipeline import Engine
+from gate_support import NoKeyGate
 
-class CitationIdentityCollision(unittest.TestCase):
+class CitationIdentityCollision(NoKeyGate):
     def evidence(self):
         return [{'n': 2, 'id': 'real-study', 'source': 'docs', 'title': 'Wing study',
                  'text': 'Formula One wings generate downforce.', 'year': '2026',

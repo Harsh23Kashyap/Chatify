@@ -3,6 +3,7 @@ import unittest
 from unittest import mock
 from chatify import pipeline, providers, schema
 from chatify.store import Store
+from gate_support import NoKeyGate
 
 
 def engine():
@@ -11,7 +12,8 @@ def engine():
                            Store(":memory:"))
 
 
-class NoKeyPreflight(unittest.TestCase):
+class NoKeyPreflight(NoKeyGate):
+    real_key_gate = True  # the gate's own case, so it sees the real rule
     def test_missing_key_short_circuits_before_retrieval(self):
         e = engine()
         with mock.patch.object(providers, "_key", return_value=""), \
