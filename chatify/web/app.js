@@ -916,7 +916,7 @@ async function stream(body, onEvent) {
   const h = { "Content-Type": "application/json" };
   if (S.token) h.Authorization = "Bearer " + S.token;
   const r = await fetch("/api/ask-stream", { method: "POST", headers: h, body: JSON.stringify(body), signal: aborter.signal });
-  if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || ("The app returned an error (HTTP " + r.status + ")")); }
+  if (!r.ok) { const d = await r.json().catch(() => ({})); if (r.status === 429 && !d.error) throw new Error("This demo has reached its question limit for today. Try again tomorrow, or run your own copy."); throw new Error(d.error || ("The app returned an error (HTTP " + r.status + ")")); }
   const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "";
   for (;;) {
     const { value, done } = await reader.read(); if (done) break;
@@ -1104,7 +1104,7 @@ function updateModelBadge() {
   let bar = $("#keyBar");
   if (noKey && !bar) {
     bar = el("div", { id: "keyBar", class: "key-bar", role: "note" },
-      el("span", { text: "No API key is available in this session. New requests cannot use this AI provider. Saved answers keep their original status. " }),
+      el("span", { text: "No API key is available in this session. New requests cannot use this AI provider. New answers use only the saved sources, not the AI model, until a key is added. Saved answers keep their original status. " }),
       el("a", { href: (window.CC_APP_BASE || "") + "/settings.html#sec-model", text: "Add a key in Configuration" }));
     const main = document.querySelector("main") || document.body;
     main.prepend(bar);

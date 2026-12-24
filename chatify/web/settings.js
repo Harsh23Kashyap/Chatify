@@ -260,8 +260,6 @@ async function states() {
 const C = (k, label, help) => ({ key: k, label, help, type: "color", colors: true });
 const SECTIONS = [
   { id: "wording", icon: "Aa", tone: "green", title: "Wording", sub: "The words people read", help: "Leave a box empty to keep the default text from the app file.", fields: [
-    { key: "logo_watermark", label: "Subtle logo watermark", help: "Optional background mark. It does not cover chat text and can be turned off.", type: "toggle" },
-    { key: "logo", label: "Logo", help: "Optional. Choose a picture; it blends into the page.", type: "logo" },
     { key: "txt_title", label: "App name", help: "Shown in the top bar, the welcome screen and the browser tab.", type: "text", ph: "Blank uses the app default" },
     { key: "txt_tagline", label: "Welcome line", help: "The sentence under the name on an empty chat.", type: "text", ph: "Blank uses the app default" },
     { key: "txt_examples", label: "Example questions", help: "One per line (up to 8). They appear as buttons on an empty chat.", type: "area", ph: "What is the source for this claim?\nWhich sources disagree, and why?" },
@@ -270,6 +268,10 @@ const SECTIONS = [
     { key: "txt_disclaimer", label: "Small line under the box (right)", help: "For example a disclaimer.", type: "text" },
     { key: "txt_sidebar", label: "Sidebar heading", help: "The title above your chat list.", type: "text", ph: "Conversations" },
     { key: "txt_footer", label: "Sidebar footer note", help: "Text at the bottom of the sidebar.", type: "text" } ] },
+  { id: "branding", icon: "\u25A3", tone: "blue", title: "Logo and imagery", sub: "Branding, not wording", help: "The logo and its watermark are pictures, not text. The logo blends into the page, and both can be turned off.", fields: [
+    { key: "logo_watermark", label: "Subtle logo watermark", help: "Optional background mark. It does not cover chat text and can be turned off.", type: "toggle" },
+    { key: "logo", label: "Logo", help: "Optional. Choose a picture; it blends into the page.", type: "logo" },
+  ] },
   { id: "colors", icon: "\u25D0", tone: "blue", title: "Colors", sub: "Every color, for light and dark", help: "Pick which set you are editing with the Light / Dark switch. The mode setting decides which set people see.", modeTabs: true, fields: [
     { key: "mode", label: "Which set to show", help: "Light, dark, or follow the person's device. Visitors can still flip it with the sun/moon button.", type: "select" },
     C("brand", "Main color", "Titles, your messages, buttons and links."),
@@ -777,13 +779,25 @@ async function init() {
   $("#lead").after(overview);
   const sourceOverview=el("div",{class:"loaded-source-overview",role:"status"});window.CCSourceOverview=sourceOverview;
   const sourceNames={local_files:"Local documents",http_json:"Custom API",pubmed:"PubMed",arxiv:"arXiv",python:"Python helper",web_search:"Web search",wikipedia:"Wikipedia",crossref:"Crossref",openalex:"OpenAlex"};
+  /* Reachability is per source: say which sources were live-checked instead of repeating an untested claim beside a checked card. */
+  let liveChecks={},liveDay='';
+  const checkable=['wikipedia','arxiv','pubmed','crossref','openalex'];
+  const loadLiveChecks=async()=>{try{const st=await api('/api/workspace/status');const rows=(st&&st.last_live&&st.last_live.results)||[];liveChecks=Object.fromEntries(rows.filter(r=>r&&r.item).map(r=>[r.item,r]));liveDay=st.last_live.at?new Date(st.last_live.at*1000).toLocaleDateString(undefined,{day:'numeric',month:'short'}):''}catch{liveChecks={};liveDay=''}};
+  const reachabilityNote=(sources,saved)=>{
+    const base=saved?'Saved to the app file. Restart this workspace to apply these sources.':'Sources from the loaded app file.';
+    const names=[...new Set((sources||[]).map(s=>s.type).filter(t=>checkable.includes(t)))];
+    const checked=names.filter(t=>liveChecks[t]),missing=names.filter(t=>!liveChecks[t]);
+    const label=t=>sourceNames[t]||t;
+    if(!checked.length)return base+' Reachability has not been tested. Optional web searches below do not replace these sources.';
+    return base+' Live check'+(liveDay?' '+liveDay:'')+': '+checked.map(label).join(', ')+'.'+(missing.length?' Not checked yet: '+missing.map(label).join(', ')+'.':'')+' Optional web searches below do not replace these sources.';
+  };
   const sourceSummary=(sources,saved=false)=>{
     let title=sourceOverview.querySelector('b'),note=sourceOverview.querySelector('small');if(!title){title=el('b');note=el('small');sourceOverview.append(title,note)}title.textContent=saved?'Saved workspace sources':'Configured workspace sources';
     const previous=new Map([...sourceOverview.querySelectorAll('p[data-source-id]')].map(n=>[n.dataset.sourceId,n])),scroll=window.scrollY;sourceOverview.querySelector('.no-workspace-sources')?.remove();
     for(const x of sources){const id=x.id||x.label,text=(x.label||x.id)+' · '+(sourceNames[x.type]||x.type||'Source');let row=previous.get(id),changed=!row||row.textContent!==text;if(!row)row=el('p',{'data-source-id':id});row.textContent=text;sourceOverview.insertBefore(row,note);previous.delete(id);if(changed&&saved&&!matchMedia('(prefers-reduced-motion:reduce)').matches&&!['calm','none'].includes(theme?.motion))revealMotion(row,[{opacity:.65},{opacity:1}],{duration:160,easing:'ease-out'})}
     previous.forEach(n=>n.remove());if(!sources.length)sourceOverview.insertBefore(el('p',{class:'no-workspace-sources local-empty',text:'No sources configured.'}),note);
-    note.textContent=saved?'Saved to the app file. Restart this workspace to apply these sources. Reachability has not been tested.':'Sources from the loaded app file. Reachability has not been tested. Optional web searches below do not replace these sources.';if(saved)window.scrollTo({top:scroll,behavior:'instant'});
-  };sourceSummary(c.sources);
+    note.textContent=reachabilityNote(sources,saved);if(saved)window.scrollTo({top:scroll,behavior:'instant'});
+  };await loadLiveChecks();sourceSummary(c.sources);
   document.addEventListener("cc-workspace-saved",e=>{if(e.detail?.config?.sources)sourceSummary(e.detail.config.sources,true)});
   const search=$("#sec-search");if(search)search.prepend(sourceOverview);
   const d = await api("/api/settings"); cur = d.settings; canEdit = d.can_edit; try { keyInfo = (await api("/api/provider/status")).keys; } catch (e) { keyInfo = {}; }

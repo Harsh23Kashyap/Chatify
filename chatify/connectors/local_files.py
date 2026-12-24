@@ -4,6 +4,9 @@ from .base import Evidence
 
 TOKEN = re.compile(r"[a-z0-9]{2,}")
 STOP = set("the of and to in is are for on with that this as by an be or it at from was were which can".split())
+# Question and auxiliary words carry no topic. Left in the query they match almost any
+# passage and can rank a page that shares no subject with the question.
+STOP |= set("why what how does do did have has had when where who whom whose if then than so but not no yes there here their them they we you your i me my our its about into over under more most".split())
 
 
 def tokens(s):
@@ -371,8 +374,23 @@ class LocalFiles:
                 return self._search(query, k, documents)
         return self._search(query, k, documents)
 
+    @staticmethod
+    def _variants(term):
+        """Word forms one query term may legitimately match: plural, past, participle.
+
+        Without this a question asking what something looks like misses a passage that
+        says how it looks, and a shorter passage that repeats the bare noun wins instead.
+        """
+        out = {term}
+        for suffix in ("s", "es", "ed", "ing", "d"):
+            out.add(term + suffix)
+        if term.endswith("s") and len(term) > 3:
+            out.add(term[:-1])
+        return out
+
     def _search(self, query, k, documents=None):
         q = tokens(query)
+        qsets = [self._variants(t) for t in q]
         scored = []
         for d in self.docs:
             if documents is not None and d.get("document") not in documents: continue
@@ -380,9 +398,13 @@ class LocalFiles:
             for t in d["tok"]:
                 tf[t] = tf.get(t, 0) + 1
             s = 0.0
-            for t in q:
-                if t in tf:
-                    s += self.idf.get(t, 0) * tf[t] * 2.2 / (tf[t] + 1.2 * (0.25 + 0.75 * len(d["tok"]) / (self.avg or 1)))
+            for forms in qsets:
+                matched = [t for t in tf if t in forms]
+                if not matched:
+                    continue
+                weight = sum(tf[t] for t in matched)
+                idf = max(self.idf.get(t, 0) for t in matched)
+                s += idf * weight * 2.2 / (weight + 1.2 * (0.25 + 0.75 * len(d["tok"]) / (self.avg or 1)))
             if s > 0:
                 scored.append((s, d))
         if getattr(self, "semantic_model", "") and self.docs:
