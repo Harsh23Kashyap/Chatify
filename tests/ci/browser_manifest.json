@@ -541,7 +541,8 @@
   "workspace_review_confirm_harness.cjs": "node",
   "sidebar_other_session_browser.cjs": "generic",
   "answer_lands_at_its_start_browser.cjs": "generic",
-  "provider_readiness_before_send_browser.cjs": "generic"
+  "provider_readiness_before_send_browser.cjs": "generic",
+  "start_failure_browser.cjs": "generic"
  },
  "excluded": {
   "builder_keep_current_native_event_dispatch_diagnostic.cjs": "Instrumented diagnostic copy, not a regression verdict.",
