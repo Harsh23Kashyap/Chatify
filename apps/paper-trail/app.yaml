@@ -451,10 +451,15 @@ pipeline_prompts:
       that no relevant discussion is recorded. Do not include labels, lists, citations,
       or extra commentary unless needed to faithfully summarize the conversation.'
   'on':
-    question_check: true
-    relevance: true
-    faithfulness: true
-    revise: true
+    question_check: false
+    standalone: false
+    queries: false
+    relevance: false
+    answer: false
+    faithfulness: false
+    revise: false
+    followups: false
+    summary: false
 appearance:
   mode: light
   light:
