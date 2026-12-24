@@ -4,11 +4,12 @@ from unittest.mock import patch
 from chatify import schema
 from chatify.pipeline import Engine,concise_request,word_count_request
 from chatify.store import Store
+from gate_support import NoKeyGate
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-class PlainLanguageDepth(unittest.TestCase):
+class PlainLanguageDepth(NoKeyGate):
  def engine(self):
   c=schema.load(str(ROOT/'apps/formulaone/app.yaml'));c['memory']['enabled']=False;c['retrieval']['query_rewrite']=False;c['retrieval']['query_expansion']=False;c['prompt']['auto_repair']=False;c['prompt']['model_followups']=False
-  e=Engine(c,Store(':memory:'));e.followups=lambda *a,**k:[];e.missing_key=lambda:False  # this case is about answer depth, not the key gate
+  e=Engine(c,Store(':memory:'));e.followups=lambda *a,**k:[]  # this case is about answer depth, not the key gate
   return e
  def test_plain_language_is_not_forced_short(self):
   e=self.engine()

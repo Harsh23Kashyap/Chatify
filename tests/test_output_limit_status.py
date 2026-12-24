@@ -4,8 +4,9 @@ from chatify import providers,schema
 from chatify.pipeline import Engine
 from chatify.store import Store
 from chatify.exports import answer_markdown
+from gate_support import NoKeyGate
 TEXT='Formula One wings generate downforce. [1] More details include'
-class OutputLimit(unittest.TestCase):
+class OutputLimit(NoKeyGate):
  def test_complete_preserves_partial_and_no_fallback(self):
   p=providers.OpenAICompatible(schema.validate({'provider':{'type':'openai','model':'gpt-4o-mini'}}));other=Mock()
   with patch.object(p,'_auth',return_value={}),patch.object(providers,'_post',return_value={'choices':[{'message':{'content':TEXT},'finish_reason':'length'}]}):
@@ -25,7 +26,7 @@ class OutputLimit(unittest.TestCase):
    class P:
     def complete(self,m):calls.append(m);raise providers.OutputLimitReached(text)
     def stream(self,m):calls.append(m);yield text;raise providers.OutputLimitReached()
-   e.provider=P();e.missing_key=lambda:False;e.followups=Mock(side_effect=AssertionError('no model followup after limit'));e._summarize=Mock(side_effect=AssertionError('no model summary after limit'));e.retrieve=lambda *a,**k:([{'n':1,'title':'F1','text':'Formula One wings generate downforce.','year':'','source':'docs','url':'fixture:source'}],{});chat=e.store.new_chat('u')
+   e.provider=P();e.followups=Mock(side_effect=AssertionError('no model followup after limit'));e._summarize=Mock(side_effect=AssertionError('no model summary after limit'));e.retrieve=lambda *a,**k:([{'n':1,'title':'F1','text':'Formula One wings generate downforce.','year':'','source':'docs','url':'fixture:source'}],{});chat=e.store.new_chat('u')
    with patch.object(e,'_llm_on',return_value=False):r=list(e.ask_stream('u',chat,'Explain Formula One wings.',new_topic=True))[-1][1] if stream else e.ask('u',chat,'Explain Formula One wings.',new_topic=True)
    self.assertEqual(r['model_status'],'output_limit');self.assertEqual(e.store.turn('u',r['id'])['model_status'],'output_limit');self.assertEqual(len(calls),1);self.assertTrue(r['answer'].startswith(text));self.assertIn('configured output limit and is incomplete',r['answer']);saved=e.store.turn('u',r['id']);self.assertEqual(saved['answer'],r['answer']);self.assertIn(r['answer'],answer_markdown(c['app'],saved));self.assertFalse(r['answer_verified'])
  def test_status_migrates_and_survives_disk_reopen(self):
