@@ -221,15 +221,28 @@ function toast(msg, actionLabel, action) {
 
 
 function inline(parent, text, evidence, question) {
-  // safe inline markdown: **bold**, `code`, and [n] citations. Everything is text nodes.
-  let afterCite = false;
-  text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[\d+\])/).forEach((p) => {
-    let m; const wasCite = afterCite; afterCite = false;
-    if ((m = p.match(/^\[(\d+)\]$/)) && evidence.some((e) => e.n === +m[1])) { parent.append(el("button", { class: "cite", title: "Show source " + m[1], onclick: (ev) => showSources(evidence, +m[1], ev.currentTarget, question) }, "[" + m[1] + "]")); afterCite = true; }
+  // Safe inline markdown: **bold**, `code`, and [n] citations. Everything is text nodes.
+  // A marker followed by punctuation becomes one unbreakable run (".cite-pair"), so the
+  // full stop sits against the marker instead of behind its padding, and no line break
+  // can separate them. The pair carries the punctuation as its own text node, which keeps
+  // the button's accessible name to "[n]" and leaves copied text free of invisible joins.
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[\d+\])/);
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i]; let m;
+    if ((m = p.match(/^\[(\d+)\]$/)) && evidence.some((e) => e.n === +m[1])) {
+      const btn = el("button", { class: "cite", title: "Show source " + m[1], onclick: (ev) => showSources(evidence, +m[1], ev.currentTarget, question) }, "[" + m[1] + "]");
+      const next = parts[i + 1] || "";
+      if (/^[.,;:!?)]/.test(next)) {
+        const pair = el("span", { class: "cite-pair" });
+        pair.append(btn, document.createTextNode(next[0]));
+        parent.append(pair);
+        parts[i + 1] = next.slice(1);
+      } else parent.append(btn);
+    }
     else if (/^\*\*[^*]+\*\*$/.test(p)) parent.append(el("strong", { text: p.slice(2, -2) }));
     else if (/^`[^`]+`$/.test(p)) parent.append(el("code", { text: p.slice(1, -1) }));
-    else if (p) parent.append(document.createTextNode((wasCite && /^[.,;:!?)]/.test(p) ? "\u2060" : "") + p));
-  });
+    else if (p) parent.append(document.createTextNode(p));
+  }
 }
 function renderAnswer(text, evidence, question) {
   const box = el("div", { class: "a" });
