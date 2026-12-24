@@ -109,6 +109,25 @@ class SharedBoundary(unittest.TestCase):
    self.assertEqual(self.store.export_all('visitor:'+'a'*32),before)
   finally:
    self.root=old;server.shutdown();server.server_close()
+ def test_preview_only_app_is_not_blocked_by_the_spend_cap(self):
+  # A passages-only app answers from records and never calls a model, so a zero dollar
+  # cap must not gate it: the gate used to fire before the free preview code could run.
+  self.cfg['provider']['type']='openai'
+  self.cfg['budget']['spend_cap_usd']=0
+  self.cfg['prompt']['source_preview_only']=True
+  server=ThreadingHTTPServer(('127.0.0.1',0),make_handler(self.cfg,self.engine))
+  threading.Thread(target=server.serve_forever,daemon=True).start()
+  old=self.root;self.root='http://127.0.0.1:'+str(server.server_port)
+  try:
+   self.assertTrue(json.loads(self.call('/api/config')[1])['preview_only'],'the composer needs to know this app answers with records')
+   with patch.object(self.engine.provider,'complete',side_effect=AssertionError('no model call in a records-only app')),patch.object(self.engine.provider,'stream',side_effect=AssertionError('no model call in a records-only app')):
+    status,body,_=self.call('/api/ask',{'question':'Find RAG papers'})
+   self.assertEqual(status,200,body)
+   answer=json.loads(body)
+   self.assertNotEqual(answer['model_status'],'no_key')
+   self.assertFalse(answer['answer_verified'])
+  finally:
+   self.root=old;server.shutdown();server.server_close()
  def test_nonshared_standalone_keeps_local_edit_permission(self):
   self.cfg.pop('_shared_gallery_builtin');self.assertEqual(self.call('/api/settings')[0],200);self.assertTrue(json.loads(self.call('/api/settings')[1])['can_edit'])
  def test_default_deny_method_matrix(self):
