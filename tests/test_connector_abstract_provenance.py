@@ -26,6 +26,11 @@ class ConnectorAbstractProvenance(unittest.TestCase):
  def test_connector_origin_not_source_name_or_length(self):
   for row in (self.arxiv('Sparse retrieval compares methods.'),self.crossref('<jats:p>Sparse retrieval.</jats:p>')):
    self.assertEqual(row['content_kind'],'abstract');self.assertIn(LABEL,evidence_text(row));self.assertNotIn('[Connector returned',row['text'])
+ def test_crossref_abstract_entities_are_decoded(self):
+  # Crossref returns JATS with escaped, often double-encoded entities. Review 19 Dec: excerpts showed "&amp;gt;".
+  row=self.crossref('<jats:p>Power &amp;gt; 50% &amp;amp; rising &lt;b&gt;MGU-H&lt;/b&gt;</jats:p>')
+  self.assertIn('Power > 50% & rising MGU-H',row['text'])
+  self.assertNotIn('&amp;',row['text'])
  def test_empty_summaries_and_abstracts_are_not_marked_abstract(self):
   for row in (self.arxiv('  '),self.crossref(''),self.crossref('<jats:p> </jats:p>')):
    self.assertEqual(row['content_kind'],'title_only');self.assertNotIn(LABEL,evidence_text(row))

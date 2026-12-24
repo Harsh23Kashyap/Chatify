@@ -48,6 +48,7 @@ const NAMED_SOURCES = [
 ];
 
 const STAGE_NAMES = { question_check: "Question check", standalone: "Follow-up rewrite", queries: "Search queries", relevance: "Relevance filter", answer: "Answer", faithfulness: "Support check", revise: "Revise against the sources", followups: "Follow-up suggestions", summary: "Conversation summary" };
+const STAGE_HELP = { question_check: "Rewrites a vague question into one the search can use.", standalone: "Turns a follow-up like \"why?\" into a full question from the conversation so far.", queries: "Writes the keyword searches that go out to your sources.", relevance: "Drops passages that do not help answer this question.", answer: "Writes the answer from the passages it kept.", faithfulness: "Checks the answer against those passages before anyone sees it.", revise: "Rewrites the answer when that check finds a claim the passages do not support.", followups: "Suggests the next questions at the end of an answer.", summary: "Keeps a short summary of the conversation so follow-ups stay on topic." };
 
 const state = { brief: "", selected: [], provider: null, model: "", canEdit: false, canBuild: false, providerOk: false, jobId: null, timer: null, running: false, currentYaml: "", currentSections: [], draftId: "", workspace: null, restoring: "" };
 
@@ -63,6 +64,9 @@ function goStep(i) {
   });
   const mobileCur = document.querySelector(".build-steps-cur");
   if (mobileCur) mobileCur.textContent = `Step ${i + 1} of ${stepEls.length} · ${stepEls[i].querySelector(".build-step-label").textContent}`;
+  // The compact bar carries its own number badge; it sits outside .build-step, so the loop above never reached it.
+  const mobileNum = document.querySelector(".build-steps-mobile .build-step-num");
+  if (mobileNum) mobileNum.textContent = String(i + 1);
   const stepsNav = document.querySelector(".build-steps");
   if (stepsNav) { stepsNav.removeAttribute("data-open"); const t = $("#buildStepsToggle"); if (t) t.setAttribute("aria-expanded", "false"); }
   window.scrollTo({ top: 0, behavior: "instant" });
@@ -462,7 +466,10 @@ async function openReview() {
       const r = el("div", "build-rv-row");
       const chip = el("span", "build-onoff " + (on ? "on" : "off"), on ? "On" : "Off");
       r.append(chip, el("span", null, STAGE_NAMES[k]));
-      how.append(r);
+      const stage = el("div", "build-rv-stage");
+      stage.append(r);
+      if (STAGE_HELP[k]) stage.append(el("p", "build-rv-muted build-rv-stage-help", STAGE_HELP[k]));
+      how.append(stage);
     });
   } else {
     how.append(el("p", "build-rv-muted", "The nine answer steps run with this app's current wording. Change any of them after the app starts - every change is versioned."));

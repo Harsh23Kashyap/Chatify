@@ -990,6 +990,12 @@ body.settings-preview-hidden #pvbox,body.settings-preview-hidden #pvfab{display:
 #sec-search .loaded-source-overview {padding:12px;border-radius:10px;background:#f1f6ef}
 #col .workspace-fields fieldset {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #col .workspace-fields fieldset fieldset {grid-column:1/-1}
+/* A toggle inside an advanced fieldset heads its own fields: full row above them,
+   never a cell beside the middle of the form. Its body keeps the two-column field
+   layout inside the spanned row. */
+#col .workspace-fields fieldset>.workspace-field.workspace-toggle {grid-column:1/-1}
+#col .workspace-fields fieldset>div {grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+@media(max-width:760px){#col .workspace-fields fieldset>div {grid-template-columns:1fr}}
 #col .workspace-fields fieldset label:has(textarea) {grid-column:1/-1}
 #col .workspace-fields fieldset label {min-width:0}
 @media(max-width:760px){#col .workspace-fields fieldset{grid-template-columns:1fr}#col > .tile,#look>.tile{padding:16px 12px!important}#col .workspace-status-row{grid-template-columns:1fr;gap:4px}}

@@ -7,7 +7,7 @@ class ConfigSaveReliability(unittest.TestCase):
         self.assertIn("provider:['type','model','base_url','temperature','max_output_tokens']",s)
     def test_additional_fields_dirty_and_inline_save(self):
         s=read('chatify/web/configstate.js')
-        for needle in ['Unsaved additional-field changes','workspace-fields-inline-save','beforeunload','Apply does not save these fields']:
+        for needle in ['Unsaved additional-field changes','workspace-fields-inline-save','beforeunload','These fields save only with Save source and additional fields']:
             self.assertIn(needle,s)
     def test_apply_one_click_and_dirty_guard(self):
         s=read('chatify/web/settingssimple.js')
@@ -21,7 +21,7 @@ class ConfigSaveReliability(unittest.TestCase):
         # Main's Apply saves provider.timeout; scope copy must say so and the
         # additional-field dirty state must clear (with a fresh revision) when it does.
         s=read('chatify/web/configstate.js')
-        for needle in ['Except for the provider timeout, Apply does not save these fields',
+        for needle in ['These fields save only with Save source and additional fields. The answer settings do not write them.',
                        'Apply saves only the provider timeout among these fields',
                        'Provider timeout saved','d.revision=latest.revision']:
             self.assertIn(needle,s)
@@ -30,6 +30,11 @@ class ConfigSaveReliability(unittest.TestCase):
     def test_toggle_label_syncs(self):
         s=read('chatify/web/settings.js')
         self.assertIn("state.textContent=e.target.checked?'On':'Off'",s)
+    def test_compact_step_badge_follows_step(self):
+        # The compact bar's number badge sits outside .build-step, so goStep's
+        # per-step loop never reached it and it stayed "1" beside "Step 5 of 6".
+        s=read('chatify/web/build.js')
+        self.assertIn('.build-steps-mobile .build-step-num',s)
     def test_stepper_labels_not_ellipsized(self):
         s=read('chatify/web/build.css')
         self.assertIn('.build-step-label{flex:0 0 auto',s)

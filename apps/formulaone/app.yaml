@@ -36,22 +36,22 @@ sources:
   type: python
   label: FIA 2026 technical and sporting regulations (dated snapshots)
   entry: f1_sources:search
-  weight: 1.0
+  weight: 2.6
 - id: api-1
   label: arXiv
-  weight: 1.0
+  weight: 0.5
   type: arxiv
 - id: api-2
   label: Crossref
-  weight: 1.0
+  weight: 0.35
   type: crossref
 - id: api-3
   label: Wikipedia
-  weight: 1.0
+  weight: 0.45
   type: wikipedia
 - id: api-4
   label: PubMed
-  weight: 1.0
+  weight: 0.35
   type: pubmed
 retrieval:
   top_k: 12
@@ -62,7 +62,7 @@ prompt:
   system: 'You answer only from the numbered evidence. Cite with [n], placing each
     number right after the clause it supports, not at the end of the answer. If the
     evidence does not cover the question, say so in one plain sentence with no citations
-    and do not point the reader elsewhere. Take one clear stance that matches the
+    and do not point the reader elsewhere. For questions about the rules, the dated FIA regulation snapshots are the authoritative source: answer from those passages and cite them first, and use other sources only as supporting context; if the regulations do not settle the point, say that plainly instead of relying on a secondary source. Take one clear stance that matches the
     evidence and do not add claims the passages do not make: no years, numbers or
     study details that are not written in a passage, and no remarks about limits (such
     as small or short) unless a passage states them. Refer to the sources as "the
