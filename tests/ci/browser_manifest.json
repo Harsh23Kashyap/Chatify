@@ -30,6 +30,7 @@
   "answer_actions_browser.cjs": "generic",
   "answer_captured_browser.cjs": "generic",
   "answer_copy_pending_browser.cjs": "generic",
+  "answer_provenance_browser.cjs": "generic",
   "answer_support_group_motion_browser.cjs": "generic",
   "appbuilder_browser.cjs": "generic",
   "appbuilder_full_browser.cjs": "brand",
