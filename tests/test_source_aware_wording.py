@@ -27,6 +27,7 @@ def engine(sources, prompt=None, output='Dark matter is constrained. [1]'):
     })
     e = Engine(cfg, Store(':memory:'))
     e._llm_on = lambda key: False
+    e.missing_key = lambda: False  # this case is about the answer wording, not the key gate
     e.provider = Mock()
     e.provider.complete.return_value = output
     e.provider.stream.return_value = iter([output])
