@@ -247,7 +247,7 @@ def retrieval_topic(question):
     return q
 
 
-def relevance_gate(question, found, public_ids=None):
+def relevance_gate(question, found, public_ids=None, source_weights=None):
     """Drop retrieved passages that share no vocabulary with the question.
 
     Keyword search against open APIs (Wikipedia, news) can return popular but unrelated
@@ -389,7 +389,13 @@ def relevance_gate(question, found, public_ids=None):
     # order keeps the most on-question passage first; ties keep the connector's
     # own ranking.
     weight = {w: 0.5 + (len(scored) - df[w]) / len(scored) for w, _ in q_variants}
-    kept.sort(key=lambda nep: (-sum(weight[w] for w, v in q_variants if v & nep[2]), -nep[0], -(nep[1].get("score") or 0)))
+    # A source's configured weight has to count here, not only in the connector
+    # score below: this overlap sort runs first, so a heavily weighted source
+    # whose passage shares slightly less question vocabulary still lost to a
+    # general one. Formula One asked for the dated FIA regulation snapshots to
+    # lead rules answers, and weighting alone never showed it (2026-12-24).
+    src_weight = source_weights or {}
+    kept.sort(key=lambda nep: (-(sum(weight[w] for w, v in q_variants if v & nep[2]) * float(src_weight.get(nep[1].get("source"), 1.0))), -nep[0], -(nep[1].get("score") or 0)))
     # Adjacent-rider demotion - never drops. When at least two retained public
     # passages carry a title-level discriminating question word, public passages
     # whose titles share none of those words sink to the end with provenance
@@ -1051,7 +1057,7 @@ class Engine:
             found = own_part + pub_part
         else:
             if not plan:
-                found = relevance_gate(question, found, public_ids=search_ids)
+                found = relevance_gate(question, found, public_ids=search_ids, source_weights=weights)
             else:
                 # Agent mode searched once per sub-question, but the gate still judged every passage against
                 # the whole compound question. The passage answering the second part shares less of the
@@ -1061,7 +1067,7 @@ class Engine:
                 # union in score order, which rescues the second passage without loosening any one gate.
                 kept, order = {}, []
                 for one in [question] + plan:
-                    for e in relevance_gate(one, found, public_ids=search_ids):
+                    for e in relevance_gate(one, found, public_ids=search_ids, source_weights=weights):
                         if e["id"] not in kept:
                             kept[e["id"]] = e
                             order.append(e)
@@ -1094,7 +1100,7 @@ class Engine:
                 more, _merr = self.retrieve(union_q, source_ids=sorted(search_ids), owner=owner,
                                             style=style, _expandable=False)
                 kept = relevance_gate(union_q, [e for e in more if e.get("source") in search_ids],
-                                      public_ids=search_ids)
+                                      public_ids=search_ids, source_weights=weights)
                 q_words = [w for w in re.findall(r"[a-z0-9]{3,}", union_q.lower())
                            if not w.isdigit() and w not in _GATE_STOP]
                 topical = [w for w in dict.fromkeys(q_words) if w not in _GATE_WEAK] or list(dict.fromkeys(q_words))

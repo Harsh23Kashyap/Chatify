@@ -36,22 +36,22 @@ sources:
   type: python
   label: FIA 2026 technical and sporting regulations (dated snapshots)
   entry: f1_sources:search
-  weight: 2.6
+  weight: 8.0
 - id: api-1
   label: arXiv
-  weight: 0.5
+  weight: 0.12
   type: arxiv
 - id: api-2
   label: Crossref
-  weight: 0.35
+  weight: 0.1
   type: crossref
 - id: api-3
   label: Wikipedia
-  weight: 0.45
+  weight: 0.12
   type: wikipedia
 - id: api-4
   label: PubMed
-  weight: 0.35
+  weight: 0.1
   type: pubmed
 retrieval:
   top_k: 12
