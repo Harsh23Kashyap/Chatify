@@ -1139,8 +1139,48 @@ window.addEventListener("focus", refreshModelBadge);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshModelBadge(); });
 window.addEventListener("storage", (e) => { if (e.key === "cc_config_changed") refreshModelBadge(); });
 
+// A start failure must not leave the reader with one raw sentence on a blank page.
+// The page keeps its own brand and palette, says the cause in plain words, and offers
+// the three things that can help: retry, home, configuration. The class of failure
+// picks the wording; exception text never reaches the page.
+const START_FAIL = {
+  network: ["Cannot reach the server", "The page could not reach its server. Check your connection, then try again.", "ERROR NETWORK"],
+  expired: ["This workspace is no longer running", "It was stopped, restarted, or never started on this address. Nothing was lost; your saved draft is still in the builder.", "ERROR 404"],
+  server: ["The server could not start this app", "Something failed on the server while it loaded this workspace. Trying again usually works.", "ERROR 500"],
+  other: ["This app did not start", "The server answered with something this page could not use. Trying again usually works.", "ERROR"]
+};
+function startFailure(kind) { return Object.assign(new Error("start failed"), { startKind: kind }); }
+async function loadConfig() {
+  let r;
+  try { r = await fetch("/api/config", { headers: { "Content-Type": "application/json", ...(S.token ? { Authorization: "Bearer " + S.token } : {}) } }); }
+  catch (_) { throw startFailure("network"); }
+  if (r.status === 404) throw startFailure("expired");
+  if (!r.ok) throw startFailure(r.status >= 500 ? "server" : "other");
+  try { return await r.json(); } catch (_) { throw startFailure("server"); }
+}
+function renderStartFailure(kind) {
+  const [title, msg, code] = START_FAIL[kind] || START_FAIL.other;
+  const boot = document.getElementById("cc-boot");
+  const name = (boot && boot.querySelector(".cc-boot-name") || {}).textContent || "Chatify";
+  boot?.remove();
+  document.body.classList.add("start-failed");
+  const retry = el("button", { type: "button", class: "btn-dark txt", id: "startRetry", text: "Retry" });
+  retry.addEventListener("click", () => location.reload());
+  const main = el("main", { class: "start-fail", role: "alert" },
+    el("a", { class: "start-fail-brand", href: "/" }, el("img", { src: "/icons/chatify.svg", alt: "" }), el("span", { text: name })),
+    el("p", { class: "start-fail-code", text: code }),
+    el("h1", { class: "start-fail-title", text: title }),
+    el("p", { class: "start-fail-msg", text: msg }),
+    el("div", { class: "start-fail-acts" }, retry,
+      el("a", { class: "btn-out", href: "/", text: "Home" }),
+      el("a", { class: "btn-out", href: "/settings.html", text: "Configuration" })));
+  if (kind === "expired") main.append(el("p", { class: "start-fail-rebuild" }, el("a", { href: "/build.html", text: "Rebuild from your saved draft" })));
+  document.body.append(main);
+  document.title = title;
+  retry.focus();
+}
 async function init() {
-  S.cfg = await api("/api/config");
+  S.cfg = await loadConfig();
   if (S.cfg.auth === "accounts" && !PREVIEW) await accountGate();
   { const h = S.cfg.app.accent.replace("#", ""), v = [0, 2, 4].map((i) => parseInt(h.substr(i, 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
     const L = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; document.documentElement.style.setProperty("--on-accent", L > 0.5 ? "#000" : "#fff"); }
@@ -1271,7 +1311,7 @@ async function init() {
   if (new URLSearchParams(location.search).get("temporary") === "1" && !S.temp) toggleTemp();
   tour();
 }
-init().then(()=>window.CCLoading?.ready()).catch((e) => { window.CCLoading?.ready();document.body.textContent = "Could not start: " + e.message; });
+init().then(()=>window.CCLoading?.ready()).catch((e) => { window.CCLoading?.ready();renderStartFailure(e && e.startKind || "other"); });
 
 document.addEventListener("keydown", (e) => {
   const t = e.target.tagName;
