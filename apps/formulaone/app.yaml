@@ -33,9 +33,9 @@ provider:
   max_output_tokens: 4096
 sources:
 - id: fia-regulations
-  type: python
+  type: local_files
   label: FIA 2026 technical and sporting regulations (dated snapshots)
-  entry: f1_sources:search
+  path: sources
   weight: 8.0
 - id: api-1
   label: arXiv
