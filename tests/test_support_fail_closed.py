@@ -12,7 +12,8 @@ WITHHELD='Note: an unsupported answer was withheld because its repair could not 
 NOTE='Note: the sources may not fully support this: farm recommendation not established'
 class FailClosed(unittest.TestCase):
  def engine(self):
-  e=Engine(schema.validate({}),Store(':memory:'));e.cfg['provider']['type']='openai';e.cfg['memory']['enabled']=False;e.provider=Mock();return e
+  e=Engine(schema.validate({}),Store(':memory:'));e.cfg['provider']['type']='openai';e.cfg['memory']['enabled']=False;e.provider=Mock();e.missing_key=lambda:False  # this case is about the withhold contract, not the key gate
+  return e
  def test_repair_failures_never_return_known_unsupported_original(self):
   for result in ('{"replacements":{}}','short','No citation but a long enough response asking for crop location soil test and growth stage.', 'Apply 950 kg of nitrogen per hectare to your farm immediately. [1]'):
    with self.subTest(result=result):

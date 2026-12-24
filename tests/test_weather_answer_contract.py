@@ -51,7 +51,9 @@ class Tests(unittest.TestCase):
   ev=[dict(self.ev[0],text=self.ev[0]['text'].replace('90%','110%').replace('0.1 mm','-2 mm'))];fields=[f['field']for f in w.facts(ev)];self.assertNotIn('precipitation',fields);self.assertNotIn('relative_humidity_2m',fields)
  def test_one_real_selection_call_and_effective_policy(self):
   p=Mock();p.complete.return_value=json.dumps({'answer':[{'fact_id':self.key}]});w.synthesize(p,'temperature?',self.ev,'ACTIVE POLICY');self.assertEqual(p.complete.call_count,1);messages=p.complete.call_args.args[0];self.assertIn('ACTIVE POLICY',messages[0]['content']);self.assertIn('temperature_2m',messages[1]['content']);self.assertNotIn('"evidence"',messages[1]['content'])
- def engine(self):return Engine(schema.load(str(pathlib.Path(__file__).resolve().parents[1]/'apps/minimal/app.yaml')),Store(':memory:'))
+ def engine(self):
+  e=Engine(schema.load(str(pathlib.Path(__file__).resolve().parents[1]/'apps/minimal/app.yaml')),Store(':memory:'));e.missing_key=lambda:False  # this case is about the weather contract, not the key gate
+  return e
  def test_no_override_policy(self):
   e=self.engine();self.assertIn(e.cfg['prompt']['system'],e.answer_constraints())
  def test_active_override_policy(self):
