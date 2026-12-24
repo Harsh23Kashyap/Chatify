@@ -1927,7 +1927,12 @@ class Engine:
           row invented a number or citation ID, which stays fail-closed.
         """
         if not note.startswith("Note: the sources may not fully support this:"):
-            return answer, evidence, self.ledger(answer, evidence, question), note
+            # A semantic check that reports unsupported content is the same kind of
+            # verdict as the local ledger's, so it gets the same bounded repair and
+            # the same withholding. A check that could not run is not a verdict: its
+            # note is displayed and the answer stands.
+            if not note or re.search(r"could not be completed|was not verified|unavailable", note, re.I):
+                return answer, evidence, self.ledger(answer, evidence, question), note
         # The displayed warning is deliberately short, but the repair must see every
         # local violation, including uncited introductions and closing summaries.
         original_ledger = self.ledger(answer, evidence, question)
