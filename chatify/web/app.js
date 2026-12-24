@@ -419,7 +419,20 @@ function turnView(t, prev) {
     if (t.style && [...$("#style").options].some((o) => o.value === t.style)) $("#style").value = t.style;
     $("#q").value = t.question; autosize(); rdy(); await send();
   };
-  if(canCopy)bub.prepend(el("div",{class:"src-note answer-status-note",role:"note",text:t.model_status === "output_limit" ? "Incomplete answer: configured output limit reached. " + unverifiedAnswerNote : unverifiedAnswerNote}));
+  // The caveat belongs under the answer, not in front of it. A compact summary line keeps it
+  // discoverable; the full sentence stays in the DOM for screen readers and in every export.
+  let answerProvenance;
+  if (canCopy) {
+    const noteId = "asn-" + t.id;
+    // The description sits outside the closed <details> so it is always available to a
+    // screen reader, while the visible paragraph appears only when the summary is opened.
+    answerProvenance = el("div", { class: "answer-provenance" },
+      el("details", { class: "answer-status-note" + (t.model_status === "output_limit" ? " incomplete" : "") },
+        el("summary", { "aria-describedby": noteId },
+          t.model_status === "output_limit" ? "Incomplete answer: output limit reached" : "Not independently verified"),
+        el("p", { text: unverifiedAnswerNote })),
+      el("span", { class: "vh", id: noteId, text: unverifiedAnswerNote }));
+  }
   if(/\b(chart|graph|plot)\b/i.test(t.question)){const chart=answerChart(t.answer,t.evidence);if(chart)bub.append(chart);}
   const failedSources = Object.entries(t.source_errors || {});
   if (failedSources.length) {
@@ -473,6 +486,7 @@ function turnView(t, prev) {
     meta.append(el("button", { "data-more": "1", class: "chip", onclick: () => download("/api/pdf?turn=" + t.id, "answer.pdf") }, "PDF"));
     if (usable) for (const s of ["quick", "deep"]) if (S.cfg.styles.includes(s)) meta.append(el("button", { "data-more": "1", class: "chip", onclick: (e) => regen(t.id, s, e.currentTarget) }, s === "quick" ? "Shorter" : "Deeper"));
   }
+  if (answerProvenance) bub.append(answerProvenance);
   if (srcs) bub.append(srcs);
   bub.append(meta);if(answerCopyStatus)bub.append(answerCopyStatus);
   if ((usable || t.model_status === "abstained") && t.followups && t.followups.length) {
