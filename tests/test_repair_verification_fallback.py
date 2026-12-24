@@ -17,6 +17,7 @@ from unittest.mock import Mock, patch
 
 from chatify import schema, providers
 from chatify.pipeline import Engine
+from gate_support import gate_off
 from chatify.store import Store
 
 EV = [{'n': 1, 'title': 'Vitamin D trial', 'year': '2026',
@@ -33,7 +34,7 @@ class RepairVerificationFallback(unittest.TestCase):
         e.cfg['memory']['enabled'] = False
         if faithfulness:
             e.prompts.save('faithfulness', on=True)
-        e.missing_key = lambda: False  # this case is about repair verification, not the key gate
+        gate_off(e)  # this case is about repair verification, not the key gate
         e.provider = Mock()
         return e
 
