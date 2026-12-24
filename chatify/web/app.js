@@ -927,7 +927,7 @@ async function stream(body, onEvent) {
   const h = { "Content-Type": "application/json" };
   if (S.token) h.Authorization = "Bearer " + S.token;
   const r = await fetch("/api/ask-stream", { method: "POST", headers: h, body: JSON.stringify(body), signal: aborter.signal });
-  if (!r.ok) { const d = await r.json().catch(() => ({})); throw new Error(d.error || ("The app returned an error (HTTP " + r.status + ")")); }
+  if (!r.ok) { const d = await r.json().catch(() => ({})); if (r.status === 429 && !d.error) throw new Error("This demo has reached its question limit for today. Try again tomorrow, or run your own copy."); throw new Error(d.error || ("The app returned an error (HTTP " + r.status + ")")); }
   const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "";
   for (;;) {
     const { value, done } = await reader.read(); if (done) break;
