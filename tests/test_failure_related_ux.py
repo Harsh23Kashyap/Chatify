@@ -18,6 +18,7 @@ def engine(answer="Chatify answers cite the exact passages used [1].", provider_
                            "memory": {"enabled": False}, "sources": []})
     e = Engine(cfg, Store(":memory:"))
     e._llm_on = lambda key: False
+    e.missing_key = lambda: False  # these cases are about answer status, not the key gate
     e.provider = Mock()
     e.provider.complete.return_value = answer
     e.provider.stream.return_value = iter([answer])
