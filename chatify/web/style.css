@@ -513,6 +513,10 @@ html.preview .bar .title{font-size:13px!important}
 @media(prefers-color-scheme:dark){:root[data-theme=auto] .bubble.none,:root[data-theme=auto] .bubble.none *{color:#c9d5ce!important}}
 .row.u{margin-bottom:32px}
 .a sup,.cite{background:rgba(23,63,53,.08);border-radius:4px;padding:0 4px;margin:0 1px}
+/* A marker and the punctuation that follows it stay one unbreakable run, with the
+   trailing padding pulled in so the full stop sits against the marker. */
+.cite-pair{white-space:nowrap}
+.cite-pair>.cite{padding-right:1px;margin-right:0}
 :root[data-theme=dark] .a sup,:root[data-theme=dark] .cite{background:rgba(255,255,255,.1)}
 .bar,header.bar{padding-left:20px;padding-right:20px}
 .ex button{align-items:center}
