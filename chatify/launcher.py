@@ -21,7 +21,15 @@ def pick_port(port):
             sock.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
             try:sock.bind(('127.0.0.1',candidate));return candidate
             except OSError:pass
-    raise ConfigError('No free port in the requested 20-port range.')
+    # Windows reserves port blocks for Hyper-V and WinNAT, so twenty consecutive
+    # candidates can all be unusable even though nothing is listening. Ask the OS
+    # for a port instead of failing the start, using the same probe flags as the
+    # real server so the answer is one this process can actually bind.
+    with socket.socket() as sock:
+        sock.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+        try:
+            sock.bind(('127.0.0.1',0));return sock.getsockname()[1]
+        except OSError as exc:raise ConfigError('No free port in the requested 20-port range.') from exc
 
 def start(directory,port=8080,no_browser=False,lock_config=False):
     import os
