@@ -33,6 +33,7 @@ class RepairVerificationFallback(unittest.TestCase):
         e.cfg['memory']['enabled'] = False
         if faithfulness:
             e.prompts.save('faithfulness', on=True)
+        e.missing_key = lambda: False  # this case is about repair verification, not the key gate
         e.provider = Mock()
         return e
 
