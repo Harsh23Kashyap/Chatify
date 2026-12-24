@@ -57,6 +57,7 @@ class CitationIdentityCollision(unittest.TestCase):
                 engine = Engine(cfg, Store(':memory:'))
                 engine.retrieve = lambda *a, **k: (self.evidence(), {})
                 engine._llm_on = lambda key: False
+                engine.missing_key = lambda: False  # this case is about citation identity, not the key gate
                 engine.followups = lambda *a, **k: []
                 engine.provider.complete = Mock(return_value=draft)
                 engine.provider.stream = Mock(return_value=iter([draft]))

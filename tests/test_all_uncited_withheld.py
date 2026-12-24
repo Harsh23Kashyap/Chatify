@@ -7,7 +7,7 @@ from chatify.store import Store
 EV=[{'n':1,'id':'event','title':'USGS event','text':'USGS event. Magnitude 4.6. Depth 103.682 km.','year':'2026','url':'fixture:usgs'}]
 class NoCitations(unittest.TestCase):
  def engine(self,output,store=None):
-  e=Engine(schema.validate({'provider':{'type':'openai','model':'gpt-4o-mini'},'memory':{'enabled':False},'prompt':{'model_followups':False,'revise':False},'sources':[]}),store or Store(':memory:'));e._llm_on=lambda key:False;e.provider=Mock();e.provider.complete.return_value=output;e.provider.stream.side_effect=lambda *a,**k: iter([output[:20],output[20:]]);e.followups=lambda *a:[];e.retrieve=lambda *a,**kw:(EV,{});e.filter_relevant=lambda q,x:x;return e
+  e=Engine(schema.validate({'provider':{'type':'openai','model':'gpt-4o-mini'},'memory':{'enabled':False},'prompt':{'model_followups':False,'revise':False},'sources':[]}),store or Store(':memory:'));e._llm_on=lambda key:False;e.provider=Mock();e.provider.complete.return_value=output;e.provider.stream.side_effect=lambda *a,**k: iter([output[:20],output[20:]]);e.followups=lambda *a:[];e.retrieve=lambda *a,**kw:(EV,{});e.filter_relevant=lambda q,x:x;e.missing_key=lambda:False;return e
  def run_answer(self,e,stream):
   c=e.store.new_chat('u')
   if stream:
