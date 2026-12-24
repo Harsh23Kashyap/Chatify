@@ -9,7 +9,8 @@ EV=[{'n':1,'id':'fixture','source':'arxiv','title':'Sparse retrieval','text':'Sp
 class SimplificationLengthChain(unittest.TestCase):
  def engine(self):
   cfg=schema.validate({'provider':{'type':'openai','model':'gpt-4o-mini'},'sources':[], 'memory':{'enabled':False},'retrieval':{'query_rewrite':False,'query_expansion':False},'prompt':{'answer_note':'A fixed application note.'}})
-  e=Engine(cfg,Store(':memory:'));e.provider=Mock();e.provider.complete.return_value='Sparse retrieval compares methods. [1]';e._llm_on=lambda k:True;return e
+  e=Engine(cfg,Store(':memory:'));e.provider=Mock();e.provider.complete.return_value='Sparse retrieval compares methods. [1]';e._llm_on=lambda k:True;e.missing_key=lambda:False  # this case is about length rewrites, not the key gate
+  return e
  def assert_length(self,system):
   self.assertIn('at most 116 words',system);self.assertIn('exact links',system);self.assertNotIn('complete returned authors',system);self.assertIn('sentence citations',system)
  def test_note_budget_and_generation_revision_correction_repair(self):
