@@ -1404,6 +1404,13 @@ function applyWording() {
   { const b = $("#brand"); b.replaceChildren(el("img",{class:"tb-logo",src:"/icons/chatify.svg",alt:""}),el("span",{class:"tb-title",text:TV("txt_title")||a.title}));b.title="Workspace: "+(TV("txt_title")||a.title); } document.title = TV("txt_title") || a.title;
   $("#noteName").textContent = TV("txt_title") || a.title; $("#noteText").textContent = S.cfg.configuration_readonly ? a.footer : (TV("txt_footer") || a.footer); $("#noteName").closest(".note").hidden = false;
   $("#q").placeholder = TV("txt_placeholder") || "Ask a question"; $("#hint").textContent = TV("txt_hint") || "Answers cite their sources. Check important facts.";
+  // A passages-only app answers with records, never with a model, so the composer must
+  // not promise a written answer. Say what the button does.
+  if (S.cfg.preview_only) {
+    const label = "Search records";
+    for (const [sel, attr] of [["#send", "aria-label"], ["#q", "aria-label"], ["#q", "placeholder"]]) { const node = $(sel); if (node) node.setAttribute(attr, attr === "placeholder" ? label + " in this app" : label); }
+    const send = $("#send"); if (send) send.title = "Search the saved records";
+  }
   const d = document.querySelector(".cmeta span:last-child"); if (d) d.textContent = TV("txt_disclaimer") || "Check the source before relying on it.";
   $("#sideTitle").textContent = TV("txt_sidebar") || "Chats";
 }

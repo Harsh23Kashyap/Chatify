@@ -393,6 +393,9 @@ def make_handler(cfg, engine):
                 view['app']=effective_app()
                 view['configuration_readonly']=bool(cfg.get('_shared_gallery_builtin'))
                 view['can_build']=can_build(self)
+                # A passages-only app answers with records and never calls a model; the
+                # composer says "Search records" instead of promising an answer.
+                view['preview_only']=bool(cfg['prompt'].get('source_preview_only'))
                 _p=cfg['provider']
                 if not cfg.get('_shared_gallery_builtin'):
                     view['provider']['key_present']= _p['type'] in ('mock','ollama') or (_p['type']=='openai_compatible' and not _p.get('api_key_env')) or bool(providers._key(_p.get('api_key_env',''),_p['type'],required=False))
@@ -1002,7 +1005,10 @@ def make_handler(cfg, engine):
                 return self._send(200, chat_markdown(ch["title"], turn_scopes(o,store.turns(o, ch["id"])), cfg["sources"]).encode(), "text/markdown; charset=utf-8",
                                   {"Content-Disposition": 'attachment; filename="chat.md"'})
             if path in ("/api/ask", "/api/ask-stream", "/api/regenerate"):
-                if cfg.get("_shared_gallery_builtin") and budget.value["spend_cap_usd"] is not None and cfg["provider"]["type"] != "mock":
+                # A passages-only app never calls a paid model, so the shared-gallery spend
+                # cap does not apply to it. Blocking it made a records app look broken: every
+                # send returned a permanent gate before the free preview code could run.
+                if cfg.get("_shared_gallery_builtin") and budget.value["spend_cap_usd"] is not None and cfg["provider"]["type"] != "mock" and not cfg["prompt"].get("source_preview_only"):
                     return self._send(429, {"error": "Paid answers are disabled for this public preview until a verified spending limit is in place."})
                 budget.take("question", o)
                 now = time.time(); hits[o] = [t for t in hits[o] if now - t < 60]
