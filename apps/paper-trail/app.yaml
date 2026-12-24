@@ -517,19 +517,21 @@ appearance:
   logo_rendering: ''
   logo_watermark: false
   txt_title: Paper Trail - preview
-  txt_tagline: Public preview of scholarly paper discovery. Paid answers are disabled
-    until a verified spending limit is in place.
-  txt_examples: 'Find recent papers on retrieval-augmented generation and evaluation.
+  txt_tagline: Search Crossref and arXiv records about retrieval-augmented generation.
+    This preview returns the records it finds; written answers stay off until a spending
+    limit is set.
+  txt_examples: 'Find scholarly papers about retrieval-augmented generation.
 
-    What papers compare different retrieval strategies for RAG?
+    Which returned papers study retrieval methods for retrieval-augmented generation?
 
-    Find papers about reducing hallucinations in retrieval-augmented generation.'
+    Show the abstracts and publication details of papers about evaluating retrieval-augmented
+    generation.'
   txt_placeholder: Ask about RAG papers, authors, or research topics…
   txt_footer: Paper Trail helps students explore scholarly metadata. Follow citations
     to the source for the full paper.
   txt_disclaimer: Metadata and abstracts are not full-paper reading; unavailable record
     details remain unknown.
-  txt_hint: 'Preview only: paid answers are disabled pending a verified spending limit.'
+  txt_hint: 'Preview only: this returns Crossref and arXiv records, not written answers.'
   txt_sidebar: Research chats
   you_align: right
   composer: inline
