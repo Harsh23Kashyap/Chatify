@@ -7,7 +7,7 @@ import base64
 from pathlib import Path
 from . import websearch, schema, providers, fetch, pdfread, secrets, hardware, theme as themes, generators, prompts as promptmod, nerdload as nerdloadmod
 from .pipeline import Engine
-from .store import Store
+from .store import OtherSession, Store
 from .accounts import Accounts
 from .exports import bibtex, pdf_bytes, chat_markdown, answer_markdown
 import time, collections
@@ -1193,6 +1193,10 @@ def make_handler(cfg, engine):
                 self._route(method)
             except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                 self.close_connection = True
+            except OtherSession as e:
+                if "text/html" in (self.headers.get("Accept") or ""):
+                    return self._error_page(403)
+                self._send(403, {"error": str(e), "code": "other-session"})
             except PermissionError as e:
                 code = 401 if "Sign in" in str(e) else 404
                 if "text/html" in (self.headers.get("Accept") or ""):
