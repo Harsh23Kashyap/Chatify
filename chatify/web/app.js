@@ -763,6 +763,7 @@ function dayLabel(ts) {
   const d = new Date(ts * 1000), n = new Date(), day = 86400000, start = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
   if (d.getTime() >= start) return "Today"; if (d.getTime() >= start - day) return "Yesterday"; if (d.getTime() >= start - 7 * day) return "This week"; return "Earlier";
 }
+function otherSessionSeen(){ try { return localStorage.getItem("cc_other_session") === "1"; } catch (e) { return false; } }
 function historyEmpty(text,search=false){
   // Custom app themes keep their existing stationary, text-only history states.
   if(document.documentElement.dataset.chatifyShell!=="true")return el("div",{class:"empty",text});
@@ -780,7 +781,7 @@ async function loadList() {
     if (tab === "chats") {
       const rows = await api("/api/chats?q=" + encodeURIComponent($("#search").value)); if (seq !== loadList.seq) return;delete list.dataset.topicsSignature;const missingVisible = !query && !S.temp && !S.gone && S.chat && S.turns.length && !rows.some(c=>c.id===S.chat);const signature=JSON.stringify([tab,query,rows,missingVisible ? S.chat : ""]);if(list.dataset.chatsSignature===signature&&list.querySelectorAll(".item").length===rows.length){const items=list.querySelectorAll(".item");rows.forEach((c,i)=>{items[i].classList.toggle("on",c.id===S.chat);if(c.id===S.chat)items[i].setAttribute("aria-current","true");else items[i].removeAttribute("aria-current")});return}list.dataset.chatsSignature=signature;list.replaceChildren();
       if (missingVisible) list.append(el("div",{class:"history-missing",role:"status"},el("span",{text:"The open chat isn't in your saved list, so it can't be continued or exported. Your unsent text stays in the composer."}),el("button",{type:"button",class:"history-retry",text:"Start a new chat",onclick:()=>newChat()})));
-      if (!rows.length) list.append(historyEmpty(query ? "No chats match your search. Try another word or clear the search." : "Your conversations will appear here. Ask a question to start.",!!query));
+      if (!rows.length) list.append(historyEmpty(query ? "No chats match your search. Try another word or clear the search." : (otherSessionSeen() ? "Your chats from an earlier session are not listed in this browser. Open this app in the browser that created them, or start a new chat." : "Your conversations will appear here. Ask a question to start."),!!query));
       let lastGroup = "";
       const cnt = {}; rows.forEach((c) => { cnt[c.title] = (cnt[c.title] || 0) + 1; });
       rows.forEach((c) => { const g = c.pinned ? "Pinned" : dayLabel(c.created); if (g !== lastGroup) { list.append(el("div", { class: "group", text: g })); lastGroup = g; } list.append(el("div", { class: "item" + (c.id === S.chat ? " on" : ""), title: c.title, "aria-current":c.id===S.chat?"true":"false", role:"button",tabindex:"0","aria-label":"Open chat: "+c.title,onkeydown:e=>activateHistory(e,()=>openChat(c.id)), onclick: () => openChat(c.id) },
@@ -875,6 +876,16 @@ async function openChat(id) {
     title = (await api("/api/chats")).find((c) => c.id === id)?.title || "Chat";
   } catch (e) {
     loadList();
+    // A chat that exists under another browser's visitor id is not a lost chat.
+    // Say what happened and where it opens, instead of "Chat not found".
+    if (/another browser session/i.test(String(e.message || ""))) {
+      // Remember it on this browser only: the empty list below must not read as
+      // "you never made anything" once this session has met a chat it cannot open.
+      try { localStorage.setItem("cc_other_session", "1"); } catch (err) {}
+      loadList();
+      toast(e.message, "Start a new chat", async () => { await newChat(); });
+      return;
+    }
     toast(chatMissing(e) ? "That chat is no longer available in this session. The chat on screen is unchanged." : "Could not open that chat: " + e.message, "Start a new chat", async () => { await newChat(); });
     return;
   }
