@@ -33,7 +33,7 @@ provider:
 sources:
 - id: newsnerd-guide
   type: local_files
-  label: NewsNerd setup guide (not news)
+  label: NewsNerd guide
   path: docs
   weight: 1.0
   refresh_interval: 30
