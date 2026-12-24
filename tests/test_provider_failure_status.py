@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 from chatify import providers, schema
 from chatify.pipeline import Engine
 from chatify.store import Store
-from gate_support import NoKeyGate
+from gate_support import NoKeyGate, gate_off
 
 EVIDENCE = [{'n': 1, 'title': 'Wing study', 'text': 'Formula One wings generate downforce.',
              'year': '', 'source': 'docs', 'url': 'fixture:source'}]
@@ -23,7 +23,7 @@ class ProviderFailureStatus(NoKeyGate):
         engine.followups = lambda *a, **k: []
         # This case is about a provider that fails at answer time; a missing key is a
         # separate, earlier policy with its own tests in test_no_key_preflight.
-        engine.missing_key = lambda: False
+        gate_off(engine)
         return engine
 
     def run_failure(self, stream, message, partial=''):

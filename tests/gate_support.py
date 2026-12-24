@@ -37,3 +37,13 @@ class NoKeyGate(unittest.TestCase):
         saved = getattr(self, "_saved_missing_key", None)
         if saved is not None:
             Engine.missing_key = saved
+
+def gate_off(engine):
+    """Return `engine` with the no-key gate satisfied.
+
+    The one definition every test that is not about the gate goes through. Call it
+    where the engine is built; do not repeat the assignment in each module, and do
+    not widen the gate itself for tests that never asked about it.
+    """
+    engine.missing_key = lambda: False
+    return engine
