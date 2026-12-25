@@ -618,7 +618,7 @@ html[data-branded=on] .hero h1{color:var(--brand)}
 /* Local reading preferences do not change saved branding. */
 .thread{max-width:none!important;padding-left:clamp(16px,4vw,54px);padding-right:clamp(16px,4vw,54px);scroll-behavior:auto}
 .thread>.wrap{max-width:var(--reading-width,720px)!important;width:100%}
-.thread .bubble .a,.thread #live{font-size:var(--reading-size,17px)!important;line-height:1.7}
+.thread .bubble .a,.thread #live{font-size:var(--reading-size,17px);line-height:1.6}
 #readingBtn{display:inline-flex;font-weight:700;font-size:15px;min-width:44px}
 .reading-dialog{max-width:min(420px,calc(100vw - 32px));padding:24px;border:1px solid var(--line);border-radius:16px;color:var(--ink);background:var(--paper)}
 .reading-dialog::backdrop{background:#0006}.reading-dialog label{display:block;margin:16px 0}.reading-dialog p{font-size:14px;line-height:1.6;color:var(--mut)}.reading-dialog button,.reading-dialog select{padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink)}
@@ -1155,3 +1155,62 @@ html.no-sr #toolsDictate{display:none}
 .start-fail :focus-visible{outline:2px solid var(--brand);outline-offset:3px}
 @media(prefers-reduced-motion:no-preference){.start-fail>*{animation:sf-up .3s cubic-bezier(.22,1,.36,1) both}.start-fail>*:nth-child(2){animation-delay:.04s}.start-fail>*:nth-child(3){animation-delay:.08s}.start-fail>*:nth-child(4){animation-delay:.12s}.start-fail>*:nth-child(5){animation-delay:.16s}}
 @keyframes sf-up{from{opacity:0;transform:translateY(8px)}}
+
+/* Why an answer was withheld: the failed check and the one sentence that failed it. */
+.withheld-note{margin:10px 0 2px;padding:10px 12px;border-radius:10px;background:var(--soft);color:var(--ink);font-size:calc(13px*var(--fs,1));line-height:1.55}
+.withheld-note p{margin:0}
+.withheld-note p + p{margin-top:6px}
+.withheld-why{font-weight:600}
+.withheld-claim{color:var(--mut)}
+.modal .withheld-claim{margin:8px 0 0}
+/* B2: a citation is typeset into the sentence, not a chip. No fill, no border, the accent
+   colour, and an underline only on hover. The bracket text stays, because it is what gets
+   copied, exported and read out. The 24px touch target is an invisible overlay, so the
+   visual size stays the size of the text. */
+.cite{position:relative;background:none;border:0;padding:0;margin:0 1px;color:var(--brand);font:inherit;font-size:.92em;font-weight:600;line-height:inherit;cursor:pointer;text-decoration:none}
+.cite::after{content:"";position:absolute;left:50%;top:50%;width:24px;height:24px;transform:translate(-50%,-50%)}
+.cite:hover,.cite:focus-visible{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
+.cite-pair>.cite{padding-right:0}
+:root[data-theme=dark] .cite{color:color-mix(in srgb,var(--brand) 85%,#fff)}
+
+/* The marker takes the app accent even where a bubble rule sets its own button colour. */
+.a .cite,.cite-pair>.cite{color:var(--brand)}
+:root[data-theme=dark] .a .cite,:root[data-theme=dark] .cite-pair>.cite{color:color-mix(in srgb,var(--brand) 85%,#fff)}
+
+/* B1: one answer anatomy, one spacing step per block. Order is answer body, provenance row,
+   evidence, actions, Related; each gap is one step from 8/16/24/32, so no block invents its
+   own margin. The reading column is capped at 68 characters and the body is 17px at 1.6,
+   scaled only by the reader's own text-size preference. */
+.thread .a{font-size:var(--reading-size,17px);line-height:1.6;max-width:68ch;margin:0 0 8px}
+.thread .answer-provenance{margin:8px 0 0}
+.thread .srcs{margin:24px 0 0}
+.thread .meta{margin:16px 0 0}
+.thread .fu-label{margin:32px 0 8px}
+.thread .fu{margin:0}
+
+/* B3: the card is three lines - title with its open control at the end of that line,
+   publisher and date, then one complete sentence. The control is an icon inline in the
+   title, not a glyph floating at the card's right edge. */
+.srcs button.s .st .go{display:inline-block;width:14px;height:14px;margin-left:8px;vertical-align:-2px;background:var(--mut);-webkit-mask:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat}
+.srcs button.s:hover .st .go{transform:translateX(2px)}
+.srcs button.s .sm{order:2}
+.srcs button.s .source-excerpt{order:3}
+.srcs button.s .st{order:1}
+
+/* B4: one menu, three groups and a danger tail. A rule between groups, nothing between
+   the items of a group, and Delete last in the danger colour. */
+.more-box .chip.grp-start{box-shadow:inset 0 1px 0 var(--line)}
+
+/* B7: the model state is the header's own status element, with a real hit area. */
+.nav-status .badge{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;text-decoration:none;border-radius:999px}
+.nav-status .badge:hover,.nav-status .badge:focus-visible{background:color-mix(in srgb,var(--brand) 8%,transparent);border-color:color-mix(in srgb,var(--brand) 30%,var(--line))}
+.nav-status .badge.badge-warn{color:#8a5a00;border-color:color-mix(in srgb,#b8860b 55%,transparent);background:color-mix(in srgb,#b8860b 12%,transparent);outline:none}
+
+/* B8: the field's focus ring is neutral; the accent is the caret, not the ring. */
+.box:focus-within{border-color:#b9c7bf;box-shadow:0 0 0 4px rgba(23,63,53,.08)}
+.box textarea{caret-color:var(--brand)}
+#scopeChip:empty{display:none}
+#scopeChip{display:inline-flex;align-items:center;gap:6px;align-self:center}
+#scopeChip .scope-selected-label{display:inline-flex;align-items:center;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 8px;border-radius:999px;background:color-mix(in srgb,var(--brand) 10%,transparent);color:var(--brand);font-size:calc(11.5px*var(--fs,1))}
+#scopeChip .chip{padding:4px 8px;font-size:calc(11.5px*var(--fs,1))}
+.cmeta{justify-content:center}

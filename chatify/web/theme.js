@@ -77,6 +77,10 @@ function readableFonts(){
     const color=hex(values),backValues=background(node),back=hex(backValues);
     let opacity=values[3];for(let host=node;host;host=host.parentElement)opacity*=Number(measuredStyle(host).opacity);
     if(opacity<=0)return;
+    // Already readable: nothing to correct. Without this the pass repainted text that
+    // already passed (the citation marker at 11.5:1 came out black), landing on whichever
+    // node happened to be measured first.
+    if(CCBrand.contrast(color,back)>=4.6)return;
     const key=color+back+opacity;let changed=shadeCache.get(key);
     if(!changed){
       changed=color;
@@ -86,9 +90,9 @@ function readableFonts(){
       else for(let target=4.7;target<=21.01;target+=.2){changed=CCBrand.shade(color,back,target);if(CCBrand.contrast(hex(blend(parseHex(changed),backValues,opacity)),back)>=4.6)break;}
       shadeCache.set(key,changed);
     }
-    if(changed!==color)corrections.push([node,changed]);
+    if(changed!==color)corrections.push([node,changed,{color,back,opacity}]);
   });
-  corrections.forEach(([node,changed])=>{autoColors.set(node,node.style.color);node.style.setProperty("color",changed,"important");});
+  corrections.forEach(([node,changed,why])=>{if(window.CC_CONTRAST_DEBUG&&(node.closest&&node.closest(".cite")||(node.className||"").toString().indexOf("cite")>=0))console.log("contrast-fix "+JSON.stringify({node:node.tagName+"."+(node.className||""),parent:node.parentElement?node.parentElement.tagName+"."+(node.parentElement.className||""):"",from:why&&why.color,back:why&&why.back,to:changed,ratio:why&&window.CCBrand?CCBrand.contrast(why.color,why.back):null}));autoColors.set(node,node.style.color);node.style.setProperty("color",changed,"important");});
   void document.documentElement.offsetWidth;
   colorTransitions.forEach(([value,priority],node)=>{if(value)node.style.setProperty("transition",value,priority);else node.style.removeProperty("transition");});
 

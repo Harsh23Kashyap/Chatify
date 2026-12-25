@@ -550,3 +550,14 @@ html .side .list .item .pinned,html .side .list .item:has(.tm) .pinned,html .sid
 html .side .list .item:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
 .history-skeleton-row{height:76px}
 @media(pointer:coarse){html .side .list .item{height:84px;min-height:84px;grid-template-rows:20px 44px}html .side .list .item .acts button{min-width:44px!important;min-height:44px!important;width:44px;height:44px}}
+
+/* B6: the row shows two lines of its title before truncating, keeps its menu button
+   visible at low contrast (full contrast on hover or focus), and holds one fixed height
+   so opening that menu never moves a row. */
+html .side .list .item{min-height:64px}
+html .side .list .item .t,html .side .list .item.on .t,html .side .list .item:hover .t,html .side .list .item:focus-within .t{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;
+  height:auto;max-height:38px;line-height:19px;overflow:hidden;text-overflow:clip;overflow-wrap:anywhere}
+html .side .list .item:has(.tm) .t{max-width:100%}
+html .side .list .item .acts{opacity:.45;visibility:visible;pointer-events:auto}
+html .side .list .item:hover .acts,html .side .list .item:focus-within .acts{opacity:1}

@@ -10,7 +10,7 @@ from .pipeline import Engine
 from .store import OtherSession, Store
 from .accounts import Accounts
 from .exports import bibtex, pdf_bytes, chat_markdown, answer_markdown
-import time, collections
+import time, collections, threading
 
 WEB = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web"))
 BUILD_STARTS = {}  # ip -> [timestamps of build starts]; light abuse limit for shared hosted demos
@@ -1057,7 +1057,13 @@ def make_handler(cfg, engine):
                 t = permissions.view(cfg,o,store.turn(o, b.get("turn", "")))
                 try: saved_scope = store.get_state(o, "scope-" + t["id"])
                 except ValueError: saved_scope = None
-                r = next(data for kind, data in engine.ask_stream(o, t["chat"], t["question"], None, b.get("style", "standard"), t["topic"], False, False, scope=saved_scope) if kind == "done")
+                style = b.get("style", "standard")
+                # One variant per (turn, style): a second request while the first is being
+                # written waits for it, and a repeat inside the window gets the same answer
+                # instead of a second copy of the turn (live review: Deeper with no visible
+                # feedback produced a duplicate question and answer minutes later).
+                r = _regenerate_once((o, t["id"], style), lambda: next(
+                    data for kind, data in engine.ask_stream(o, t["chat"], t["question"], None, style, t["topic"], False, False, scope=saved_scope) if kind == "done"))
                 return self._send(200, r)
             if path == "/api/branch" and method == "POST":
                 target=store.turn(o,str(b.get("turn") or ""))
@@ -1590,6 +1596,40 @@ def serve_gallery(path, host=None, port=None):
 
 
 _DOC = '<path d="M42 24h46l20 20v82H42z"/><path d="M88 24v22h20"/><path d="M54 62h40M54 76h40M54 90h26" opacity=".55"/>'
+REGENERATE_WINDOW = 60.0
+_REGENERATE = {}
+_REGENERATE_LOCK = threading.Lock()
+
+
+def _regenerate_once(key, build):
+    """Return the variant for key, building it at most once per window.
+
+    A request that arrives while the same variant is being written waits for that
+    write and returns its result. A repeat inside REGENERATE_WINDOW returns the
+    stored result. Different keys are independent.
+    """
+    with _REGENERATE_LOCK:
+        entry = _REGENERATE.get(key)
+        if entry is not None and not entry["done"].is_set():
+            mine = False
+        elif entry is not None and time.time() - entry["at"] < REGENERATE_WINDOW:
+            return entry["result"]
+        else:
+            entry = {"done": threading.Event(), "result": None, "at": time.time()}
+            _REGENERATE[key] = entry
+            mine = True
+    if not mine:
+        entry["done"].wait(timeout=180)
+        if entry["result"] is None:
+            raise ValueError("That variant is still being written. Try again in a moment.")
+        return entry["result"]
+    try:
+        entry["result"] = build()
+        return entry["result"]
+    finally:
+        entry["done"].set()
+
+
 ERR_PAGES = {
     401: ("Sign in needed", "This app asks visitors to sign in first. Sign in, then try again.", '<rect x="52" y="68" width="46" height="38" rx="8"/><path d="M62 68V56a13 13 0 0 1 26 0v12"/><circle cx="75" cy="86" r="4.5"/>'),
     403: ("Not allowed here", "You are signed in, but this page or action is not available to your account.", '<path d="M75 28l36 13v27c0 25-16 42-36 51-20-9-36-26-36-51V41z"/><path d="M60 60l30 32"/>'),

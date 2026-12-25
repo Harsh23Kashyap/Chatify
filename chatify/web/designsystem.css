@@ -871,3 +871,8 @@ html body.chatify-info .feature-copy>small{color:var(--ui-muted)!important}
 }
 @media(prefers-reduced-motion:reduce){html body.chatify-info :is(.feature-art svg,.people article){transition:none!important;transform:none!important}}
 html:is([data-motion=none],[data-motion=calm]) body.chatify-info :is(.feature-art svg,.people article){transition:none!important;transform:none!important}
+
+/* B7: the header status keeps 16px from the last nav item and from the theme control,
+   so the row reads as four groups rather than one crowded line. */
+html body .toolbar .nav-status{margin-left:16px;gap:16px}
+@media(max-width:480px){html body .toolbar .nav-status{margin-left:0;gap:8px}}

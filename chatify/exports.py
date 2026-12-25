@@ -130,6 +130,11 @@ class _AnswerPDF(FPDF if FPDF is not None else object):
         self.set_font('noto','',8);self.set_text_color(99,115,107)
         self.set_xy(50,790);self.cell(0,12,'%s | %d / {nb}'%(self._doc_title[:60],self.page_no()))
 
+def _evidence_key(e):
+    """Two passages from the same file share this key; different files do not."""
+    return (str(e.get("document") or ""), str(e.get("url") or ""), str(e.get("title") or ""))
+
+
 def chat_markdown(title, turns, sources=None):
     out = ["# " + title, ""]
     for t in turns:
@@ -139,8 +144,27 @@ def chat_markdown(title, turns, sources=None):
         note = source_note(t.get("source_errors"), sources)
         if note:
             out += [note, ""]
+        # A file can supply several passages, and a numbered list of titles alone made
+        # them identical: three passages from one document read as three copies of the
+        # same line, so the citations could not be checked in the exported file. Each
+        # entry carries what the in-app source card shows - the document path, the
+        # section or page, the citation number and the excerpt's first line.
+        counts = {}
+        for e in t["evidence"]:
+            key = _evidence_key(e)
+            counts[key] = counts.get(key, 0) + 1
+        seen = {}
         for i, e in enumerate(t["evidence"], 1):
-            out.append("%d. %s%s" % (i, _plain(e["title"]), " <%s>" % e["url"] if e["url"] else ""))
+            key = _evidence_key(e)
+            seen[key] = seen.get(key, 0) + 1
+            out.append("%d. [%s] %s%s" % (i, e.get("n", i), _plain(e["title"]), " <%s>" % e["url"] if e.get("url") else ""))
+            where = snapshot(e)
+            if where:
+                out.append("   " + where)
+            if counts[key] > 1:
+                opening = " ".join(str(e.get("text") or "").split())[:80]
+                out.append("   Passage %d of %d from this source%s" % (
+                    seen[key], counts[key], (": " + opening + ("..." if len(opening) == 80 else "")) if opening else ""))
             if e.get("content_kind") == "title_only":
                 out.append("Title only; no abstract or article text supplied.")
         out.append("")

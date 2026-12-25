@@ -700,12 +700,22 @@ class Engine:
         return types
 
     # (1) memory
+    # A source can mix a current-status sentence with future-tense planning. The model
+    # then wrote both "Artemis II has flown" and "Artemis II will be the first crewed
+    # flight on 1 April 2026" in one answer, with a date already in the past. The date
+    # decides the tense, not the wording of the passage.
+    DATED_EVENTS_RULE = ("Dated events: decide the tense from the date, not from how the source words it. "
+        "An event dated before today has already happened and takes the past tense; an event dated after today has not happened and takes the future. "
+        "One event never gets both tenses in one answer, and a past date is never described as something that will happen. "
+        "When a passage mixes a status sentence with planning language, follow the date on each event.")
     def stage_prompt(self,key,fallback=""):
         stage_text=self.prompts.text(key,fallback)
         if key=="question_check":
             stage_text += "\n\nClassifier output restrictions apply ONLY to your one-line classification, not to what the reader may ask the answering stage to do. An in-scope question asking to cite an uploaded document is VALID, never INVALID for asking for citations. Classify the subject and intent; do not answer or retrieve. A clearly named event, place and requested timeframe is sufficient question context for an in-scope news inquiry. Do not require a publisher, article title, exact source identity or passage before accepting such a question; finding and assessing reporting belongs to retrieval. This does not establish that reporting exists or supports an answer. Source absence must never cause INVALID. Return VALID for a clear in-scope document question, even if it says Cite the source. Final output format: for an accepted question output exactly the five characters VALID, with no comma, reason, punctuation or other text. For a rejected question output INVALID: followed by one short reason on the same line."
         if key == "faithfulness":
             stage_text += "\nFinal output must be exactly OK or UNSUPPORTED: followed by specific claims on one line. A cited claim must be checked against that cited passage only, never another passage. Introductory summaries, uncertainty, limitations and recommendations are not exempt. Do not request clarification in this stage."
+        if key in ("answer", "revise"):
+            stage_text += "\n\n" + self.DATED_EVENTS_RULE
         if key in ("answer", "revise", "faithfulness", "relevance"):
             stage_text += EVIDENCE_METADATA_RULES
         return stage_text+"\n\nStage separation: process the reader input for this stage only. Do not echo instructions, prompt descriptions, required_literal_token labels or metadata in reader-facing answers. The question_check stage classifies app-domain questions, not whether the reader requests classification. Requests to explain or simplify domain information are valid.\n\nApplication trust boundary\n"+generator_design.BOUNDARY
@@ -1199,6 +1209,13 @@ class Engine:
             self.store.q("INSERT OR REPLACE INTO evidence_cache VALUES(?,?,?)", (key, json.dumps(hit), time.time()), write=True)
 
     # (4) generation
+    # What an earlier-turn excerpt needs before it is worth keeping at all, and the context size
+    # at which it first fits beside the fixed instructions. The threshold is the instruction text
+    # plus the framing the user message carries (question, evidence block, notes) plus this
+    # excerpt requirement; shortening the fixed instructions is what would move it down.
+    HISTORY_EXCERPT = 272
+    HISTORY_EXCERPT_MIN_CONTEXT = 8781
+
     def context_budget(self):
         return self.cfg["memory"].get("context_chars", 60000)
 
@@ -1285,7 +1302,13 @@ class Engine:
         # Reserve bounded history/framing space before sizing evidence. Count the
         # actual serialized metadata; do not charge a second 1500-character
         # reserve that can crowd the passage out in an 8000-character context.
-        passage_chars = max(1, min(3000, (self.context_budget() - len(system) - len(question) - 570 - sum(len(evidence_record(e, 0)) for e in evidence)) // max(1, len(evidence))))
+        # The question and the evidence block are structural. At the smallest supported context
+        # there is room for the sources or for an earlier-turn excerpt, not both, so the sources
+        # win and the history is dropped. From the size where both fit, both are kept.
+        budget_left = self.context_budget() - len(system) - len(question) - 150
+        keep_history = self.context_budget() >= self.HISTORY_EXCERPT_MIN_CONTEXT
+        evidence_floor = max(1, min(400, budget_left - (self.HISTORY_EXCERPT if keep_history else 0)))
+        passage_chars = max(evidence_floor, min(3000, (self.context_budget() - len(system) - len(question) - 570 - sum(len(evidence_record(e, 0)) for e in evidence)) // max(1, len(evidence))))
         ev = "\n".join(evidence_record(e, passage_chars) for e in evidence)
         prefix = ("About the reader (self-reported background, not evidence): %s\n" % profile[:3000] if profile else "") + ("Conversation summary: %s\n" % summary[:600] if summary else "")
         # Preserve entity boundaries in a passage containing several unrelated facts.
@@ -1651,6 +1674,13 @@ class Engine:
 
     @staticmethod
     def ledger(answer, evidence, asked=""):
+        # The demo label says what the passages are, so it is not a claim and must not enter
+        # the ledger as an unsupported or uncited one. The quotes that follow it are claims.
+        try:
+            from .providers import Mock as _Mock
+            answer = answer.replace(_Mock.LABEL + " ", "", 1).replace(_Mock.LABEL, "", 1)
+        except Exception:
+            pass
         valid = {e["n"] for e in evidence}
         out = []
         # A citation after "vs. 0.7 kg" belongs to the entire comparison.
@@ -1907,7 +1937,7 @@ class Engine:
         self._support_diagnostic("check", "accepted", evidence_count=len(evidence))
         return ""
 
-    def repair_support(self, answer, evidence, question, note, context="", style="standard", local_flags_only=False):
+    def repair_support(self, answer, evidence, question, note, context="", style="standard", local_flags_only=False, record=None):
         """One bounded repair for an actual unsupported verdict; withhold on failure.
 
         A failed repair must not by itself convert a supported answer into a
@@ -1987,6 +2017,22 @@ class Engine:
                 logging.getLogger("chatify.support").warning("answer_withheld %s", json.dumps({"stage": "repair", "outcome": reason, "evidence_count": len(evidence)}, sort_keys=True))
             except Exception:
                 pass
+            # The reader is told which check failed and the one sentence that failed it.
+            # The whole rejected draft is never shown; a single claim makes the failure
+            # legible without handing back unverified text.
+            claim = ""
+            for row in flagged:
+                claim = " ".join(str(row or "").split())
+                if claim:
+                    break
+            if not claim:
+                # Nothing was flagged sentence by sentence (the failure came from the
+                # contract or the transport), so name the first sentence of the draft
+                # that was withheld. One sentence, never the whole rejected answer.
+                sentences = re.split(r"(?<=[.!?])\s+", " ".join(str(answer or "").split()))
+                claim = sentences[0] if sentences else ""
+            if record is not None:
+                record.update({"reason": reason, "claim": claim[:300]})
             return ("I could not verify an answer from the retrieved sources.", evidence, [],
                     "Note: an unsupported answer was withheld because its repair could not be verified against the sources.")
         flagged = [row["claim"] for row in original_ledger if not row.get("supported") or row.get("uncited")]
@@ -2355,6 +2401,13 @@ class Engine:
                 evidence = []
             elif not evidence and locals().get("buffered_answer"):
                 model_status = "invalid_answer"
+                # The reader is told what happened by the heading and the note under it, so
+                # the reason travels as data (reason=no_citations) instead of as a sentence
+                # inside the answer, where it read as part of the answer itself.
+                # The reader is told what happened by the heading and the note under it, so
+                # the reason travels as data (reason=no_citations) instead of as a sentence
+                # inside the answer, where it read as part of the answer itself.
+                citation_withheld = {"reason": "no_citations"}
                 answer = ("I could not verify an answer from the retrieved sources.\n\n"
                           "Note: the model answer was withheld because it did not cite any retrieved sources.")
                 ledger = []
@@ -2372,6 +2425,7 @@ class Engine:
         support_context = self.support_context(q, standalone, history, summary, locals().get("profile", ""))
         local_flags_only = False
         support_note = self.check_support(answer, evidence, context=support_context) if evidence and not locals().get("degraded") and not blocked and not preview_only else ""
+        withheld = locals().get("citation_withheld") or {}
         if not support_note and evidence and self.cfg["provider"]["type"] != "mock" and not locals().get("degraded") and not blocked and not preview_only:
             final_flags = [row["claim"] for row in ledger if not row.get("supported") or row.get("uncited")]
             if final_flags:
@@ -2379,7 +2433,7 @@ class Engine:
                 support_note = "Note: the sources may not fully support this: missing citations or unsupported precision in " + "; ".join(final_flags)[:300]
         if support_note:
             yield "progress", {"stage": "support", "label": "Checking answer against sources"}
-            answer, evidence, ledger, support_note = self.repair_support(answer, evidence, standalone, support_note, context=support_context, style=style, local_flags_only=local_flags_only)
+            answer, evidence, ledger, support_note = self.repair_support(answer, evidence, standalone, support_note, context=support_context, style=style, local_flags_only=local_flags_only, record=withheld)
             if "unsupported answer was withheld" in support_note:
                 model_status = "invalid_answer"
         if locals().get("buffered_answer"):
@@ -2397,7 +2451,7 @@ class Engine:
                 chat = self.store.new_chat(owner)
             if not topic:
                 topic = self.store.new_topic(owner, q[:80])
-            tid = self.store.add_turn(chat, topic, q, standalone, answer, evidence, ledger, style, source_errors=errors, model_status="output_limit" if isinstance(locals().get("provider_error"), providers.OutputLimitReached) else locals().get("model_status"))
+            tid = self.store.add_turn(chat, topic, q, standalone, answer, evidence, ledger, style, source_errors=errors, model_status="output_limit" if isinstance(locals().get("provider_error"), providers.OutputLimitReached) else locals().get("model_status"), withheld=withheld or None)
             if blocked: self.store.save_state(owner, "reply-kind-" + tid, "question_refused")
             if scope: self.store.save_state(owner, "scope-" + tid, scope)
             if mem_on and not locals().get("weather_contract_used") and not scope and not permissions.restricted(self.cfg) and not isinstance(locals().get("provider_error"), providers.OutputLimitReached):
@@ -2407,7 +2461,7 @@ class Engine:
         yield "progress", {"stage": "followups", "label": "Finding related questions"}
         fu = [] if locals().get("weather_contract_used") or not self._followups_allowed(answer, evidence, locals().get("model_status"), blocked=bool(blocked), preview_only=preview_only) else self.followups(q, answer, evidence, [t.get("question", "") for t in history[-6:]], owner, scope)
         yield "done", {"seconds": round(time.time() - t0, 1), "model_status": locals().get("model_status", "ok"), "followups": fu, "id": tid, "chat": chat, "topic": topic, "question": q, "standalone": standalone, "answer": answer,
-                       "evidence": evidence, "ledger": ledger, "style": style, "source_errors": errors, "response_kind": "question_refused" if blocked else ("source_preview" if preview_only else "answer"), "answer_verified": False, "temporary": temporary, "scope": scope}
+                       "evidence": evidence, "ledger": ledger, "style": style, "source_errors": errors, "response_kind": "question_refused" if blocked else ("source_preview" if preview_only else "answer"), "answer_verified": False, "withheld": withheld or None, "temporary": temporary, "scope": scope}
 
     def ask(self, owner, chat, question, sources=None, style="standard", topic=None, new_topic=False, use_cache=True, scope=None, force_preview=False):
         if scope is not None or permissions.restricted(self.cfg) or force_preview:
@@ -2544,13 +2598,14 @@ class Engine:
         support_context = self.support_context(q, standalone, history, summary, locals().get("profile", ""))
         local_flags_only = False
         support_note = self.check_support(answer, evidence, context=support_context) if evidence and not locals().get("degraded") and not blocked and not preview_only else ""
+        withheld = locals().get("citation_withheld") or {}
         if not support_note and evidence and self.cfg["provider"]["type"] != "mock" and not locals().get("degraded") and not blocked and not preview_only:
             final_flags = [row["claim"] for row in ledger if not row.get("supported") or row.get("uncited")]
             if final_flags:
                 local_flags_only = True
                 support_note = "Note: the sources may not fully support this: missing citations or unsupported precision in " + "; ".join(final_flags)[:300]
         if support_note:
-            answer, evidence, ledger, support_note = self.repair_support(answer, evidence, standalone, support_note, context=support_context, style=style, local_flags_only=local_flags_only)
+            answer, evidence, ledger, support_note = self.repair_support(answer, evidence, standalone, support_note, context=support_context, style=style, local_flags_only=local_flags_only, record=withheld)
             if "unsupported answer was withheld" in support_note:
                 model_status = "invalid_answer"
         if support_note: answer += "\n\n" + support_note
@@ -2560,14 +2615,14 @@ class Engine:
             chat = self.store.new_chat(owner)
         if not topic:
             topic = self.store.new_topic(owner, q[:80])
-        tid = self.store.add_turn(chat, topic, q, standalone, answer, evidence, ledger, style, source_errors=errors, model_status="output_limit" if isinstance(locals().get("provider_error"), providers.OutputLimitReached) else locals().get("model_status"))
+        tid = self.store.add_turn(chat, topic, q, standalone, answer, evidence, ledger, style, source_errors=errors, model_status="output_limit" if isinstance(locals().get("provider_error"), providers.OutputLimitReached) else locals().get("model_status"), withheld=withheld or None)
         if blocked: self.store.save_state(owner, "reply-kind-" + tid, "question_refused")
         if mem_on and not locals().get("weather_contract_used") and not isinstance(locals().get("provider_error"), providers.OutputLimitReached):
             self._summarize(owner, topic, chat)
         if self.store.chat(owner, chat)["title"] == "New chat":
             self.store.rename_chat(owner, chat, _chat_title(q))
         return {"model_status": locals().get("model_status", "ok"), "id": tid, "chat": chat, "topic": topic, "question": q, "standalone": standalone, "answer": answer,
-                "evidence": evidence, "ledger": ledger, "style": style, "source_errors": errors, "response_kind": "question_refused" if blocked else ("source_preview" if preview_only else "answer"), "answer_verified": False}
+                "evidence": evidence, "ledger": ledger, "style": style, "source_errors": errors, "response_kind": "question_refused" if blocked else ("source_preview" if preview_only else "answer"), "answer_verified": False, "withheld": withheld or None}
 
     def similar(self, owner, question, limit=3, threshold=0.3):
         """Earlier questions of this reader that look like `question` (idf-weighted token overlap)."""

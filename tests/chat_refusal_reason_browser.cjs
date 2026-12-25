@@ -9,7 +9,7 @@ const assert=require('node:assert/strict');
  assert.equal(await page.locator('.nf-h').last().innerText(),'Question not answered');assert.equal(await page.locator('.nf-tips').count(),0);
  await page.screenshot({path:'/downloads/chatify-refusal-contract-'+width+'.png',fullPage:true});
  refusal=false;await page.locator('#q').fill('Missing research');await page.locator('#send').click();await page.waitForFunction(()=>Array.from(document.querySelectorAll('.nf-h')).some(n=>n.textContent==='No evidence found'));
- assert.equal(await page.locator('.nf-h').last().innerText(),'No evidence found');assert.equal(await page.locator('.nf-tips button').count(),3);
+ assert.equal(await page.locator('.nf-h').last().innerText(),'No evidence found');assert.equal(await page.locator('.nf-tips button').count(),1,'an empty retrieval offers one action where a refusal offers none');assert.match(await page.locator('.nf-tips').innerText(),/Choose which documents to search/);
  await page.close();console.log('PASS refusal distinct from empty retrieval',width);
  }
  }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});

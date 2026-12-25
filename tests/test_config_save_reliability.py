@@ -11,8 +11,14 @@ class ConfigSaveReliability(unittest.TestCase):
             self.assertIn(needle,s)
     def test_apply_one_click_and_dirty_guard(self):
         s=read('chatify/web/settingssimple.js')
-        for needle in ["addEventListener('pointerdown'",'beforeunload','Unsaved answer changes']:
+        for needle in ['beforeunload','Unsaved answer changes']:
             self.assertIn(needle,s)
+        # The dirty line holds its own height and is toggled with visibility, so the Apply
+        # button no longer moves under the pointer. The pointerdown suppression that used to
+        # keep the click on the moving button broke the focus ring, so it is gone on purpose
+        # and must not come back as a fix for the same problem.
+        self.assertNotIn("addEventListener('pointerdown'",s,
+            'the focus-ring-breaking pointerdown workaround was replaced by a reserved line')
     def test_output_limit_help_and_step(self):
         s=read('chatify/web/settings.html')
         self.assertNotIn('Higher limits may cost more. Deep searches',s)

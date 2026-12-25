@@ -1373,3 +1373,7 @@ dialog.app-builder .builder-job-parts .builder-failure-recovery{display:block!im
 
 /* The appearance save button sits beside an automatic save; say so where there is room. */
 @media(min-width:761px){body.settings-tabs #savebar .save-scope{display:inline-block!important}}
+
+/* The unsaved-changes line keeps its slot so Apply never moves under a pointer. */
+#answerDirty{display:block;min-height:18px}
+body.settings-tabs.simple #sec-model>#answerDirty:empty{display:block!important}
