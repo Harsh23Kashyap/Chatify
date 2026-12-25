@@ -559,10 +559,10 @@
   "header_model_status_browser.cjs": "generic",
   "composer_footer_state_browser.cjs": "generic",
   "more_menu_related_questions_hit_browser.cjs": "generic",
-  "composer_tool_state_agreement_browser.cjs": "generic"
- ,
+  "composer_tool_state_agreement_browser.cjs": "generic",
+  "draft_scope_browser.cjs": "generic",
   "actions_empty_explains_browser.cjs": "generic"
-},
+ },
  "excluded": {
   "builder_keep_current_native_event_dispatch_diagnostic.cjs": "Instrumented diagnostic copy, not a regression verdict.",
   "builder_keep_current_removal_motion_browser.diagnostic.cjs": "Instrumented diagnostic copy, not a regression verdict.",
