@@ -1,33 +1,12 @@
 # Known failures
 
-Two lists of things that fail without a defect behind them. Read this before
-treating a red run as a branch problem, and before spending an evening
-re-diagnosing one of these from scratch.
+Browser cases that fail without a defect behind them. Read this before treating
+a red run as a branch problem, and before spending an evening re-diagnosing one
+of these from scratch.
 
-## Local runs without the documents extra
-
-A local `python -m unittest discover -s tests` fails 29 tests in eight modules on
-any tree, including unmodified main, when the machine does not have the packages
-in `requirements.txt` installed. Every one of them is the same cause: `/api/pdf`
-answers with an error object instead of a PDF, so the assertions that expect
-`%PDF` fail.
-
-| Module | Failing tests |
-|---|---|
-| test_answer_export | 17 |
-| test_core | 3 (`test_bibtex_and_pdf`, and `test_flow` in both `Http` and `SettingsApi`) |
-| test_rtl_pdf | 3 |
-| test_pdf_source_keep | 2 |
-| test_answer_status_note | 1 |
-| test_crossref_export_provenance | 1 |
-| test_pdf_answer_markdown | 1 |
-| test_source_setup_and_wording | 1 |
-
-The error text is `RuntimeError: PDF export needs the pdf extra: pip install
-'chatify[documents]'`. CI installs `requirements.txt`, which includes pypdf,
-fpdf2 and uharfbuzz, so these pass there. Run `pip install -r requirements.txt`
-and they pass locally too; the count is a property of the machine, not the
-branch.
+Before you conclude anything from a local run, install `requirements.txt`: the
+suite exercises PDF export, and a machine without those packages fails tests
+that CI passes.
 
 ## Browser cases that fail inside the CI runner and pass locally
 
@@ -41,6 +20,7 @@ passing locally, and are not branch failures. Durations are the suite's own
 - `chat_motion_criteria_audit_browser.cjs` — CI: `2 !== 0` at 1.8s (shard 6 of `51637547255`, head `95c3849b`) and again at 6.1s (head `efe67499`). Local on `95c3849b`: pass at 9.7s, 8.7s, 8.8s, and four concurrent runs pass at 15.7s to 16.8s; on main `5190aedf`: pass at 8.6s.
 - `about_feature_states_browser.cjs` — CI: failed at 10.9s (head `efe67499`). Local: pass at 5.8s on main `5190aedf` and 5.8s on `efe67499` merged into it.
 - `helper_editor_choice_keyboard_motion_browser.cjs` — CI: read a 0.16s transition duration where reduced motion requires 0s, at 13.5s and 13.6s. Local: pass in 12 of 13 runs at 26.9s to 28.6s. Fixed by #54, which waits for the duration to settle, and then by letting the case impose motion through the theme route instead of writing the root attribute itself.
+- `icon_title_inventory_browser.cjs` — CI: `locator.waitFor` timeout, failed at 50.7s (run `51606414026`, job `159507534915`, shard 4 of 12, head `00595b0a`). Local: pass at 22.0s on main `577418b9` and 22.0s on `00595b0a` merged into main.
 
 If one of these fails on a head you care about, run it locally on that head
 before treating it as a regression, and add a line here if it turns out to be
