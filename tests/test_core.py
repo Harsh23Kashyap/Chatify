@@ -193,7 +193,7 @@ class Extras(unittest.TestCase):
     def test_chat_markdown(self):
         from chatify.exports import chat_markdown
         md = chat_markdown("T", [{"question": "q", "answer": "a [1]", "evidence": [{"title": "X", "url": "u"}]}])
-        self.assertIn("**Q:** q", md); self.assertIn("1. X <u>", md)
+        self.assertIn("**Q:** q", md); self.assertIn("1. [1] X <u>", md)  # the entry carries its citation number
 
     def test_provider_retry_on_transient(self):
         from chatify import providers

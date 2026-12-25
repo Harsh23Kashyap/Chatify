@@ -4,7 +4,7 @@ import json, os, re, sqlite3, time, uuid
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY, owner TEXT, title TEXT, pinned INTEGER DEFAULT 0, deleted REAL, created REAL);
 CREATE TABLE IF NOT EXISTS topics(id TEXT PRIMARY KEY, owner TEXT, title TEXT, summary TEXT DEFAULT '', created REAL);
-CREATE TABLE IF NOT EXISTS turns(id TEXT PRIMARY KEY, chat TEXT, topic TEXT, question TEXT, standalone TEXT, answer TEXT, evidence TEXT, ledger TEXT, style TEXT, source_errors TEXT, model_status TEXT, created REAL);
+CREATE TABLE IF NOT EXISTS turns(id TEXT PRIMARY KEY, chat TEXT, topic TEXT, question TEXT, standalone TEXT, answer TEXT, evidence TEXT, ledger TEXT, style TEXT, source_errors TEXT, model_status TEXT, withheld TEXT, created REAL);
 CREATE TABLE IF NOT EXISTS feedback(turn TEXT PRIMARY KEY, owner TEXT, rating INTEGER, created REAL);
 CREATE TABLE IF NOT EXISTS states(owner TEXT, name TEXT, payload TEXT, updated REAL, PRIMARY KEY(owner,name));
 CREATE TABLE IF NOT EXISTS profile(owner TEXT PRIMARY KEY, text TEXT, updated REAL);
@@ -86,7 +86,7 @@ class Store:
 
     def _migrate(self):
         # CREATE TABLE IF NOT EXISTS cannot add columns to an existing data file.
-        for column in ("source_errors", "model_status"):
+        for column in ("source_errors", "model_status", "withheld"):
             try:
                 with self.c() as c:
                     c.execute("ALTER TABLE turns ADD COLUMN " + column + " TEXT")
@@ -206,10 +206,10 @@ class Store:
         return r["topic"] if r else None
 
     # turns
-    def add_turn(self, chat, topic, question, standalone, answer, evidence, ledger, style, source_errors=None, model_status=None):
+    def add_turn(self, chat, topic, question, standalone, answer, evidence, ledger, style, source_errors=None, model_status=None, withheld=None):
         i = str(uuid.uuid4())
-        self.q("INSERT INTO turns(id,chat,topic,question,standalone,answer,evidence,ledger,style,source_errors,model_status,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", (i, chat, topic, question, standalone, answer,
-               json.dumps(evidence), json.dumps(ledger), style, json.dumps(source_errors or {}), model_status, time.time()), write=True)
+        self.q("INSERT INTO turns(id,chat,topic,question,standalone,answer,evidence,ledger,style,source_errors,model_status,withheld,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (i, chat, topic, question, standalone, answer,
+               json.dumps(evidence), json.dumps(ledger), style, json.dumps(source_errors or {}), model_status, json.dumps(withheld) if withheld else None, time.time()), write=True)
         return i
 
     def turns(self, owner, chat):
@@ -254,6 +254,7 @@ class Store:
         r["evidence"] = json.loads(r["evidence"] or "[]")
         r["ledger"] = json.loads(r["ledger"] or "[]")
         r["source_errors"] = json.loads(r.get("source_errors") or "{}")
+        r["withheld"] = json.loads(r["withheld"]) if r.get("withheld") else None
         return r
 
     # turns: delete / restore

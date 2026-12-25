@@ -17,7 +17,7 @@ class GalleryModelOverride(unittest.TestCase):
     with self.assertRaises(schema.ConfigError):gallery.load(str(p))
  def test_public_paper_trail_model_guard_and_no_private_payload(self):
   g=gallery.load('apps/gallery.yaml');paper=next(a for a in g['apps'] if a['slug']=='paper-trail');cfg=paper['cfg']
-  self.assertEqual(cfg['provider']['model'],'gpt-6-luna');self.assertEqual(cfg['budget']['spend_cap_usd'],0);self.assertTrue(cfg['server']['public']);self.assertEqual([s['type'] for s in cfg['sources']],['arxiv','crossref']);self.assertTrue(cfg['prompt']['source_preview_only']);self.assertTrue(all(v is False for v in cfg['pipeline_prompts']['on'].values()));self.assertNotIn('helper_drafts',yaml.safe_load(pathlib.Path('apps/paper-trail/app.yaml').read_text()));self.assertEqual(list(pathlib.Path('apps/paper-trail').iterdir()),[pathlib.Path('apps/paper-trail/app.yaml')])
+  self.assertEqual(cfg['provider']['model'],'gpt-4o-mini');self.assertEqual(cfg['budget']['spend_cap_usd'],0);self.assertTrue(cfg['server']['public']);self.assertEqual([s['type'] for s in cfg['sources']],['arxiv','crossref']);self.assertTrue(cfg['prompt']['source_preview_only']);self.assertTrue(all(v is False for v in cfg['pipeline_prompts']['on'].values()));self.assertNotIn('helper_drafts',yaml.safe_load(pathlib.Path('apps/paper-trail/app.yaml').read_text()));self.assertEqual(list(pathlib.Path('apps/paper-trail').iterdir()),[pathlib.Path('apps/paper-trail/app.yaml')])
   for app in g['apps']:
    if app.get('cfg') and app['slug']!='paper-trail':self.assertEqual(app['cfg']['provider']['model'],'gpt-4o-mini')
   pv=providers.OpenAICompatible(cfg)

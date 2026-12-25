@@ -85,7 +85,6 @@ gallery:
       tags: [USGS, Past-day records]
     - dir: paper-trail
       slug: paper-trail
-      model: gpt-6-luna
       title: Paper Trail - preview
       tagline: Search Crossref and arXiv records about retrieval-augmented generation. This preview returns the records it finds; written answers stay off until a spending limit is set.
       accent: '#B94735'
