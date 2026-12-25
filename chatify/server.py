@@ -9,6 +9,7 @@ from . import websearch, schema, providers, fetch, pdfread, secrets, hardware, t
 from .pipeline import Engine
 from .store import OtherSession, Store
 from .accounts import Accounts
+from . import exports
 from .exports import bibtex, pdf_bytes, chat_markdown, answer_markdown
 import time, collections, threading
 
@@ -1127,6 +1128,13 @@ def make_handler(cfg, engine):
                 return self._send(200,answer_markdown(effective_app(),t,cfg["sources"]).encode(),'text/markdown; charset=utf-8',{'Content-Disposition':'attachment; filename="answer.md"'})
             if path == "/api/pdf":
                 t = permissions.view(cfg,o,store.turn(o, qs.get("turn", "")))
+                # Without the documents extra there is nothing to render and no amount of
+                # retrying helps, so say what to install and offer the Markdown export. A
+                # bare 500 "Server error" told the reader nothing. The exception type from
+                # pdf_bytes stays RuntimeError: a wheel that cannot export a PDF is an
+                # environment failure, and callers (tests/test_answer_export.py) rely on it.
+                if exports.FPDF is None:
+                    raise ValueError(exports.PDF_MISSING_EXTRA)
                 return self._send(200, pdf_bytes(effective_app()["title"], t,themestore.value.get("light",{}).get("brand",cfg["app"]["accent"]),effective_app()["tagline"],cfg["sources"]), "application/pdf",
                                   {"Content-Disposition": 'attachment; filename="answer.pdf"'})
             return self._send(404, {"error": "Not found"})

@@ -182,9 +182,13 @@ def _answer_pdf_line(line):
     return 'body',strong.sub(lambda m:m.group(1),line)
 
 
+PDF_MISSING_EXTRA = ("PDF export needs the documents extra: pip install 'chatify-app[documents]'. "
+                    "Markdown export works without it.")
+
+
 def pdf_bytes(title, turn, accent="#173f35", tagline="", sources=None):
     if FPDF is None:
-        raise ValueError("PDF export needs the documents extra: pip install 'chatify-app[documents]'. Markdown export works without it.")
+        raise RuntimeError(PDF_MISSING_EXTRA)
     blocks=[('label','ANSWER NOTE'),('title',title),('muted',tagline),('space',''),('label','YOUR QUESTION'),('question',turn['question']),('space',''),('heading','Answer')]
     if answer_note(turn):blocks += [('muted',answer_note(turn)),('space','')]
     # Recompose markdown tables into readable labeled rows for narrow PDF pages.
