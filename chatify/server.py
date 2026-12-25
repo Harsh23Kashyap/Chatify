@@ -1016,7 +1016,8 @@ def make_handler(cfg, engine):
                 chat = None if temp else (b.get("chat") or None)  # created on save, not on send
                 gen = engine.ask_stream(o, chat, b.get("question"), b.get("sources"), b.get("style", "standard"),
                                         b.get("topic"), bool(b.get("new_topic")), not b.get("fresh"),
-                                        temporary=temp, temp_history=b.get("history"), use_profile=bool(b.get("use_profile")), scope=b.get("scope"))
+                                        temporary=temp, temp_history=b.get("history"), use_profile=bool(b.get("use_profile")), scope=b.get("scope"),
+                                        force_preview=bool(b.get("preview_only")))
                 first = next(gen)  # validation errors surface as a normal 400 before streaming starts
                 self.send_response(200)
                 self.send_header("Content-Type", "application/x-ndjson")
@@ -1043,7 +1044,8 @@ def make_handler(cfg, engine):
                 pass
             if path == "/api/ask":
                 r = engine.ask(o, b.get("chat") or None, b.get("question"), b.get("sources"),
-                               b.get("style", "standard"), b.get("topic"), bool(b.get("new_topic")), not b.get("fresh"), scope=b.get("scope"))
+                               b.get("style", "standard"), b.get("topic"), bool(b.get("new_topic")), not b.get("fresh"), scope=b.get("scope"),
+                               force_preview=bool(b.get("preview_only")))
                 return self._send(200, r)
             if path == "/api/regenerate":
                 t = permissions.view(cfg,o,store.turn(o, b.get("turn", "")))
