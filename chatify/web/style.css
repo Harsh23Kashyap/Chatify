@@ -1097,13 +1097,9 @@ pre.codeblock code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monosp
 #toolsMenu[hidden]{display:none}
 #toolsMenu button{border:0;background:transparent;color:var(--ink);text-align:left;padding:10px 12px;border-radius:8px;font:inherit;cursor:pointer;min-height:44px}
 #toolsMenu button:hover,#toolsMenu button:focus-visible{background:var(--soft);outline:none}
-@media(max-width:600px){
-  .composer-tools>#scopeBtn,.composer-tools>#actionsBtn{display:none}
-}
-@media(min-width:601px){
-  #toolsScope,#toolsActions{display:none}
-  html.no-sr #toolsToggle{display:none}
-}
+/* B8: Source scope and Actions live in the one overflow at every width, so the items are
+   never hidden and the chips are never shown. */
+html.no-sr #toolsToggle{display:none}
 html.no-sr #toolsDictate{display:none}
 /* Keep phone actions visible on two rows instead of an unmarked horizontal scroller. */
 @media(max-width:860px){
