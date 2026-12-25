@@ -28,15 +28,24 @@ const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=requ
     const tips=[...document.querySelectorAll('.nf-tips .tip')];
     const overlap=(a,c)=>!(a.bottom<=c.top||c.bottom<=a.top||a.right<=c.left||c.right<=a.left);
     const m=r(menu);
-    return {menu:m,inline:menu.classList.contains('inline'),tips:tips.map(t=>{const g=r(t),x=g.left+8,y=(g.top+g.bottom)/2,el=document.elementFromPoint(x,y);return {rect:g,overlaps:overlap(m,g),hitIsTip:!!(el&&el.closest&&el.closest('.tip'))}})};
+    // The fonts are the difference we cannot see from here: if CI resolves a wider
+    // face than this machine, text that fits locally overlaps there, and the overlap
+    // is real for a reader without these fonts. Record what was actually resolved so
+    // one red tells us which of the two it is.
+    const style=e=>{const c=getComputedStyle(e);return {family:c.fontFamily,size:c.fontSize,weight:c.fontWeight,lineHeight:c.lineHeight}};
+    const canvas=document.createElement('canvas').getContext('2d');
+    const measure=(e,text)=>{const c=getComputedStyle(e);canvas.font=c.fontWeight+' '+c.fontSize+' '+c.fontFamily;return Math.round(canvas.measureText(text).width*100)/100};
+    return {menu:m,inline:menu.classList.contains('inline'),fontsStatus:document.fonts?document.fonts.status:'unknown',
+      menuStyle:style(menu),menuTextWidth:measure(menu,(menu.innerText||'').trim()),
+      tips:tips.map(t=>{const g=r(t),x=g.left+8,y=(g.top+g.bottom)/2,el=document.elementFromPoint(x,y);return {rect:g,overlaps:overlap(m,g),hitIsTip:!!(el&&el.closest&&el.closest('.tip')),style:style(t),text:(t.innerText||'').trim(),textWidth:measure(t,(t.innerText||'').trim()),clientWidth:Math.round(t.clientWidth),scrollWidth:Math.round(t.scrollWidth)}})};
   });
   // Let the placement settle, then capture before the assertions so a failing
   // run still leaves the evidence.
   await p.waitForTimeout(300);
   await p.screenshot({path:'/downloads/chatify-details-menu-1024.png'});
   for(const t of geo.tips){
-    assert.equal(t.overlaps,false,'Details menu overlaps a recovery link at 1024x664: '+JSON.stringify({menu:geo.menu,tip:t.rect,inline:geo.inline}));
-    assert.equal(t.hitIsTip,true,'recovery link is not the topmost element at its own left edge');
+    assert.equal(t.overlaps,false,'Details menu overlaps a recovery link at 1024x664: '+JSON.stringify({menu:geo.menu,tip:t.rect,inline:geo.inline,fontsStatus:geo.fontsStatus,menuFont:geo.menuStyle,menuTextWidth:geo.menuTextWidth,tipFont:t.style,tipText:t.text,tipTextWidth:t.textWidth,tipClientWidth:t.clientWidth,tipScrollWidth:t.scrollWidth}));
+    assert.equal(t.hitIsTip,true,'recovery link is not the topmost element at its own left edge: '+JSON.stringify({tip:t.rect,tipFont:t.style,tipText:t.text,menu:geo.menu,menuFont:geo.menuStyle,fontsStatus:geo.fontsStatus}));
   }
   console.log('PASS Details menu clears the recovery links at 1024x664'+(geo.inline?' (opened in the flow of the answer)':''));
   await b.close();

@@ -53,6 +53,21 @@ class T(unittest.TestCase):
         eng = Engine.__new__(Engine); eng.cfg = {"provider": {"type": "mock"}}
         ev = [{"title": "Refund policy", "text": "x"}, {"title": "Store credit", "text": "y"}, {"title": "Shipping times", "text": "z"}]
         self.assertEqual(eng.followups("What is the refund policy?", "Refunds within 30 days.", ev), [])
+    def test_followups_never_ask_about_the_answer_itself(self):
+        # The live chat produced "What types of sources are typically cited in the
+        # answers?" and "Are there any limitations to the claims made in the answers
+        # based on the cited passages?": questions about the reply, not the subject.
+        ev = [{"title": "Refund policy", "text": "Refunds within 30 days of purchase. Store credit after 30 days."}]
+        cands = ["What types of sources are typically cited in the answers?",
+                 "Are there any limitations to the claims made in the answers based on the cited passages?",
+                 "Can I get store credit after 30 days?"]
+        self.assertEqual(Engine.pick_followups(cands, "What is the refund policy?", [], ev),
+                         ["Can I get store credit after 30 days?"])
+    def test_meta_word_stays_allowed_when_the_evidence_is_about_it(self):
+        # A source that really is about citations keeps the word usable.
+        ev = [{"title": "Citation guide", "text": "A citation names the source passage a claim comes from."}]
+        self.assertEqual(Engine.pick_followups(["What should a citation include?"], "How do citations work?", [], ev),
+                         ["What should a citation include?"])
     def test_followup_model_receives_recent_question_texts(self):
         from chatify import schema
         cfg=schema.validate({});cfg['provider']['type']='ollama'

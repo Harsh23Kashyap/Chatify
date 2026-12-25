@@ -2596,6 +2596,9 @@ class Engine:
         return self.retrieve(q, sources, owner, scope, style)
 
     _STOP = set("what which when where does about this that with from your have into tell more than then them they their there were will would could should the and for are how why who is it of to in on a an do did can".split())
+    # Words that describe an answer rather than the subject of one. A follow-up built
+    # from these asks the reader to talk about the reply they just read.
+    _META_WORDS = {"claim", "passage", "answer", "cite", "citation", "limit", "response"}
 
     @staticmethod
     def _words(text):
@@ -2620,6 +2623,13 @@ class Engine:
                 continue
             w = Engine._words(c)
             if not w:
+                continue
+            # Never ask about the answer instead of the subject. The live chat produced
+            # "What types of sources are typically cited in the answers?" and "Are there
+            # any limitations to the claims made in the answers based on the cited
+            # passages?" - both are about the reply, not about what the app is for.
+            # A meta word only counts as the subject when the evidence uses it too.
+            if (w & Engine._META_WORDS) and not ((w & Engine._META_WORDS) & corpus):
                 continue
             if any(len(w & x) / max(len(w | x), 1) >= 0.6 for x in seen + outw):
                 continue  # already asked, or nearly the same as one we are showing
