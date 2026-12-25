@@ -1104,7 +1104,7 @@ async function send() {
   const waitStarted = Date.now();
   const waitTimer = setInterval(() => { const n = $("#waitNote"); if (!n) { clearInterval(waitTimer); return; } const secs = Math.round((Date.now() - waitStarted) / 1000); if (secs >= 8) n.textContent = "Still working (" + secs + "s). Answers can take 10-40 seconds; use Stop in the composer to cancel."; }, 1000);
   const th = $("#thread"); $("#jump").dataset.reply = ""; resetSources(); th.scrollTop = th.scrollHeight; syncLatest();
-  let text = "", result = null, err = null;
+  let text = "", result = null, err = null, limitMsg = null;
   const previewOnce = !!S.previewOnce; S.previewOnce = false;
   try {
     await stream({ preview_only: previewOnce, scope: S.scope, chat: S.temp ? null : S.chat, question: q, style: $("#style").value, topic: S.topic, new_topic: S.newTopic, sources: S.sources.size ? [...S.sources] : null, temporary: S.temp, history: S.temp ? S.turns.slice(-200).map((t) => ({ question: t.question, answer: t.answer })) : undefined, use_profile: S.useProfile && !S.temp }, (ev) => {
@@ -1134,7 +1134,12 @@ async function send() {
     if (S.turns.length === 1 && !S.temp) $("#chatTitle").textContent = chatTitleFrom(q);
   } else {
     if (isChatGone(err)) { markChatGone(); if (!$("#q").value.trim()) { $("#q").value=q; autosize(); } toast("This chat is no longer available in this browser. Your question is still in the box.", "New chat", () => newChat()); }
-    else if (/disabled for this public preview|verified spending limit|daily limit reached|over the daily/i.test(err || "")) toast((err || "").replace(/[.?!]+$/, "") + ".", null);
+    else if (/disabled for this public preview|verified spending limit|daily limit reached|over the daily|question limit for today/i.test(err || "")) {
+      // A limit is not the reader's mistake and it does not pass: keep it on screen
+      // instead of a toast that fades. A first question in a fresh chat otherwise
+      // leaves a send button that looks dead (2026-12-25, Paper Trail's 429).
+      limitMsg = (err || "This demo has reached its limit.").replace(/[.?!]+$/, "") + ". Your question is fine - the limit is on the demo, not on what you asked.";
+    }
     else toast((err || "Something went wrong").replace(/[.?!]+$/, "") + ".", "Retry", async () => { if(S.busy)throw Error("Wait for the current answer or stop it first."); if($("#q").value.trim() && $("#q").value.trim()!==q)throw Error("Your new draft is still here. Send or clear it before retrying the earlier question."); $("#q").value=q;await send(); });
   }
   clearInterval(waitTimer);
@@ -1143,6 +1148,15 @@ async function send() {
   if (result && readingEarlier) $("#jump").dataset.reply = result.model_status === "output_limit" ? "output_limit" : "ready";
   S.busy = false; applyIcons(); sendIcon("send", "Send"); drawThread(); if (result && !readingEarlier) anchorLatestAnswer(); loadList(); $("#q").focus({preventScroll:true});
   if (!result) {
+    // A limit stays on screen: drawThread() above rebuilds the thread from the turns,
+    // so the notice goes back in after it. A first question in a fresh chat otherwise
+    // leaves a send button that looks dead (2026-12-25, Paper Trail's 429).
+    if (limitMsg) {
+      const w2 = $("#thread .wrap") || $("#thread");
+      w2.querySelector(".hero")?.remove();
+      w2.append(el("div", { class: "limit-notice", role: "status", text: limitMsg }));
+      th.scrollTop = th.scrollHeight;
+    }
     // keep what the user typed, and any text that did arrive, instead of losing both
     if (text && err !== "Stopped") { const w2 = $("#thread .wrap") || $("#thread"); w2.querySelector(".hero")?.remove(); w2.append(el("div", { class: "row u" }, el("div", { class: "bubble ub", text: q })), renderAnswer(text + "\n\n(Cut short. Use Retry to ask again.)", [])); }
     if (!$("#q").value) { $("#q").value = q; autosize(); }
