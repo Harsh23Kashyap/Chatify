@@ -24,7 +24,7 @@ const NAME='scope-after-reload.txt';
   await p.reload();
   await p.locator('#q').waitFor();
   // 3. The scope chooser must still list it.
-  await p.locator('#scopeBtn').click();
+  await p.evaluate(()=>{const b=document.querySelector('#scopeBtn');if(b.offsetWidth>0)b.click();else{document.querySelector('#toolsToggle').click();document.querySelector('#toolsScope').click()}});
   await p.locator('dialog.scope-dialog').waitFor({timeout:20000});
   const chips=await p.locator('dialog.scope-dialog .chip').allInnerTexts();
   assert.ok(chips.some(t=>t.includes(NAME)),'the upload must be listed in Source scope after a reload: '+JSON.stringify(chips));

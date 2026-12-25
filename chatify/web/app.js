@@ -751,14 +751,58 @@ function scopeChip() {
  $("#scopeBtn").setAttribute("aria-label","Source scope: "+(S.scope?("only "+(S.scope.document||S.scope.source)):"all documents"));
  if (S.scope) p.append(el("span",{class:"scope-selected-label",text:"Only " + (S.scope.document || S.scope.source),title:"Only " + (S.scope.document || S.scope.source)}),el("button",{class:"chip",onclick:()=>{S.scope=null;scopeChip();focusBack($("#scopeBtn"),$("#toolsToggle"),$("#q"))}},"Clear"));
 }
+
+// B8: whichever control the reader actually pressed carries the busy state, the loading
+// label, the error and the focus return: the chip when it is shown, the overflow item when
+// the chip has moved into the menu.
+
+// B8: one place holds each tool's state and every control bound to that tool reads it, so
+// the chip and the overflow item cannot show different things. Handlers set state; the
+// controls are painted from it.
+const toolState = { scope: { busy: false, label: "", error: "" }, actions: { busy: false, label: "", error: "" } };
+function toolControls(tool){ return tool === "scope" ? ["#scopeBtn", "#toolsScope"] : ["#actionsBtn", "#toolsActions"]; }
+function setToolState(tool, patch){
+  Object.assign(toolState[tool], patch);
+  const st = toolState[tool];
+  for (const sel of toolControls(tool)) {
+    const n = $(sel); if (!n) continue;
+    n.setAttribute("aria-busy", String(!!st.busy));
+    n.dataset.running = st.busy ? "true" : "false";
+    if (!n.dataset.own) n.dataset.own = n.textContent.trim();
+    n.textContent = st.busy && st.label ? st.label : n.dataset.own;
+    if (st.error) n.setAttribute("data-error", st.error); else n.removeAttribute("data-error");
+  }
+  const box = $(tool === "scope" ? "#scopeError" : "#actionsError");
+  if (box) { box.textContent = st.error || ""; box.hidden = !st.error; }
+  // The menu closes when an item is chosen, so the overflow trigger is the control still on
+  // screen while the tool works. It carries the same state, or the reader gets no feedback.
+  const trigger = $("#toolsToggle");
+  if (trigger) {
+    const busyTool = ["scope", "actions"].find(t => toolState[t].busy);
+    trigger.setAttribute("aria-busy", String(!!busyTool));
+    // The trigger keeps its own label and its own width: it reports busy, it does not become
+    // the tool's name, so the row does not jump and the button stays recognisable.
+    if (busyTool) trigger.dataset.busyLabel = toolState[busyTool].label; else delete trigger.dataset.busyLabel;
+    const err = toolState.scope.error || toolState.actions.error;
+    if (err) trigger.setAttribute("data-error", err); else trigger.removeAttribute("data-error");
+  }
+  return st;
+}
+
+function toolTrigger(chipSel, itemSel){
+  const chip=$(chipSel), item=$(itemSel);
+  if (chip && chip.getClientRects().length) return chip;
+  if (item && item.getClientRects().length) return item;
+  return chip || item;
+}
+
 function focusBack(...candidates) {
   /* Return focus to the first visible candidate: the chip row collapses into
      the overflow menu on small screens, so the original trigger may be hidden. */
   for (const n of candidates) if (n && n.isConnected && n !== document.body && n.getClientRects().length) { n.focus(); return; }
 }
 async function scopeDialog() {
- const origin=document.activeElement,trigger=$("#scopeBtn");if(trigger.dataset.running==="true")return;trigger.dataset.running="true";trigger.setAttribute("aria-busy","true");const original=trigger.textContent,originalMinWidth=trigger.style.minWidth;trigger.style.minWidth=trigger.getBoundingClientRect().width+"px";trigger.textContent="Loading...";$("#scopeError").hidden=true;
- const altTrigger=$("#toolsToggle"),altOriginal=altTrigger?.textContent;if(altTrigger&&trigger.offsetWidth===0){altTrigger.dataset.running="true";altTrigger.setAttribute("aria-busy","true");altTrigger.textContent="Loading...";}
+ const origin=document.activeElement,trigger=toolTrigger("#scopeBtn","#toolsScope");if(toolState.scope.busy)return;const original=trigger.textContent,originalMinWidth=trigger.style.minWidth;trigger.style.minWidth=trigger.getBoundingClientRect().width+"px";setToolState("scope",{busy:true,label:"Loading...",error:""});
  try {
   const rows=await api("/api/scopes");const dialog=el("dialog",{class:"reading-dialog scope-dialog","aria-label":"Choose source scope"});
   dialog.append(el("header",{class:"reading-head"},el("h2",{text:"Choose source scope"})));
@@ -771,8 +815,8 @@ async function scopeDialog() {
   if (rows.some(row=>row.source==="uploads")) options.append(el("p",{class:"scope-note",text:"My uploads are ready to search. Pick the collection or one document to search only that, or Done to search everything including uploads."}));
   if (!rows.length) options.append(el("p",{class:"scope-empty",role:"status",text:"No configured sources"}));
   dialog.append(options,el("footer",{},el("button",{class:"reading-done",onclick:()=>dialog.close()},"Done")));
-  dialog.addEventListener("close",()=>{dialog.remove();focusBack(origin,trigger,$("#toolsToggle"),$("#q"))});document.body.append(dialog);dialog.showModal();
- } catch(e){const error=$("#scopeError");error.textContent="Could not load sources: "+e.message+". Try Source scope again.";error.hidden=false}finally{trigger.dataset.running="false";trigger.removeAttribute("aria-busy");trigger.textContent=original;trigger.style.minWidth=originalMinWidth;if(altTrigger){altTrigger.dataset.running="false";altTrigger.removeAttribute("aria-busy");altTrigger.textContent=altOriginal}}
+  dialog.addEventListener("close",()=>{dialog.remove();focusBack(origin,trigger,$("#toolsScope"),$("#toolsToggle"),$("#q"))});document.body.append(dialog);dialog.showModal();
+ } catch(e){setToolState("scope",{error:"Could not load sources: "+e.message+". Try Source scope again."})}finally{setToolState("scope",{busy:false,label:""});trigger.textContent=original;trigger.style.minWidth=originalMinWidth}
 }
 async function loadSuggestions() {
   if (PREVIEW) return;
@@ -1383,14 +1427,13 @@ async function init() {
     const visibleItems = () => [...toolsM.querySelectorAll("button")].filter((b) => !b.hidden && b.offsetWidth > 0);
     const setTools = (open) => { toolsM.hidden = !open; toolsT.setAttribute("aria-expanded", String(open)); if (open) { syncDictate(); visibleItems()[0]?.focus(); } };
     toolsT.addEventListener("click", (e) => { e.stopPropagation(); setTools(toolsM.hidden); });
-    toolsM.addEventListener("click", (e) => { e.stopPropagation(); if (e.target.id === "toolsScope" || e.target.id === "toolsActions") { setTools(false); $(e.target.id === "toolsScope" ? "#scopeBtn" : "#actionsBtn").click(); } if (e.target.id === "toolsDictate") { setTools(false); const m = $("#mic"); m.click(); (m.offsetWidth > 0 ? m : toolsT).focus(); } });
+    toolsM.addEventListener("click", (e) => { e.stopPropagation(); if (e.target.id === "toolsScope" || e.target.id === "toolsActions") { const chosen = e.target.id; setTools(false); const visible = $("#toolsToggle"); if (visible) visible.focus(); $(chosen === "toolsScope" ? "#scopeBtn" : "#actionsBtn").click(); } if (e.target.id === "toolsDictate") { setTools(false); const m = $("#mic"); m.click(); (m.offsetWidth > 0 ? m : toolsT).focus(); } });
     toolsM.addEventListener("keydown", (e) => { const items = visibleItems(); const i = items.indexOf(document.activeElement); if (!items.length) return; if (e.key === "Escape") { setTools(false); toolsT.focus(); } if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); } if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); } });
     document.addEventListener("click", () => { if (!toolsM.hidden) setTools(false); });
   }
   $("#q").addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();send()}});
   $("#actionsBtn").onclick=async()=>{
-   const trigger=$("#actionsBtn");if(trigger.dataset.running==="true")return;trigger.dataset.running="true";trigger.setAttribute("aria-busy","true");const original=trigger.textContent,originalMinWidth=trigger.style.minWidth;trigger.style.minWidth=trigger.getBoundingClientRect().width+"px";trigger.textContent="Wait...";$("#actionsError").hidden=true;
-   const altTrigger=$("#toolsToggle"),altOriginal=altTrigger?.textContent;if(altTrigger&&trigger.offsetWidth===0){altTrigger.dataset.running="true";altTrigger.setAttribute("aria-busy","true");altTrigger.textContent="Wait...";}
+   const trigger=toolTrigger("#actionsBtn","#toolsActions");if(toolState.actions.busy)return;const original=trigger.textContent,originalMinWidth=trigger.style.minWidth;trigger.style.minWidth=trigger.getBoundingClientRect().width+"px";setToolState("actions",{busy:true,label:"Wait...",error:""});
    try {
     const catalog=await api('/api/actions');const dialog=el('dialog',{class:'reading-dialog action-dialog','aria-label':'Review an action'});
     dialog.append(el('header',{class:'reading-head'},el('h2',{text:'Review an action'})));
@@ -1418,8 +1461,8 @@ async function init() {
      };form();
     }},tool.label));
     if(!catalog.length)content.append(el('p',{class:'action-empty',role:'status',text:'No actions enabled.'}));
-    dialog.append(el('footer',{},el('button',{class:'chip',onclick:()=>dialog.close()},'Close')));dialog.addEventListener('close',()=>{dialog.remove();focusBack($('#actionsBtn'),$('#toolsToggle'),$('#q'))});document.body.append(dialog);dialog.showModal();
-   }catch(err){const error=$('#actionsError');error.textContent='Could not load actions: '+err.message+'. Try Actions again.';error.hidden=false}finally{trigger.dataset.running='false';trigger.removeAttribute('aria-busy');trigger.textContent=original;trigger.style.minWidth=originalMinWidth;if(altTrigger){altTrigger.dataset.running='false';altTrigger.removeAttribute('aria-busy');altTrigger.textContent=altOriginal}}
+    dialog.append(el('footer',{},el('button',{class:'chip',onclick:()=>dialog.close()},'Close')));dialog.addEventListener('close',()=>{dialog.remove();focusBack($('#actionsBtn'),$('#toolsActions'),$('#toolsToggle'),$('#q'))});document.body.append(dialog);dialog.showModal();
+   }catch(err){setToolState('actions',{error:'Could not load actions: '+err.message+'. Try Actions again.'})}finally{setToolState('actions',{busy:false,label:''});trigger.textContent=original;trigger.style.minWidth=originalMinWidth;if(altTrigger){altTrigger.dataset.running='false';altTrigger.removeAttribute('aria-busy');altTrigger.textContent=altOriginal}}
   };
   composerHint();
   $("#q").addEventListener("input", autosize);
