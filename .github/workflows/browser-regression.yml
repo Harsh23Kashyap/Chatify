@@ -1,5 +1,12 @@
 name: offline browser regression
-on: [push, pull_request, workflow_dispatch]
+on:
+  # Every push to a PR branch was starting a second, identical set of twelve
+  # shards: the pull_request event already covers the branch. Keep push only
+  # for main so a merge is still checked on the merged tree.
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
