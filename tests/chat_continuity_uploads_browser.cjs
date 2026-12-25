@@ -6,7 +6,7 @@ await p.goto(process.env.CHATIFY_TEST_URL+'/');
 await p.locator('#q').waitFor();
 // Upload through the real API, then it must be selectable in Source scope.
 await p.evaluate(async()=>{const r=await fetch('/api/uploads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'chat.md',text:'Zebrafish lanterns glow over the harbor at dusk.'})});if(!r.ok)throw new Error('upload failed '+r.status)});
-await p.locator('#scopeBtn').click();
+await p.evaluate(()=>{const b=document.querySelector('#scopeBtn');if(b.offsetWidth>0)b.click();else{document.querySelector('#toolsToggle').click();document.querySelector('#toolsScope').click()}});
 const scope=p.locator('dialog.scope-dialog');await scope.waitFor();
 assert.match(await scope.innerText(),/Collection: My uploads/);
 assert.match(await scope.innerText(),/ready to search/);
