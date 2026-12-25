@@ -4,8 +4,9 @@ from chatify import providers,schema
 from chatify.pipeline import Engine
 from chatify.store import Store
 from chatify.exports import answer_markdown
+from gate_support import NoKeyGate
 TEXT='Formula One wings generate downforce. [1] More details include'
-class OutputLimit(unittest.TestCase):
+class OutputLimit(NoKeyGate):
  def test_complete_preserves_partial_and_no_fallback(self):
   p=providers.OpenAICompatible(schema.validate({'provider':{'type':'openai','model':'gpt-4o-mini'}}));other=Mock()
   with patch.object(p,'_auth',return_value={}),patch.object(providers,'_post',return_value={'choices':[{'message':{'content':TEXT},'finish_reason':'length'}]}):

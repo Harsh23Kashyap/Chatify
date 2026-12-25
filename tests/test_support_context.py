@@ -4,12 +4,14 @@ from unittest.mock import Mock,patch
 from chatify import schema,providers
 from chatify.pipeline import Engine
 from chatify.store import Store
+from gate_support import NoKeyGate
 EV=[{'n':1,'title':'Tomato trial','year':'2026','text':'Fruit yield increased with fertilization at F2 and F3 doses.'}]
 ANSWER='Fruit yield increased with fertilization at F2 and F3 doses. [1]'
 NOTE='Note: the sources may not fully support this: farm recommendation not established'
-class SupportContext(unittest.TestCase):
+class SupportContext(NoKeyGate):
  def engine(self):
-  e=Engine(schema.validate({}),Store(':memory:'));e.cfg['provider']['type']='openai';e.prompts.save('faithfulness',on=True);return e
+  e=Engine(schema.validate({}),Store(':memory:'));e.cfg['provider']['type']='openai';e.prompts.save('faithfulness',on=True)  # this case is about the support context, not the key gate
+  return e
  def test_bounded_history_keeps_roles_and_marks_context_incomplete(self):
   rows=[{'question':'old'*10000,'answer':'invented old detail'*10000},{'question':'Crop is tomato, soil pH 6.1.','answer':'An earlier assistant claim is not evidence.'}]
   packed=Engine.support_context('q'*9000,'resolved'*2000,rows,'summary'*1000,'profile'*1000);d=json.loads(packed)
