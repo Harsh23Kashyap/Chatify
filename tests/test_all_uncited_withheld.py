@@ -4,8 +4,9 @@ from unittest.mock import Mock,patch
 from chatify import schema
 from chatify.pipeline import Engine
 from chatify.store import Store
+from gate_support import NoKeyGate
 EV=[{'n':1,'id':'event','title':'USGS event','text':'USGS event. Magnitude 4.6. Depth 103.682 km.','year':'2026','url':'fixture:usgs'}]
-class NoCitations(unittest.TestCase):
+class NoCitations(NoKeyGate):
  def engine(self,output,store=None):
   e=Engine(schema.validate({'provider':{'type':'openai','model':'gpt-4o-mini'},'memory':{'enabled':False},'prompt':{'model_followups':False,'revise':False},'sources':[]}),store or Store(':memory:'));e._llm_on=lambda key:False;e.provider=Mock();e.provider.complete.return_value=output;e.provider.stream.side_effect=lambda *a,**k: iter([output[:20],output[20:]]);e.followups=lambda *a:[];e.retrieve=lambda *a,**kw:(EV,{});e.filter_relevant=lambda q,x:x;return e
  def run_answer(self,e,stream):
@@ -46,7 +47,7 @@ class NoCitations(unittest.TestCase):
    with tempfile.TemporaryDirectory() as tmp:
     path=tmp+'/history.db';e=self.engine(output,Store(path));r,t=self.run_answer(e,stream);self.assertNotIn('significant seismic',t);self.assertIn('model answer was withheld',t);reopened=Store(path).turn('u',r['id']);self.assertEqual(reopened['answer'],r['answer']);self.assertEqual(reopened['ledger'],[])
 
-class Abstention(unittest.TestCase):
+class Abstention(NoKeyGate):
  """The model's structured abstention is a different outcome from an uncited claim.
 
  The prompt tells the model to answer ABSTAIN on its own first line when the
