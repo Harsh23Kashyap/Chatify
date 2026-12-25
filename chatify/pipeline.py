@@ -2653,7 +2653,7 @@ class Engine:
     _STOP = set("what which when where does about this that with from your have into tell more than then them they their there were will would could should the and for are how why who is it of to in on a an do did can".split())
     # Words that describe an answer rather than the subject of one. A follow-up built
     # from these asks the reader to talk about the reply they just read.
-    _META_WORDS = {"claim", "claim", "passage", "answer", "cite", "citation", "limit", "response"}
+    _META_WORDS = {"claim", "passage", "answer", "cite", "citation", "limit", "response"}
 
     @staticmethod
     def _words(text):
