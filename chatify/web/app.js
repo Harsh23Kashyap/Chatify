@@ -1080,9 +1080,6 @@ function restoreDraft() {
   if ($("#q").value !== value) {
     const q = $("#q");
     q.value = value;
-    // Open a restored draft at its first line. Left to itself the field scrolls to
-    // the end of the text, so the reader came back to a tail cut mid-line and a
-    // caret in the middle of a sentence (19 Dec review, composer at 390).
     if (value) { q.setSelectionRange(0, 0); q.scrollTop = 0; }
     autosize(); rdy();
   }

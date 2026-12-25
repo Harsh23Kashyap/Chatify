@@ -1,6 +1,6 @@
 {
  "cases": {
-  "restored_draft_opens_at_start_browser.cjs": "generic",
+  "live_web_key_prerequisite_browser.cjs": "generic",
   "about_all_features_idle_motion_browser.cjs": "generic",
   "about_continuity_browser.cjs": "generic",
   "about_feature_geometry_browser.cjs": "generic",
@@ -550,7 +550,6 @@
   "answer_lands_at_its_start_browser.cjs": "generic",
   "provider_readiness_before_send_browser.cjs": "generic",
   "start_failure_browser.cjs": "generic",
-  "preview_only_composer_browser.cjs": "generic",
   "settings_apply_click_browser.cjs": "generic",
   "upload_scope_reload_browser.cjs": "generic",
   "withheld_reason_browser.cjs": "generic",
@@ -561,7 +560,8 @@
   "composer_footer_state_browser.cjs": "generic",
   "more_menu_related_questions_hit_browser.cjs": "generic",
   "composer_tool_state_agreement_browser.cjs": "generic",
-  "draft_scope_browser.cjs": "generic"
+  "draft_scope_browser.cjs": "generic",
+  "restored_draft_opens_at_start_browser.cjs": "generic"
  },
  "excluded": {
   "builder_keep_current_native_event_dispatch_diagnostic.cjs": "Instrumented diagnostic copy, not a regression verdict.",
