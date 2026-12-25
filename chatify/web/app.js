@@ -63,6 +63,25 @@ function plainText(t) {
 // while the answer quoted the matching passage further down).
 const EXCERPT_STOP = new Set(("what which when where does about this that with from your have into tell more than then them they their there were will would could should " +
   "the and for are how why who is it of to in on a an do did can i me my mine we our us").split(" "));
+// B3: the card shows one complete sentence, not a character window that can stop
+// mid-word. Pick the sentence that carries the most question terms, and only cut
+// inside it when a single sentence is longer than the space the card allows.
+function excerptSentence(text, question, max) {
+  const clean = String(text || "").replace(/\s+/g, " ").trim();
+  if (!clean) return "";
+  const parts = clean.match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g) || [clean];
+  const terms = [...new Set(((question || "").toLowerCase().match(/[a-z0-9]{3,}/g) || []).filter((w) => !EXCERPT_STOP.has(w)))];
+  let best = parts[0], score = -1;
+  for (const part of parts) {
+    const low = part.toLowerCase();
+    const hits = terms.reduce((n, w) => n + (low.includes(w) ? 1 : 0), 0);
+    if (hits > score) { score = hits; best = part; }
+  }
+  const sentence = best.trim();
+  if (sentence.length <= max) return sentence;
+  const cut = sentence.slice(0, max), at = cut.lastIndexOf(" ");
+  return (at > 40 ? cut.slice(0, at) : cut).replace(/[,;:]$/, "") + "\u2026";
+}
 function excerptWindow(text, question, size) {
   const low = text.toLowerCase();
   const terms = [...new Set(((question || "").toLowerCase().match(/[a-z0-9]{3,}/g) || [])
@@ -227,9 +246,15 @@ function inline(parent, text, evidence, question) {
   // can separate them. The pair carries the punctuation as its own text node, which keeps
   // the button's accessible name to "[n]" and leaves copied text free of invisible joins.
   const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[\d+\])/);
+  // Repeats of the same source inside one sentence collapse to one marker: a sentence
+  // citing [1] three times read as three buttons in a row. The set resets at sentence end.
+  let citedThisSentence = new Set();
   for (let i = 0; i < parts.length; i++) {
     const p = parts[i]; let m;
+    if (/^[.!?]\s/.test(p) || /^[.!?]$/.test(p)) citedThisSentence = new Set();
     if ((m = p.match(/^\[(\d+)\]$/)) && evidence.some((e) => e.n === +m[1])) {
+      if (citedThisSentence.has(+m[1])) continue;
+      citedThisSentence.add(+m[1]);
       const btn = el("button", { class: "cite", title: "Show source " + m[1], onclick: (ev) => showSources(evidence, +m[1], ev.currentTarget, question) }, "[" + m[1] + "]");
       const next = parts[i + 1] || "";
       if (/^[.,;:!?)]/.test(next)) {
@@ -402,13 +427,25 @@ function turnView(t, prev) {
   const variant = prev && prev.question === t.question && (t.style === "quick" || t.style === "deep");
   if (variant) nodes.push(el("div", { class: "row variant" }, el("div", { class: "variant-label", text: t.style === "quick" ? "Shorter answer" : "Deeper answer" })));
   else nodes.push(el("div", { class: "row u" }, avatar("you"), el("div", { class: "bubble ub", text: t.question })));
-  const bub = el("div", { class: "bubble bb" + (t.evidence.length ? "" : " none") }, renderAnswer(t.answer, t.evidence, t.question));
+  const failedStatus = ["unreachable", "invalid_answer", "cut", "no_key"].includes(t.model_status);
+  // A failure block says what happened in one line and offers one action. The answer body
+  // in that case is a generic restatement of the heading, so it is dropped rather than
+  // shown twice; a withheld or refused answer keeps its own words.
+  // Only the generic no-evidence sentence is dropped; an answer that says something the
+  // cause line does not (a restored turn, a withheld explanation) keeps its own words.
+  const genericNoEvidence = /^I could not find evidence for that in the configured sources\.?$/i.test((t.answer || "").trim());
+  // The answer text carries the withheld sentence for exports and API readers; the note
+  // under the heading says the same thing in the reader's words, so the sentence is
+  // stripped here rather than shown twice.
+  const withheldBody = t.withheld ? (t.answer || "").replace(/\n*Note: the model answer was withheld[^\n]*\.?\s*$/i, "").replace(/^I could not verify an answer from the retrieved sources\.\s*$/i, "").trim() : null;
+  const dropBody = ((failedStatus || genericNoEvidence) && t.response_kind !== "question_refused" && !t.withheld) || (t.withheld && !withheldBody);
+  const answerText = t.withheld ? withheldBody : t.answer;
+  const bub = el("div", { class: "bubble bb" + (t.evidence.length ? "" : " none") }, dropBody ? null : renderAnswer(answerText, t.evidence, t.question));
   // A failure turn may still carry evidence (source cards for a withheld
   // answer, passages for a provider failure). Answer-only actions and
   // Related questions belong only to a usable answer; failure recovery is
   // a real Retry that retains the question, scope and depth. An abstention
   // is not a failure: its suggestions ("What the sources do cover") stay.
-  const failedStatus = ["unreachable", "invalid_answer", "cut", "no_key"].includes(t.model_status);
   const usable = !!t.evidence.length && !failedStatus && t.model_status !== "abstained" && t.response_kind !== "source_preview" && t.response_kind !== "question_refused";
   const canCopy = usable || (!!t.evidence.length && t.model_status === "output_limit");
   const retryTurn = async () => {
@@ -452,22 +489,55 @@ function turnView(t, prev) {
     bub.prepend(el("div", { class: "nf-h", text: t.response_kind === "question_refused" ? "Question not answered" : t.model_status === "invalid_answer" ? "Answer withheld" : t.model_status === "abstained" ? "Not covered by these sources" : t.model_status === "no_key" ? "No API key for this model" : failedStatus ? "Answer didn't finish" : "No evidence found" }));
     if (!t.evidence.length) bub.prepend(ill);
     const tip = (txt, fn, cls) => el("button", { class: "tip" + (cls ? " " + cls : ""), onclick: fn }, el("span", { text: txt }), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" }));
-    if (t.model_status === "no_key") bub.append(el("div", { class: "nf-tips" },
-      el("a", { class: "tip", href: (window.CC_APP_BASE || "") + "/settings.html#sec-model" }, el("span", { text: "Add a key in Configuration" }), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" })),
-      tip("Search the sources only", () => { S.previewOnce = true; $("#q").value = t.question; autosize(); rdy(); send(); }, "retry-tip")));
-    else if (failedStatus) bub.append(el("div", { class: "nf-tips" }, tip("Retry this question", retryTurn, "retry-tip"), tip("Try a different question", () => { $("#q").focus(); })));
-    else if (t.response_kind !== "question_refused") bub.append(el("div", { class: "nf-tips" }, tip("Try a different question", () => { $("#q").focus(); }), tip("Use words from your documents", () => { $("#q").focus(); }), tip("Choose which documents to search", () => { scopeDialog(); })));
+    // A failed answer gets one line saying what happened and one action that answers it.
+    // A list of generic tips under every failure asks the reader to pick a diagnosis they
+    // cannot make, and the useful action ends up third.
+    const cause = (text) => bub.append(el("p", { class: "nf-cause", text }));
+    const only = (node) => bub.append(el("div", { class: "nf-tips" }, node));
+    if (t.model_status === "no_key") {
+      cause("No API key is saved for this model, so the question was not sent to it.");
+      only(el("a", { class: "tip", href: (window.CC_APP_BASE || "") + "/settings.html#sec-model" }, el("span", { text: "Add a key in Configuration" }), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" })));
+    } else if (t.withheld) {
+      // What happened, then why. The reason itself comes from the record the server sent,
+      // so the line under the heading can never describe a cause that did not happen.
+      cause(t.withheld.reason === "provider_error"
+        ? "The answer was withheld because the check could not run: the model was unavailable."
+        : "The answer was withheld because it did not pass the source check.");
+      bub.append(withheldNote(t.withheld));
+      only(tip("Retry this question", retryTurn, "retry-tip"));
+    } else if (failedStatus) {
+      // One sentence per failure, and none of them claims a cause that did not happen.
+      cause(t.model_status === "unreachable"
+        ? "The app could not reach the model, so no answer was written."
+        : t.model_status === "cut"
+          ? "The model stopped before the answer finished, so nothing from it was kept."
+          : t.model_status === "invalid_answer"
+            ? "The model's answer did not pass the source check, so it was not shown."
+            : "The model stopped before the answer finished, so nothing from it was kept.");
+      only(tip("Retry this question", retryTurn, "retry-tip"));
+    } else if (t.response_kind !== "question_refused") {
+      // The answer text already says no evidence was found; this line says where we looked,
+      // so the reader can see the scope the question missed instead of reading the same
+      // sentence twice.
+      const scopeNames = (S.cfg.sources || []).map((src) => src.label || src.id).filter(Boolean);
+      cause(failedSources.length
+        ? failedSources.map(([id]) => srcName(id)).join(", ") + " could not return usable results for this question."
+        : scopeNames.length
+          ? "Searched " + (scopeNames.length > 3 ? scopeNames.length + " sources" : scopeNames.join(", ")) + "; no passage answered the question."
+          : "No sources are configured for this chat, so there was nothing to search.");
+      only(tip("Choose which documents to search", () => { scopeDialog(); }));
+    }
   }
   const srcLabel = (e) => (S.cfg.sources.find((x) => x.id === e.source) || {}).label || e.source || "";
-  const srcs = !t.evidence.length ? null : (el("div", { class: "srcs" }, el("div", { class: "srcs-h", text: "Evidence for this answer" }), t.evidence.slice(0, 5).map((e) => el("button", { class: "s", title: plainText(e.title), onclick: (ev) => showSources(t.evidence, e.n, ev.currentTarget, t.question) }, el("span", { class: "n", text: "[" + e.n + "]" }), el("span", { class: "sx" }, el("span", { class: "st", text: srcLabel(e) ? srcLabel(e) + " / " + plainText(e.title) : plainText(e.title) }), el("span", {class:"source-excerpt",text:e.text ? excerptWindow(plainText(e.text), t.question, 240) : "Source excerpt unavailable"}), el("span", { class: "sm", text: [srcLabel(e), e.year, e.page ? "page " + e.page : e.section, e.attribution, e.retrieved ? "fetched " + e.retrieved : "", e.ocr ? "OCR text, check original" : "", e.content_kind === "title_only" ? "Title only; no abstract or article text" : "", e._demoted ? "loosely related" : ""].filter(Boolean).join(" \u00b7 ") })), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" })))));
+  const srcs = !t.evidence.length ? null : (el("div", { class: "srcs" }, el("div", { class: "srcs-h", text: "Evidence for this answer" }), t.evidence.slice(0, 5).map((e) => el("button", { class: "s", title: plainText(e.title), onclick: (ev) => showSources(t.evidence, e.n, ev.currentTarget, t.question) }, el("span", { class: "n", text: "[" + e.n + "]" }), el("span", { class: "sx" }, el("span", { class: "st" }, plainText(e.title), el("span", { class: "go", "aria-hidden": "true" })), el("span", { class: "sm", text: [srcLabel(e), e.year || "No date", e.page ? "page " + e.page : e.section, e.attribution, e.retrieved ? "fetched " + e.retrieved : "", e.ocr ? "OCR text, check original" : "", e.content_kind === "title_only" ? "Title only; no abstract or article text" : "", e._demoted ? "loosely related" : ""].filter(Boolean).join(" \u00b7 ") }), el("span", { class: "source-excerpt", text: e.text ? excerptSentence(plainText(e.text), t.question, 240) : "Source excerpt unavailable" }))))));
   nodes.push(el("div", { class: "row" }, avatar("bot"), bub));
   const meta = el("div", { class: "meta" });
   const weak = (t.ledger || []).filter((l) => !l.supported || (l.overlap !== undefined && l.overlap < 0.35));
-  if (usable && weak.length) meta.append(el("button", { class: "chip warn", title: "Sentences without a valid citation or with little overlap with the cited text. Click to see them.", onclick: () => CCDialog.alert("Check these sentences:\n\n" + weak.map((l) => "- " + l.claim).join("\n"),{title:"Sentences to check"}) }, weak.length + " to check"));
-  if (t.seconds !== undefined) meta.append(el("span", { "data-more": "1", class: "chip", title: "Time to answer" }, t.seconds < 1 ? "<1s" : t.seconds + "s"));
+  if (usable && weak.length) meta.append(el("button", { "data-more": "1", "data-group": "read", class: "chip warn", title: "Sentences without a valid citation or with little overlap with the cited text. Click to see them.", onclick: () => CCDialog.alert("Check these sentences:\n\n" + weak.map((l) => "- " + l.claim).join("\n"),{title:"Sentences to check"}) }, weak.length + " to check"));
+  if (t.seconds !== undefined) meta.append(el("span", { "data-more": "1", "data-group": "read", class: "chip", title: t.withheld ? "Time before the answer was withheld" : "Time to answer" }, (t.withheld ? "withheld in " : "") + (t.seconds < 1 ? "<1s" : t.seconds + "s")));
   if (t.standalone && t.standalone !== t.question) meta.append(el("span", { class: "chip understood-as", title: "Understood as" }, "Understood as: " + t.standalone));
   if (t.scope) meta.append(el("span", {class:"chip scope-used", text:"Scoped: " + (t.scope.document || t.scope.source)}));
-  meta.append(el("button", { "data-more": "1", class: "chip", title: "How this answer was built", onclick: () => contextDialog(t) }, "Context"));
+  meta.append(el("button", { "data-more": "1", "data-group": "read", class: "chip", title: "How this answer was built", onclick: () => contextDialog(t) }, "Context"));
   let answerCopyStatus;
   if (canCopy) {
     const status=el("span",{class:"copy-status","role":"status",hidden:true});
@@ -484,10 +554,10 @@ function turnView(t, prev) {
     meta.append(copy);answerCopyStatus=status;
   }
   if (canCopy) {
-    meta.append(el("button", { "data-more": "1", class: "chip", onclick: () => download("/api/bibtex?turn=" + t.id, "references.bib") }, "BibTeX"));
-    meta.append(el("button", {"data-more":"1",class:"chip",onclick:()=>download("/api/answer-markdown?turn="+t.id,"answer.md")},"Markdown"));
-    meta.append(el("button", { "data-more": "1", class: "chip", onclick: () => download("/api/pdf?turn=" + t.id, "answer.pdf") }, "PDF"));
-    if (usable) for (const s of ["quick", "deep"]) if (S.cfg.styles.includes(s)) meta.append(el("button", { "data-more": "1", class: "chip", onclick: (e) => regen(t.id, s, e.currentTarget) }, s === "quick" ? "Shorter" : "Deeper"));
+    meta.append(el("button", { "data-more": "1", "data-group": "export", class: "chip", onclick: () => download("/api/bibtex?turn=" + t.id, "references.bib") }, "BibTeX"));
+    meta.append(el("button", {"data-more":"1","data-group":"export",class:"chip",onclick:()=>download("/api/answer-markdown?turn="+t.id,"answer.md")},"Markdown"));
+    meta.append(el("button", { "data-more": "1", "data-group": "export", class: "chip", onclick: () => download("/api/pdf?turn=" + t.id, "answer.pdf") }, "PDF"));
+    if (usable) for (const s of ["quick", "deep"]) if (S.cfg.styles.includes(s)) meta.append(el("button", { "data-more": "1", "data-group": "transform", class: "chip", onclick: (e) => regen(t.id, s, e.currentTarget) }, s === "quick" ? "Shorter" : "Deeper"));
   }
   if (answerProvenance) bub.append(answerProvenance);
   if (srcs) bub.append(srcs);
@@ -499,12 +569,22 @@ function turnView(t, prev) {
     // failed - they are what the sources do cover, so the label says that instead.
     nodes.push(el("div", { class: "fu-label", text: t.model_status === "abstained" ? "What the sources do cover" : "Related" }), f);
   }
-  meta.append(el("button", { "data-more": "1", class: "chip", onclick: () => branchQuestion(t) }, "Edit + branch"));
-  meta.append(el("button", { "data-more": "1", class: "chip del", title: "Delete this answer", onclick: async () => {
+  meta.append(el("button", { "data-more": "1", "data-group": "transform", class: "chip", onclick: () => branchQuestion(t) }, "Edit + branch"));
+  meta.append(el("button", { "data-more": "1", "data-group": "danger", class: "chip del", title: "Delete this answer", onclick: async () => {
     await api("/api/delete-turn", { turn: t.id }); S.turns = S.turns.filter((x) => x.id !== t.id); drawThread();
     toast("Answer deleted.", "Undo", async () => { await api("/api/restore-turn", { turn: t.id }); S.turns = await api(S.view === "topic" && S.topic ? "/api/topic-turns?topic=" + S.topic : "/api/turns?chat=" + S.chat); drawThread(); }); } }, "Delete"));
   const more = [...meta.querySelectorAll("[data-more]")];
-  if (more.length) { const d = el("details", { class: "more" }, el("summary", { class: "chip" }, usable ? "More" : "Details")); const box = el("div", { class: "more-box" }); more.forEach((b) => box.append(b)); d.append(box);d.addEventListener('toggle',()=>{if(d.open)document.querySelectorAll('.more[open]').forEach(x=>{if(x!==d)x.open=false});positionAnswerMore(d);requestAnimationFrame(()=>positionAnswerMore(d))});box.addEventListener('click',e=>{if(e.target.closest('[data-more]'))d.open=false}); meta.append(d); }
+  if (more.length) { const d = el("details", { class: "more" }, el("summary", { class: "chip" }, usable ? "More" : "Details")); const box = el("div", { class: "more-box" }); keepMenuItemInView(box);
+   // B4: one menu, three named groups and a danger tail. The groups stay flat - a rule on
+   // the first item of each new group - because the menu is positioned by measuring its own
+   // items, and wrapping them in containers would hide them from that measurement.
+   const buckets = { read: [], transform: [], export: [], danger: [] };
+   for (const item of more) (buckets[item.dataset.group] || buckets.read).push(item);
+   for (const name of ["read", "transform", "export", "danger"])
+    buckets[name].forEach((item, i) => {
+     if (i === 0 && box.childElementCount) item.classList.add("grp-start");
+     box.append(item);
+    }); d.append(box);d.addEventListener('toggle',()=>{if(d.open)document.querySelectorAll('.more[open]').forEach(x=>{if(x!==d)x.open=false});positionAnswerMore(d);requestAnimationFrame(()=>positionAnswerMore(d))});box.addEventListener('click',e=>{if(e.target.closest('[data-more]'))d.open=false}); meta.append(d); }
   return nodes;
 }
 // The answer menu has to sit above everything else in the answer, including the
@@ -518,6 +598,18 @@ function answerMoreBand(d){
   const top=Math.max(tb.top,0);
   const bottom=Math.min(tb.bottom,window.innerHeight,bar?bar.getBoundingClientRect().top:tb.bottom);
   return {top,bottom:Math.max(bottom,top+120)};
+}
+// A menu capped to the space it has scrolls inside itself, so moving through it
+// with the keyboard has to keep the focused action in that window; otherwise the
+// next Tab moves focus to an action the reader cannot see.
+function keepMenuItemInView(box){
+  if(!box)return;
+  box.addEventListener('focusin',(e)=>{
+    const t=e.target;if(!t||t===box||!box.contains(t))return;
+    const b=t.getBoundingClientRect(),bb=box.getBoundingClientRect();
+    if(b.bottom>bb.bottom+1)box.scrollTop+=b.bottom-bb.bottom+6;
+    else if(b.top<bb.top-1)box.scrollTop-=bb.top-b.top+6;
+  });
 }
 function closeAnswerMore(d){
   const box=d.querySelector('.more-box');if(!box)return;
@@ -586,7 +678,12 @@ function positionAnswerMore(d){
     // whole menu into the band the reader can see.
     box.dataset.placement='inline';
     box.classList.add('inline');box.style.cssText='';box.style.maxHeight=(band.bottom-band.top-16)+'px';box.style.overflowY='auto';box.style.boxSizing='border-box';
-    requestAnimationFrame(()=>{if(!d.open||box.dataset.placement!=='inline')return;fitToWholeActions(box);const bb=box.getBoundingClientRect();
+    requestAnimationFrame(()=>{if(!d.open||box.dataset.placement!=='inline')return;fitToWholeActions(box);
+      // In the flow the menu pushes the answer down, so revealing it by scrolling the thread
+      // takes the recovery links above it out of the band - and those links are what a reader
+      // needs next on a failed answer. Cap the menu to the space it has and let it scroll
+      // inside itself instead of moving the thread under the reader.
+      const bb=box.getBoundingClientRect();
       const pre=thread.scrollTop;
       if(bb.top<band.top)thread.scrollTop-=Math.ceil(band.top-bb.top)+8;
       else if(bb.bottom>band.bottom)thread.scrollTop+=Math.ceil(bb.bottom-band.bottom)+8;
@@ -638,8 +735,19 @@ async function download(path, name) {
   const a = el("a", { href: URL.createObjectURL(await r.blob()), download: name }); a.click();
 }
 
+
+// B8: the footer is one line and it says what is true right now: the active scope when
+// there is one, that nothing is saved in a temporary chat, or the plain citation reminder.
+function composerHint(){
+  const line = $("#hint"); if (!line) return;
+  const scope = S.scope ? (S.scope.document || S.scope.source) : null;
+  line.textContent = S.temp ? "Temporary chat; nothing here is saved."
+    : scope ? "Scope: " + scope + ". Answers cite their sources."
+    : (TV("txt_hint") || "Check the source before relying on it.");
+}
+
 function scopeChip() {
- const p=$("#scopeChip");p.replaceChildren();
+ const p=$("#scopeChip");p.replaceChildren();composerHint();
  $("#scopeBtn").setAttribute("aria-label","Source scope: "+(S.scope?("only "+(S.scope.document||S.scope.source)):"all documents"));
  if (S.scope) p.append(el("span",{class:"scope-selected-label",text:"Only " + (S.scope.document || S.scope.source),title:"Only " + (S.scope.document || S.scope.source)}),el("button",{class:"chip",onclick:()=>{S.scope=null;scopeChip();focusBack($("#scopeBtn"),$("#toolsToggle"),$("#q"))}},"Clear"));
 }
@@ -768,7 +876,10 @@ function anchorLatestAnswer() {
   const th = $("#thread"), rows = th.querySelectorAll(".row.u"), row = rows[rows.length - 1];
   if (!row) return;
   const threadBox = th.getBoundingClientRect(), rowBox = row.getBoundingClientRect();
-  if (rowBox.top >= threadBox.top) return;
+  // A short answer still fits with its provenance row and sources, so a reader who was
+  // following the stream stays at the bottom of it; the blocks under the answer are added
+  // after the last token and would otherwise leave the thread a block short of the end.
+  if (rowBox.top >= threadBox.top) { th.scrollTop = th.scrollHeight; syncLatest(); return; }
   th.scrollTop += rowBox.top - threadBox.top - 12;
   if (th.scrollHeight - th.scrollTop - th.clientHeight > 100) $("#jump").dataset.reply = "ready";
   syncLatest();
@@ -1083,6 +1194,23 @@ async function uploadDialog() {
  const content=el('div',{class:'source-add-content'},el('p',{class:'mut',text:S.temp?'Added sources are saved, but not used in temporary chats.':'Each source is saved when added. Done closes this dialog.'}),fileGroup,addedGroup,linkGroup);box.append(el('h2',{text:'Add sources'}),content,el('div',{class:'modal-act'},close));modal.append(box);mountModal(modal);files.focus();
 }
 
+// Why an answer was withheld, in the reader's words. The reason comes from the
+// verification that failed, not from the model's own account of itself.
+const WITHHELD_WHY = {
+  provider_error: "the repair could not be checked because the model was unavailable",
+  invalid_contract: "the repaired answer broke the answer format",
+  short_candidate: "the repair dropped too much of the answer to trust",
+  no_selected_evidence: "no cited source passage survived the check",
+  local_ledger_rejected: "the repaired answer still had sentences without a usable citation",
+  recheck_rejected: "the sources still did not support the answer",
+  no_citations: "the answer did not cite any retrieved sources"
+};
+function withheldNote(w) {
+  const box = el("div", { class: "withheld-note", role: "note" });
+  box.append(el("p", { class: "withheld-why", text: "Why: " + (WITHHELD_WHY[w.reason] || "the answer did not pass the source check") + "." }));
+  if (w.claim) box.append(el("p", { class: "withheld-claim", text: "The sentence that failed the check: " + w.claim }));
+  return box;
+}
 function contextDialog(t) {
   // A withheld, uncovered or unfinished answer was not answered, so the context
   // says what happened instead of reporting how long an answer took.
@@ -1092,6 +1220,7 @@ function contextDialog(t) {
   const n = (t.evidence || []).length;
   let outcome;
   if (t.response_kind === "question_refused") outcome = "The question was not answered.";
+  else if (failed && t.withheld) outcome = "The answer was withheld" + (took ? " in " + took : "") + ", because " + (WITHHELD_WHY[t.withheld.reason] || "it did not pass the source check") + ".";
   else if (failed) outcome = "No answer was returned" + (took ? " after " + took : "") + ".";
   else if (t.model_status === "abstained") outcome = "These sources did not cover the question" + (took ? "; checked in " + took : "") + ".";
   else if (!n) outcome = "No source was used, so there was nothing to answer from.";
@@ -1101,6 +1230,7 @@ function contextDialog(t) {
     el("p", { text: "You asked: " + t.question }),
     el("p", { text: "Understood as: " + (t.standalone || t.question) }),
     el("p", { text: outcome }),
+    ...(t.withheld && t.withheld.claim ? [el("p", { class: "withheld-claim", text: "The sentence that failed the check: " + t.withheld.claim })] : []),
     el("div", { class: "modal-act" }, el("button", { class: "btn-out", onclick: () => m.remove() }, "Close"))));
   mountModal(m);
 }
@@ -1117,12 +1247,17 @@ function scrollClear(el) {
   while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
   if (sc && sc !== document.body) sc.scrollTop += delta; else window.scrollBy(0, delta);
 }
+const regenInFlight = new Set();
 async function regen(turn, style, from) {
   // One click must show it is working: a pending row where the variant will
   // land, in view, removed when the variant lands (drawThread rebuilds the
   // thread) or the call fails. Live report 2026-12-21: the row was appended
   // past the Related suggestions and below the fold, and the open menu hid it,
   // so the click looked like nothing happened.
+  // One variant at a time per turn. A second activation while the first is being
+  // written used to queue a second request, and the reply landed twice.
+  if (regenInFlight.has(turn)) return;
+  regenInFlight.add(turn);
   const wrap = $("#thread .wrap");
   document.querySelectorAll("details.more[open]").forEach((d) => { d.open = false; });
   const pending = wrap ? el("div", { class: "row variant pending", id: "regenPending" },
@@ -1132,8 +1267,11 @@ async function regen(turn, style, from) {
     if (row && row.parentNode === wrap) row.after(pending); else wrap.append(pending);
     scrollClear(pending);
   }
+  const control = from && from.closest ? from.closest("button, a") : null;
+  if (control) { control.setAttribute("aria-disabled", "true"); control.dataset.regenBusy = "1"; }
   try { const r = await api("/api/regenerate", { turn, style }); S.turns.push(r); resetSources(); drawThread(); anchorLatestAnswer(); }
   catch (e) { if (pending) pending.remove(); toast(e.message); }
+  finally { regenInFlight.delete(turn); }
 }
 const autosize = () => { const q = $("#q"); q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 160) + "px"; };
 
@@ -1141,22 +1279,28 @@ function updateModelBadge() {
   const providerNames = {mock:"Demo",openai:"OpenAI",claude:"Claude",gemini:"Gemini",ollama:"Ollama",openai_compatible:"Custom provider",openrouter:"OpenRouter",deepseek:"DeepSeek",groq:"Groq",mistral:"Mistral",minimax:"MiniMax",mimo:"Xiaomi MiMo"};
   const badge=$("#modelBadge"), demo=S.cfg.provider.type === "mock";
   const noKey = !demo && S.cfg.provider.key_present === false;
-  badge.textContent = demo ? "Demo · offline" : (providerNames[S.cfg.provider.type] || S.cfg.provider.type) + (S.cfg.provider.model ? " · " + S.cfg.provider.model : "") + (noKey ? " · no key" : "");
-  badge.title = demo ? "Offline Demo: built-in answers from your documents. No AI model or paid calls. Choose a provider in Configuration to use AI." : noKey ? "No API key is available in this session. New requests cannot use this AI provider; saved answers keep their original status." : "Configured AI provider and model";
+  const modelName = providerNames[S.cfg.provider.type] || S.cfg.provider.type;
+  badge.textContent = demo ? "Demo · offline" : modelName + (S.cfg.provider.model ? " · " + S.cfg.provider.model : "") + (noKey ? " · no key" : "");
+  badge.title = demo ? "Offline Demo: built-in answers from your documents. No AI model or paid calls. Choose a provider in Configuration to use AI." : noKey ? "No API key is available in this session. Add a key in Configuration; saved answers keep their original status." : "Configured AI provider and model. Open Model and key in Configuration.";
   badge.classList.toggle("badge-warn", noKey);
+  badge.setAttribute("aria-label", demo ? "Model status: Demo, offline. Open Model and key." : noKey ? "Model status: " + modelName + ", no API key. Add a key in Model and key." : "Model status: " + modelName + (S.cfg.provider.model ? ", " + S.cfg.provider.model : "") + ". Open Model and key.");
+  // The header carries the state, so the full-width banner is only for windows where the
+  // header hides the badge; showing both says the same thing twice.
+  const badgeHidden = window.matchMedia("(max-width:480px)").matches;
   let bar = $("#keyBar");
-  if (noKey && !bar) {
+  if (noKey && badgeHidden && !bar) {
     bar = el("div", { id: "keyBar", class: "key-bar", role: "note" },
       el("span", { text: "No API key is available in this session. New requests cannot use this AI provider. New answers use only the saved sources, not the AI model, until a key is added. Saved answers keep their original status. " }),
       el("a", { href: (window.CC_APP_BASE || "") + "/settings.html#sec-model", text: "Add a key in Configuration" }));
     const main = document.querySelector("main") || document.body;
     main.prepend(bar);
-  } else if (!noKey && bar) bar.remove();
+  } else if ((!noKey || !badgeHidden) && bar) bar.remove();
 }
 async function refreshModelBadge() { try { const cfg = await api("/api/config"); S.cfg.provider = cfg.provider; updateModelBadge(); } catch (_) {} }
 window.addEventListener("focus", refreshModelBadge);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshModelBadge(); });
 window.addEventListener("storage", (e) => { if (e.key === "cc_config_changed") refreshModelBadge(); });
+window.addEventListener("resize", () => { try { updateModelBadge(); } catch (_) {} });
 
 // A start failure must not leave the reader with one raw sentence on a blank page.
 // The page keeps its own brand and palette, says the cause in plain words, and offers
@@ -1263,7 +1407,7 @@ async function init() {
     dialog.append(el('footer',{},el('button',{class:'chip',onclick:()=>dialog.close()},'Close')));dialog.addEventListener('close',()=>{dialog.remove();focusBack($('#actionsBtn'),$('#toolsToggle'),$('#q'))});document.body.append(dialog);dialog.showModal();
    }catch(err){const error=$('#actionsError');error.textContent='Could not load actions: '+err.message+'. Try Actions again.';error.hidden=false}finally{trigger.dataset.running='false';trigger.removeAttribute('aria-busy');trigger.textContent=original;trigger.style.minWidth=originalMinWidth;if(altTrigger){altTrigger.dataset.running='false';altTrigger.removeAttribute('aria-busy');altTrigger.textContent=altOriginal}}
   };
-  $("#hint").textContent = "Answers cite their sources. Check important facts.";
+  composerHint();
   $("#q").addEventListener("input", autosize);
   $("#q").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
   $("#exportChat").addEventListener("click", async () => {
@@ -1353,6 +1497,7 @@ async function confirmTemporaryExit() {
 function setTemp(on) {
   S.temp = on; document.body.classList.toggle("temp", on);
   const b = $("#tempBtn"); if (b) b.setAttribute("aria-pressed", String(on)); $("#tempPill").setAttribute("aria-pressed", String(on)); $("#tempPill").title = on ? "Leave temporary mode" : "Start a chat that is not saved"; $("#q").placeholder = on ? "Ask without saving this chat" : "Ask a question";
+  composerHint();
 }
 function toggleTemp() {
   if (S.temp) { newChat(); return; }
@@ -1486,7 +1631,7 @@ function applyWording() {
   const a = S.cfg.app;
   { const b = $("#brand"); b.replaceChildren(el("img",{class:"tb-logo",src:"/icons/chatify.svg",alt:""}),el("span",{class:"tb-title",text:TV("txt_title")||a.title}));b.title="Workspace: "+(TV("txt_title")||a.title); } document.title = TV("txt_title") || a.title;
   $("#noteName").textContent = TV("txt_title") || a.title; $("#noteText").textContent = S.cfg.configuration_readonly ? a.footer : (TV("txt_footer") || a.footer); $("#noteName").closest(".note").hidden = false;
-  $("#q").placeholder = TV("txt_placeholder") || "Ask a question"; $("#hint").textContent = TV("txt_hint") || "Answers cite their sources. Check important facts.";
+  $("#q").placeholder = TV("txt_placeholder") || "Ask a question"; composerHint();
   // A passages-only app answers with records, never with a model, so the composer must
   // not promise a written answer. Say what the button does.
   if (S.cfg.preview_only) {

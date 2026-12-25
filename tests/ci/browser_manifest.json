@@ -28,6 +28,8 @@
   "ai_activity_browser.cjs": "generic",
   "answer-delete-topic.cjs": "strict",
   "answer_actions_browser.cjs": "generic",
+  "answer_actions_grouping_browser.cjs": "generic",
+  "answer_anatomy_browser.cjs": "generic",
   "answer_captured_browser.cjs": "generic",
   "answer_copy_pending_browser.cjs": "generic",
   "answer_provenance_browser.cjs": "generic",
@@ -222,6 +224,7 @@
   "emoji_runtime_quiet_motion_browser.cjs": "generic",
   "error_page_palette_browser.cjs": "generic",
   "error_symbol_audit_browser.cjs": "generic",
+  "evidence_card_browser.cjs": "generic",
   "failure_related_ux_browser.cjs": "generic",
   "feature_story_simple_controls_browser.cjs": "generic",
   "features_browser.cjs": "generic",
@@ -546,7 +549,15 @@
   "answer_lands_at_its_start_browser.cjs": "generic",
   "provider_readiness_before_send_browser.cjs": "generic",
   "start_failure_browser.cjs": "generic",
-  "more_menu_related_questions_hit_browser.cjs": "generic"
+  "preview_only_composer_browser.cjs": "generic",
+  "settings_apply_click_browser.cjs": "generic",
+  "upload_scope_reload_browser.cjs": "generic",
+  "withheld_reason_browser.cjs": "generic",
+  "citation_marker_browser.cjs": "generic",
+  "failure_block_browser.cjs": "generic",
+  "sidebar_title_menu_browser.cjs": "generic",
+  "header_model_status_browser.cjs": "generic",
+  "composer_footer_state_browser.cjs": "generic",  "more_menu_related_questions_hit_browser.cjs": "generic"
  },
  "excluded": {
   "builder_keep_current_native_event_dispatch_diagnostic.cjs": "Instrumented diagnostic copy, not a regression verdict.",

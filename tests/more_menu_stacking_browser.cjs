@@ -23,6 +23,11 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=req
   const items=[...box.querySelectorAll('.chip')];
   const pdf=items.find(x=>/pdf/i.test(x.textContent||''))||items[0];
   if(!pdf)return {ok:false,why:'no menu item'};
+  // A menu that is capped by the space it has scrolls inside itself, so the action
+  // has to be scrolled into the menu's own window before it can be hit.
+  {const bb=box.getBoundingClientRect(),pb=pdf.getBoundingClientRect();
+   if(pb.bottom>bb.bottom)box.scrollTop+=pb.bottom-bb.bottom+4;
+   else if(pb.top<bb.top)box.scrollTop-=bb.top-pb.top+4;}
   const r=pdf.getBoundingClientRect();
   const cx=r.left+r.width/2, cy=r.top+r.height/2;
   const top=document.elementFromPoint(cx,cy);
