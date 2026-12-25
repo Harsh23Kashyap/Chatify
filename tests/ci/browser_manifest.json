@@ -353,6 +353,7 @@
   "preset_undo_browser.cjs": "generic",
   "preview_continuity_browser.cjs": "generic",
   "preview_immediate_states_browser.cjs": "generic",
+  "preview_only_composer_browser.cjs": "generic",
   "preview_readable_browser.cjs": "generic",
   "profile_palette_stream_markdown_browser.cjs": "generic",
   "prompt_all_categories_browser.cjs": "generic",
