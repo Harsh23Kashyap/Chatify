@@ -46,3 +46,47 @@ class PortProbeFlags(unittest.TestCase):
             self.assertEqual(pick_port(8080),8081)
         first.setsockopt.assert_called_once_with(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
         second.bind.assert_called_once_with(('127.0.0.1',8081))
+    def test_exhausted_scan_falls_back_to_an_os_assigned_port(self):
+        from unittest.mock import patch,MagicMock
+        blocked=[]
+        for _ in range(20):
+            denied=MagicMock();denied.bind.side_effect=PermissionError(10013,'reserved')
+            blocked.append(MagicMock(__enter__=MagicMock(return_value=denied)))
+        fallback=MagicMock();fallback.getsockname.return_value=('127.0.0.1',49321)
+        blocked.append(MagicMock(__enter__=MagicMock(return_value=fallback)))
+        with patch('chatify.launcher.socket.socket') as factory:
+            factory.side_effect=blocked
+            self.assertEqual(pick_port(8080),49321)
+        fallback.setsockopt.assert_called_once_with(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+        fallback.bind.assert_called_once_with(('127.0.0.1',0))
+    def test_fallback_failure_still_reports_the_range(self):
+        from unittest.mock import patch,MagicMock
+        blocked=[]
+        for _ in range(21):
+            denied=MagicMock();denied.bind.side_effect=PermissionError(10013,'reserved')
+            blocked.append(MagicMock(__enter__=MagicMock(return_value=denied)))
+        with patch('chatify.launcher.socket.socket') as factory:
+            factory.side_effect=blocked
+            with self.assertRaises(ConfigError):pick_port(8080)
+    def test_twenty_busy_ports_still_start_on_a_usable_one(self):
+        held=[]
+        try:
+            base=None
+            for start in range(20000,40000,20):
+                held=[]
+                try:
+                    for candidate in range(start,start+20):
+                        probe=socket.socket();probe.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+                        probe.bind(('127.0.0.1',candidate));probe.listen(1);held.append(probe)
+                    base=start;break
+                except OSError:
+                    for probe in held:probe.close()
+                    held=[]
+            self.assertIsNotNone(base,'no run of twenty free ports to hold')
+            chosen=pick_port(base)
+            self.assertNotIn(chosen,range(base,base+20))
+            with socket.socket() as probe:
+                probe.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+                probe.bind(('127.0.0.1',chosen))
+        finally:
+            for probe in held:probe.close()

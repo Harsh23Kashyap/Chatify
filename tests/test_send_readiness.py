@@ -13,5 +13,6 @@ class SendReadiness(unittest.TestCase):
   rdy=s.index('rdy(); $("#send"')
   self.assertLess(rdy,bind)  # rdy() runs right before the click binding line completes activation
   self.assertIn('s.disabled = !S.busy && !on',s)
-  self.assertIn('Could not start: ',s)  # config failure surfaces an error instead of a stuck loader
+  self.assertIn('renderStartFailure(e && e.startKind',s)  # a config failure renders the branded failure state, not raw text
+  self.assertNotIn('document.body.textContent = "Could not start:',s)  # no exception text is written straight into the page
 if __name__=='__main__':unittest.main()

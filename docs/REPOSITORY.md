@@ -11,6 +11,7 @@
 - `.github/workflows/`: repository CI.
 - `deploy/`: publishing script and deployment templates. No automatic deployment from this repo.
 - `docs/`: design, install, deployment and validation notes.
+- `docs/KNOWN-FAILURES.md`: browser cases that are not branch failures. Read it before treating a red run as a regression: cases that fail inside the CI runner but pass locally on the same commit, each with its evidence.
 - `docs/ui-audit/`: screenshot context for motion review.
 - Root `pyproject.toml`, requirements, Docker/Compose/Render files: packaging and hosting entry points.
 
