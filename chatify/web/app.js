@@ -1244,7 +1244,7 @@ async function uploadDialog() {
  const refreshAdded=async()=>{addedList.replaceChildren();let rows=[];try{rows=await api('/api/uploads')}catch(e){addedList.append(el('p',{class:'mut',text:'Could not load added sources: '+e.message}));return}
   if(!rows.length){addedList.append(el('p',{class:'mut',text:'No files added yet.'}));return}
   for(const u of rows){const row=el('div',{class:'source-upload-row','data-state':'added'}),state=el('span',{class:'source-upload-state',text:u.chars+' text characters'});
-   const rm=el('button',{class:'btn-out',type:'button',text:'Remove','aria-label':'Remove '+u.name,onclick:async()=>{rm.disabled=true;try{await api('/api/remove-upload',{id:u.id});if(S.scope&&S.scope.source==='uploads'&&S.scope.document===u.name){S.scope=null;scopeChip()}await refreshAdded();toast('Removed '+u.name)}catch(e){rm.disabled=false;toast('Could not remove: '+e.message)}}});
+   const rm=el('button',{class:'btn-out',type:'button',text:'Remove','aria-label':'Remove '+u.name,onclick:async()=>{rm.disabled=true;try{const gone=await api('/api/remove-upload',{id:u.id});if(S.scope&&S.scope.source==='uploads'&&S.scope.document===u.name){S.scope=null;scopeChip()}await refreshAdded();toast(gone&&gone.removed===false?'That file was already removed. The list is up to date.':'Removed '+u.name)}catch(e){rm.disabled=false;toast('Could not remove: '+e.message)}}});
    row.append(el('b',{text:u.name}),state,rm);addedList.append(row)}};
  refreshAdded();
  const addedGroup=el('section',{class:'source-entry-group'},el('h3',{text:'Added files'}),el('p',{class:'mut',text:'Remove a file to stop it being searchable.'}),addedList);
