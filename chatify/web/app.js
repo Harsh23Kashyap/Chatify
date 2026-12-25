@@ -548,7 +548,8 @@ function positionAnswerMore(d){
   // good one are what a reader uses next, so the menu stops before them instead
   // of landing on them.
   const bubble=d.closest('.bubble')||d.parentElement;
-  const keep=[...bubble.querySelectorAll('.nf-tips,.fu')].map(x=>x.getBoundingClientRect());
+  const wrap=d.closest('.wrap')||bubble;
+  const keep=[...wrap.querySelectorAll('.nf-tips,.fu-label,.meta.fu')].filter(x=>!x.closest('.more')).map(x=>x.getBoundingClientRect());
   const limitFor=(dir)=>{
     let space=dir==='up'?r.top-band.top-8:band.bottom-r.bottom-8;
     for(const k of keep){
