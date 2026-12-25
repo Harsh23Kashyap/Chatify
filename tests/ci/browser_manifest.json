@@ -1,5 +1,6 @@
 {
  "cases": {
+  "live_web_key_prerequisite_browser.cjs": "generic",
   "about_all_features_idle_motion_browser.cjs": "generic",
   "about_continuity_browser.cjs": "generic",
   "about_feature_geometry_browser.cjs": "generic",
