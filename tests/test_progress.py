@@ -8,7 +8,7 @@ class Progress(unittest.TestCase):
   e=Engine(schema.validate({}),Store(':memory:'));c=e.store.new_chat('a')
   events=list(e.ask_stream('a',c,'What are the protein sources?'))
   stages=[data['stage'] for kind,data in events if kind=='progress']
-  self.assertEqual(stages,['context','sources','ranking','answer','citations','history','followups'])
+  self.assertEqual(stages,['context','sources','ranking','answer','citations','followups','history'])
   self.assertEqual(events[-1][0],'done');self.assertEqual(events[-1][1]['evidence'],[])
   self.assertIn('No matching evidence',[d['label'] for k,d in events if k=='progress'][3])
  def test_validation_before_events(self):

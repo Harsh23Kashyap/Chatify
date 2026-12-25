@@ -133,14 +133,31 @@ def make_handler(cfg, engine):
     def turn_scopes(owner, rows):
         rows=[permissions.view(cfg,owner,row) for row in rows]
         for row in rows:
-            try:
-                if row.get("id"):
-                    try: row["response_kind"]=store.get_state(owner,"reply-kind-" + row["id"])
-                    except ValueError: pass
-                    saved=store.get_state(owner, "scope-" + row["id"])
-                    if permissions.allowed(cfg,owner,saved["source"],saved.get("document")): row["scope"]=saved
+            if not row.get("id"): continue
+            # Each saved extra is independent: a missing scope must not hide
+            # the related questions, and the other way round.
+            try: row["response_kind"]=store.get_state(owner,"reply-kind-" + row["id"])
             except ValueError: pass
-        return rows
+            try:
+                saved=store.get_state(owner, "scope-" + row["id"])
+                if permissions.allowed(cfg,owner,saved["source"],saved.get("document")): row["scope"]=saved
+            except (ValueError, KeyError, TypeError): pass
+            try:
+                fu=store.get_state(owner, "followups-" + row["id"])
+                if isinstance(fu, list): row["followups"]=[x for x in fu if isinstance(x, str)][:3]
+            except ValueError: pass
+            try: row["variant_of"]=store.get_state(owner, "variant-of-" + row["id"])
+            except ValueError: pass
+        # A Shorter/Deeper variant is saved as the newest turn, but it reads
+        # under the answer it rewrites. Put it back there on every load.
+        by_id={row.get("id"): row for row in rows}
+        ordered=[]
+        for row in rows:
+            if row.get("variant_of") in by_id and row["variant_of"] != row.get("id"):
+                continue
+            ordered.append(row)
+            ordered.extend(v for v in rows if v.get("variant_of") == row.get("id") and v is not row)
+        return ordered
 
     def safe_export(owner):
         rows=store.export_all(owner)
@@ -1021,10 +1038,21 @@ def make_handler(cfg, engine):
                     raise ValueError("Question must be 1-2000 characters")
                 temp = bool(b.get("temporary"))
                 chat = None if temp else (b.get("chat") or None)  # created on save, not on send
+                def client_gone():
+                    # The request body is fully read, so a readable socket
+                    # with no bytes is the client having hung up (Stop).
+                    try:
+                        import select as _select
+                        ready, _, _ = _select.select([self.connection], [], [], 0)
+                        return bool(ready) and self.connection.recv(1, 2) == b""  # MSG_PEEK
+                    except (BlockingIOError, InterruptedError):
+                        return False
+                    except OSError:
+                        return True
                 gen = engine.ask_stream(o, chat, b.get("question"), b.get("sources"), b.get("style", "standard"),
                                         b.get("topic"), bool(b.get("new_topic")), not b.get("fresh"),
                                         temporary=temp, temp_history=b.get("history"), use_profile=bool(b.get("use_profile")), scope=b.get("scope"),
-                                        force_preview=bool(b.get("preview_only")))
+                                        force_preview=bool(b.get("preview_only")), cancelled=client_gone)
                 first = next(gen)  # validation errors surface as a normal 400 before streaming starts
                 self.send_response(200)
                 self.send_header("Content-Type", "application/x-ndjson")
