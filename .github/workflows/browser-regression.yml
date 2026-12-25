@@ -11,7 +11,11 @@ permissions:
   contents: read
 concurrency:
   group: offline-browser-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A merge landing on main cancelled main's in-flight run under
+  # cancel-in-progress: true, so main could carry a merge with no completed
+  # browser regression at all. Pull request refs keep cancelling their own
+  # superseded runs; main's run always finishes.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   regression:
     name: Offline browser shard ${{ matrix.shard }} of 12
