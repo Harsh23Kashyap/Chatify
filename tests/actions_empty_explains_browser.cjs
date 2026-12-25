@@ -1,7 +1,7 @@
 const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=require('node:assert/strict');
 (async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const p=await b.newPage({viewport:{width:1024,height:664}});const errors=[];p.on('pageerror',e=>errors.push(e.message));
 await p.route('**/api/actions',r=>r.fulfill({json:[]}));
-await p.goto(process.env.CHATIFY_TEST_URL+'/');await p.waitForTimeout(1200);
+await p.addInitScript(()=>localStorage.setItem('cc_tour','1'));await p.goto(process.env.CHATIFY_TEST_URL+'/');await p.locator('.playground-action').first().waitFor({timeout:15000});
 await p.evaluate(()=>document.querySelector('#actionsBtn').click());
 await p.waitForFunction(()=>/No actions are enabled in this app/.test(document.body.innerText),null,{timeout:8000});
 const text=await p.evaluate(()=>document.body.innerText.replace(/\s+/g,' '));
