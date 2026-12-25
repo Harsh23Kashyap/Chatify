@@ -1022,7 +1022,7 @@ function openHistoryMenu(anchor, c) {
     const wasOpen = S.chat === c.id;
     try {
       await api("/api/delete", { chat: c.id });
-      drafts.delete("chat:" + c.id);
+      drafts.delete(c.id);
       closeHistoryMenu();
       if (wasOpen) newChat();
       await loadList();
@@ -1066,26 +1066,23 @@ function renameDialog(row, topic = false) {
   };back.append(form);mountModal(back);input.focus();input.select();
 }
 
-// An unsent question belongs to the chat it was typed in. Without this the composer
-// carried the draft into whichever chat was opened next: a draft typed in one saved
-// chat showed up in another with no warning (19 Dec review, SpaceChat draft switching).
+// An unsent question belongs to the chat it was typed in. Switching between two saved
+// chats used to carry the draft across: a draft typed in one showed up in another with
+// no warning (19 Dec review, SpaceChat draft switching). Only that switch is isolated;
+// carrying a question into a new chat, a topic or out of a temporary chat stays as it was.
 const drafts = new Map();
-function draftKey() {
-  if (S.temp) return "temp";
-  if (S.view === "topic" && S.topic) return "topic:" + S.topic;
-  return S.chat ? "chat:" + S.chat : "new";
-}
 function stashDraft() {
-  const key = draftKey(), value = $("#q").value;
-  if (value.trim()) drafts.set(key, value); else drafts.delete(key);
+  const value = $("#q").value;
+  if (S.chat && value.trim()) drafts.set(S.chat, value); else if (S.chat) drafts.delete(S.chat);
 }
 function restoreDraft() {
-  const value = drafts.get(draftKey()) || "";
+  const value = drafts.get(S.chat) || "";
   if ($("#q").value !== value) { $("#q").value = value; autosize(); rdy(); }
 }
 async function openChat(id) {
   if (!(await confirmTemporaryExit())) return;
-  stashDraft();
+  const fromSavedChat = !!S.chat && !S.temp;
+  if (fromSavedChat) stashDraft();
   let turns, title;
   try {
     // Fetch before mutating state: a chat that no longer resolves for this
@@ -1117,11 +1114,10 @@ async function openChat(id) {
   S.topic = S.turns.length ? S.turns[S.turns.length - 1].topic : null;
   $("#chatTitle").textContent = title;
   document.title = $("#chatTitle").textContent + " - " + S.cfg.app.title;
-  $("#app").classList.remove("menu-open"); resetSources(); drawThread(true); loadList(); restoreDraft(); $("#q").focus();
+  $("#app").classList.remove("menu-open"); resetSources(); drawThread(true); loadList(); if (fromSavedChat) restoreDraft(); $("#q").focus();
 }
 async function openTopic(id, title) {
   if (!(await confirmTemporaryExit())) return;
-  stashDraft();
   let turns;
   try { turns = await api("/api/topic-turns?topic=" + id); }
   catch (e) {
@@ -1136,9 +1132,9 @@ async function openTopic(id, title) {
   S.topic = id; S.newTopic = false;
   S.turns = turns;
   S.chat = S.turns.length ? S.turns[S.turns.length - 1].chat : null;
-  $("#chatTitle").textContent = title || "Conversation"; document.title = $("#chatTitle").textContent + " - " + (S.cfg?.app?.title || "Chatify"); $("#app").classList.remove("menu-open"); resetSources(); drawThread(true); loadList(); restoreDraft(); $("#q").focus();
+  $("#chatTitle").textContent = title || "Conversation"; document.title = $("#chatTitle").textContent + " - " + (S.cfg?.app?.title || "Chatify"); $("#app").classList.remove("menu-open"); resetSources(); drawThread(true); loadList(); $("#q").focus();
 }
-async function newChat() { if (!(await confirmTemporaryExit())) return; stashDraft(); S.view = "chat"; setTemp(false); loadSuggestions(); S.gone = false; S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("menu-open"); resetSources(); drawThread(); loadList(); restoreDraft(); $("#q").focus(); }
+async function newChat() { if (!(await confirmTemporaryExit())) return; S.view = "chat"; setTemp(false); loadSuggestions(); S.gone = false; S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("menu-open"); resetSources(); drawThread(); loadList(); $("#q").focus(); }
 
 let aborter = null;
 async function stream(body, onEvent) {
@@ -1167,7 +1163,7 @@ async function send() {
   const q = $("#q").value.trim(); if (!q || S.busy) return;
   const status = $("#pipelineStatus"); status.hidden = true; status.dataset.state="working"; status.textContent = "Preparing your answer";
   resetSources();
-  S.busy = true; clearTimeout(simTimer); $("#similar").replaceChildren(); sendIcon("stop", "Stop"); composerSwap(); $("#q").style.setProperty("min-block-size",$("#q").offsetHeight+"px","important"); $("#q").value = ""; autosize(); drafts.delete(draftKey()); S.lastQ = q;
+  S.busy = true; clearTimeout(simTimer); $("#similar").replaceChildren(); sendIcon("stop", "Stop"); composerSwap(); $("#q").style.setProperty("min-block-size",$("#q").offsetHeight+"px","important"); $("#q").value = ""; autosize(); if (S.chat) drafts.delete(S.chat); S.lastQ = q;
   const w = $("#thread .wrap") || $("#thread");
   w.querySelector(".hero")?.remove();
   const live = el("div", { class: "a", id: "live" });
@@ -1591,11 +1587,10 @@ function setTemp(on) {
 }
 function toggleTemp() {
   if (S.temp) { newChat(); return; }
-  stashDraft();
   S.chat = null; S.topic = null; S.turns = []; S.newTopic = false; S.scope = null; S.sources.clear(); scopeChip(); setTemp(true); $("#app").classList.remove("menu-open"); resetSources();
   $("#chatTitle").textContent = "Temporary chat"; drawThread();
   const t = $("#thread .hero"); if (t) { t.querySelector("h1").textContent = "Temporary chat"; t.querySelector("p").textContent = "Nothing here is saved, and your profile and uploads are not used. Closing the chat clears it."; }
-  restoreDraft(); $("#q").focus();
+  $("#q").focus();
 }
 async function profileDialog() {
   let fields=[];try{const r=await api("/api/profile");fields=r.fields||(r.text?[{label:"Background",value:r.text}]:[])}catch(e){toast(e.message);return}
