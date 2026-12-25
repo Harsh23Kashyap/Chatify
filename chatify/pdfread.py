@@ -66,7 +66,7 @@ def pages(data, ocr=False, max_pages=100):
         import io
         from pypdf import PdfReader
     except ImportError:
-        raise ValueError("Page anchors need pypdf. Install chatify[documents].") from None
+        raise ValueError("Page anchors need pypdf. Install chatify-app[documents].") from None
     reader = PdfReader(io.BytesIO(data))
     if len(reader.pages) > max_pages:
         raise ValueError("PDF exceeds the 100-page local extraction limit")
