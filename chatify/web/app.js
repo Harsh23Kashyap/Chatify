@@ -536,7 +536,7 @@ function turnView(t, prev) {
   if (usable && weak.length) meta.append(el("button", { "data-more": "1", "data-group": "read", class: "chip warn", title: "Sentences without a valid citation or with little overlap with the cited text. Click to see them.", onclick: () => CCDialog.alert("Check these sentences:\n\n" + weak.map((l) => "- " + l.claim).join("\n"),{title:"Sentences to check"}) }, weak.length + " to check"));
   if (t.seconds !== undefined) meta.append(el("span", { "data-more": "1", "data-group": "read", class: "chip", title: t.withheld ? "Time before the answer was withheld" : "Time to answer" }, (t.withheld ? "withheld in " : "") + (t.seconds < 1 ? "<1s" : t.seconds + "s")));
   if (t.standalone && t.standalone !== t.question) meta.append(el("span", { class: "chip understood-as", title: "Understood as" }, "Understood as: " + t.standalone));
-  if (t.scope) meta.append(el("span", {class:"chip scope-used", text:"Scoped: " + (t.scope.document || t.scope.source)}));
+  if (t.scope) meta.append(el("span", {class:"chip scope-used", text:"Scoped: " + scopeLabel(t.scope)}));
   meta.append(el("button", { "data-more": "1", "data-group": "read", class: "chip", title: "How this answer was built", onclick: () => contextDialog(t) }, "Context"));
   let answerCopyStatus;
   if (canCopy) {
@@ -740,16 +740,23 @@ async function download(path, name) {
 // there is one, that nothing is saved in a temporary chat, or the plain citation reminder.
 function composerHint(){
   const line = $("#hint"); if (!line) return;
-  const scope = S.scope ? (S.scope.document || S.scope.source) : null;
+  const scope = S.scope ? scopeLabel(S.scope) : null;
   line.textContent = S.temp ? "Temporary chat; nothing here is saved."
     : scope ? "Scope: " + scope + ". Answers cite their sources."
     : (TV("txt_hint") || "Check the source before relying on it.");
 }
 
+function scopeLabel(scope){
+  if (!scope) return "";
+  if (scope.document) return scope.document;
+  if (scope.source === "uploads") return "My uploads";
+  const row = ((S.cfg && S.cfg.sources) || []).find((src) => src.id === scope.source);
+  return (row && (row.label || row.id)) || scope.source;
+}
 function scopeChip() {
  const p=$("#scopeChip");p.replaceChildren();composerHint();
- $("#scopeBtn").setAttribute("aria-label","Source scope: "+(S.scope?("only "+(S.scope.document||S.scope.source)):"all documents"));
- if (S.scope) p.append(el("span",{class:"scope-selected-label",text:"Only " + (S.scope.document || S.scope.source),title:"Only " + (S.scope.document || S.scope.source)}),el("button",{class:"chip",onclick:()=>{S.scope=null;scopeChip();focusBack($("#scopeBtn"),$("#toolsToggle"),$("#q"))}},"Clear"));
+ $("#scopeBtn").setAttribute("aria-label","Source scope: "+(S.scope?("only "+scopeLabel(S.scope)):"all documents"));
+ if (S.scope) p.append(el("span",{class:"scope-selected-label",text:"Only " + scopeLabel(S.scope),title:"Only " + scopeLabel(S.scope)}),el("button",{class:"chip",onclick:()=>{S.scope=null;scopeChip();focusBack($("#scopeBtn"),$("#toolsToggle"),$("#q"))}},"Clear"));
 }
 
 // B8: whichever control the reader actually pressed carries the busy state, the loading
