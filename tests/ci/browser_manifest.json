@@ -4,6 +4,7 @@
   "about_all_features_idle_motion_browser.cjs": "generic",
   "about_continuity_browser.cjs": "generic",
   "about_feature_geometry_browser.cjs": "generic",
+  "about_feature_groups_browser.cjs": "generic",
   "about_feature_states_browser.cjs": "generic",
   "about_intro_states_browser.cjs": "generic",
   "about_team_browser.cjs": "generic",
