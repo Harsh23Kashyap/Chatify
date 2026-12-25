@@ -17,7 +17,12 @@ await p.locator('#scopeChip').getByRole('button',{name:'Clear'}).click();
 await p.locator('#upload').click();
 const box=p.getByRole('dialog',{name:'Add sources'});
 await box.getByText('Added files').waitFor();
-assert.match(await box.innerText(),/chat\.md[\s\S]*text characters/);
+// The list is filled from /api/uploads after the dialog opens, so the heading is
+// there before the row is. Wait for the row itself, bounded, rather than reading
+// the dialog's text the moment it appears.
+const fileRow=box.locator('.source-upload-list .source-upload-row').filter({hasText:'chat.md'}).first();
+try{await fileRow.waitFor({timeout:15000})}catch{throw new Error('waited 15s for the chat.md row in the Add sources list; the dialog showed instead: '+JSON.stringify((await box.innerText()).slice(0,600)))}
+assert.match(await fileRow.innerText(),/chat\.md[\s\S]*text characters/);
 await box.getByRole('button',{name:'Remove chat.md'}).click();
 await box.getByText('No files added yet.').waitFor();
 await box.getByRole('button',{name:'Done',exact:true}).click();

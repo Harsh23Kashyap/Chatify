@@ -513,6 +513,10 @@ html.preview .bar .title{font-size:13px!important}
 @media(prefers-color-scheme:dark){:root[data-theme=auto] .bubble.none,:root[data-theme=auto] .bubble.none *{color:#c9d5ce!important}}
 .row.u{margin-bottom:32px}
 .a sup,.cite{background:rgba(23,63,53,.08);border-radius:4px;padding:0 4px;margin:0 1px}
+/* A marker and the punctuation that follows it stay one unbreakable run, with the
+   trailing padding pulled in so the full stop sits against the marker. */
+.cite-pair{white-space:nowrap}
+.cite-pair>.cite{padding-right:1px;margin-right:0}
 :root[data-theme=dark] .a sup,:root[data-theme=dark] .cite{background:rgba(255,255,255,.1)}
 .bar,header.bar{padding-left:20px;padding-right:20px}
 .ex button{align-items:center}
@@ -843,6 +847,18 @@ html:not(.preview) .composer>.box{width:100%}
 
 /* Citations remain fixed while hover changes only color and background. */
 .cite,.a sup{transition:color .16s ease,background-color .16s ease;transform:none!important}.cite:hover,.a sup:hover{transform:none!important;background:var(--soft);color:var(--ink)}.srcs .s.cite-selected{outline:2px solid var(--brand);outline-offset:2px}.source-unavailable{font-style:italic;color:var(--mut)}.src-note{margin:8px 0 0;font:12px/1.5 system-ui;color:var(--mut);overflow-wrap:anywhere}
+/* Answer provenance: a one-line summary under the answer, full sentence on demand. */
+.vh{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.answer-provenance{margin:10px 0 0}
+.answer-status-note{margin:0;font:12px/1.5 'DM Sans',system-ui,sans-serif;color:var(--mut);max-width:70ch}
+.answer-status-note>summary{cursor:pointer;display:inline-flex;align-items:center;gap:6px;list-style:none;font-weight:600;color:var(--mut);border-radius:6px}
+.answer-status-note>summary::-webkit-details-marker{display:none}
+.answer-status-note>summary:before{content:"i";display:inline-grid;place-items:center;width:14px;height:14px;border:1px solid currentColor;border-radius:50%;font:700 9px/1 'DM Sans',sans-serif}
+.answer-status-note>summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.answer-status-note[open]>summary{margin-bottom:4px}
+.answer-status-note>p{margin:0;max-width:70ch}
+.answer-status-note.incomplete>summary{color:var(--ink)}
+.answer-status-note.incomplete>summary:before{content:"!";border-radius:4px}
 
 .cite,.a sup{animation:none!important}
 
@@ -1121,3 +1137,21 @@ html.no-sr #toolsDictate{display:none}
 .variant-label{font:700 calc(11.5px*var(--fs,1)) var(--font);letter-spacing:.02em;text-transform:uppercase;color:var(--mut);padding:2px 2px 4px}
 .row.variant.pending .variant-label{opacity:1;color:var(--accent);display:inline-flex;align-items:center;gap:8px}
 .row.variant.pending .variant-label::before{content:"";width:11px;height:11px;border-radius:50%;border:2px solid var(--accent);border-top-color:transparent;animation:cc-orbit-spin 1.1s linear infinite}
+
+/* A start failure keeps the page's own brand and palette instead of raw text on a blank page. */
+.start-failed .toolbar,.start-failed #app,.start-failed .skip{display:none!important}
+.start-fail{min-height:100vh;display:grid;align-content:center;justify-items:center;text-align:center;padding:32px 24px;background:var(--cream);color:var(--ink);font-family:var(--font)}
+.start-fail-brand{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:15px;color:var(--ink);text-decoration:none;margin-bottom:26px}
+.start-fail-brand img{width:26px;height:26px;border-radius:8px}
+.start-fail-code{margin:0;font-weight:600;font-size:12.5px;letter-spacing:.14em;color:var(--mut)}
+.start-fail-title{font-family:var(--serif);font-size:clamp(24px,3vw,32px);line-height:1.2;margin:8px 0 10px}
+.start-fail-msg{margin:0 0 26px;max-width:48ch;color:var(--mut);line-height:1.6;font-size:15px}
+.start-fail-acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.start-fail-acts .btn-dark.txt{height:40px;padding:0 20px;border-radius:12px;font-size:13.5px}
+.start-fail-acts .btn-out{display:inline-flex;align-items:center;height:40px;padding:0 18px;border-radius:12px;font-size:13.5px;text-decoration:none;border-color:var(--line);color:var(--ink);background:var(--paper)}
+.start-fail-acts .btn-out:hover{background:var(--soft)}
+.start-fail-rebuild{margin:18px 0 0;font-size:13.5px;color:var(--mut)}
+.start-fail-rebuild a{color:var(--brand);font-weight:700}
+.start-fail :focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){.start-fail>*{animation:sf-up .3s cubic-bezier(.22,1,.36,1) both}.start-fail>*:nth-child(2){animation-delay:.04s}.start-fail>*:nth-child(3){animation-delay:.08s}.start-fail>*:nth-child(4){animation-delay:.12s}.start-fail>*:nth-child(5){animation-delay:.16s}}
+@keyframes sf-up{from{opacity:0;transform:translateY(8px)}}
