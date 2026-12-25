@@ -69,6 +69,13 @@ gallery:
       accent: '#8c4f9e'
       icon: planet
       tags: [Space, Public sources]
+    - dir: agriculturechat
+      slug: agriculturechat
+      title: Agriculture Chat
+      tagline: Soil, crop and fertilizer questions grounded in dated agricultural guidance.
+      accent: '#48633b'
+      icon: leaf
+      tags: [Agriculture, Soil and crops]
     - dir: weatherchat
       slug: weatherchat
       title: WeatherChat
