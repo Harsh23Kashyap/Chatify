@@ -82,7 +82,8 @@ class UploadScope(unittest.TestCase):
 
     def test_another_owner_cannot_remove_an_upload(self):
         ident = [u for u in self.e.store.uploads("local") if u["name"] == "chat.md"][0]["id"]
-        self.e.store.delete_upload("someone-else", ident)
+        with self.assertRaises(PermissionError):
+            self.e.store.delete_upload("someone-else", ident)
         self.assertIn("chat.md", [u["name"] for u in self.e.store.uploads("local")])
 
     def test_uploads_stay_private_to_their_owner(self):
