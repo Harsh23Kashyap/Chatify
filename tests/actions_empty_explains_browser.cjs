@@ -1,0 +1,13 @@
+const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=require('node:assert/strict');
+(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const p=await b.newPage({viewport:{width:1024,height:664}});const errors=[];p.on('pageerror',e=>errors.push(e.message));
+await p.route('**/api/actions',r=>r.fulfill({json:[]}));
+await p.goto(process.env.CHATIFY_TEST_URL+'/');await p.waitForTimeout(1200);
+await p.evaluate(()=>document.querySelector('#actionsBtn').click());
+await p.waitForFunction(()=>/No actions are enabled in this app/.test(document.body.innerText),null,{timeout:8000});
+const text=await p.evaluate(()=>document.body.innerText.replace(/\s+/g,' '));
+assert.match(text,/No actions are enabled in this app/,'the panel names the state');
+assert.match(text,/Actions let a question save or show a note inside this app/,'the panel explains what an action is');
+assert.doesNotMatch(text,/\bNo actions enabled\./,'the bare dead-end line is gone');
+assert.deepEqual(errors,[],'no page errors');
+await p.screenshot({path:'/downloads/actions-empty-1024.png'});await p.close();await b.close();
+console.log('PASS an app with no actions explains what actions are instead of dead-ending')})().catch(e=>{console.error(e);process.exit(1)});
