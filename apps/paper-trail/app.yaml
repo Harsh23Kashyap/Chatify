@@ -27,7 +27,7 @@ app:
   theme: auto
 provider:
   type: openai
-  model: gpt-6-luna
+  model: gpt-4o-mini
   base_url: ''
   api_key_env: OPENAI_API_KEY
   temperature: 0.2

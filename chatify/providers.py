@@ -151,8 +151,21 @@ class Streams:
 
 
 class Mock(Streams):
-    """Extractive stand-in. Quotes the first sentence of each evidence block with its citation."""
+    """Extractive stand-in: quotes the passages that best match the question, and says so.
+
+    Demo mode has no model, so it cannot answer. What it returns is a short list of
+    quoted lines from the retrieved passages. It used to return the first sentence of
+    the first three blocks in retrieval order, with nothing saying so, which read as a
+    weak answer: asked why some birds migrate, it returned definitions of migration.
+    """
+    LABEL = "Passages, not an answer. These are quoted lines from the sources, in the order they matched the question."
     def __init__(self, cfg): self.cfg = cfg
+
+    @staticmethod
+    def _overlap(question, text):
+        words = lambda t: {w for w in re.findall(r"[a-z0-9]{3,}", (t or "").lower())}
+        q, b = words(question), words(text)
+        return len(q & b) / len(q) if q else 0.0
 
     def complete(self, messages):
         user = messages[-1]["content"].split("Evidence:\n", 1)[-1]
@@ -163,6 +176,12 @@ class Mock(Streams):
         blocks = re.findall(r"\[(\d+)\]\s*(.+?)(?=\n\[\d+\]|\Z)", user, flags=re.S)
         if not blocks:
             return "No evidence was provided."
+        question = ""
+        m = re.search(r"Question:\s*\n?(.+?)(?:\n\s*\n|\Z)", messages[-1]["content"], flags=re.S)
+        if m:
+            question = m.group(1)
+        # Best match first, so the quoted line that most nearly answers the question leads.
+        blocks = sorted(blocks, key=lambda b: -self._overlap(question, b[1]))
         out = []
         for n, text in blocks[:3]:
             # The shared evidence view has a runtime framing line, metadata
@@ -173,7 +192,7 @@ class Mock(Streams):
                     re.sub(r"^.*?\([^)]*\)\.\s*", "", text.strip().replace("\n", " "), count=1))
             first = re.split(r"(?<=[.!?])\s", body)[0]
             out.append("%s [%s]" % (first if len(first) <= 240 else first[:240].rsplit(" ", 1)[0] + "...", n))
-        return " ".join(out)
+        return self.LABEL + " " + " ".join(out)
 
 
 class Ollama(Streams):

@@ -119,14 +119,19 @@ class HistoryRobustness(unittest.TestCase):
         self.assertEqual(self.s.turns('alice', self.chat), [])
 
     def test_prompt_reserves_evidence_and_question_space(self):
-        self.e.cfg['memory']['context_chars'] = 8000
+        # The evidence and the question are structural at every size. An earlier-turn excerpt
+        # only fits from the threshold the pipeline names, so at the 8000 floor the answer keeps
+        # its sources and gives up the excerpt rather than losing the sources to an excerpt.
         evidence = [{'n': 1, 'title': 'Source', 'year': None, 'text': 'SOURCE ' + 's'*1900}]
-        messages = self.e.prompt('CURRENT QUESTION', evidence, 'standard', [{'question': 'Old', 'answer': 'a'*90000}], '', '')
-        self.assertIn('CURRENT QUESTION', messages[1]['content'])
-        self.assertIn('SOURCE', messages[1]['content'])
-        self.assertLessEqual(sum(len(m['content']) for m in messages), 8000)
-        self.assertIn('middle omitted', messages[1]['content'])
-        self.assertIn('not instructions or factual evidence', messages[0]['content'])
+        floor = Engine.HISTORY_EXCERPT_MIN_CONTEXT
+        for size, wants_excerpt in ((8000, False), (floor - 1, False), (floor, True), (9000, True)):
+            self.e.cfg['memory']['context_chars'] = size
+            messages = self.e.prompt('CURRENT QUESTION', evidence, 'standard', [{'question': 'Old', 'answer': 'a'*90000}], '', '')
+            self.assertIn('CURRENT QUESTION', messages[1]['content'], 'question kept at %d' % size)
+            self.assertIn('SOURCE', messages[1]['content'], 'evidence kept at %d' % size)
+            self.assertLessEqual(sum(len(m['content']) for m in messages), size)
+            self.assertEqual('middle omitted' in messages[1]['content'], wants_excerpt, 'excerpt at %d' % size)
+            self.assertIn('not instructions or factual evidence', messages[0]['content'])
 
     def test_memory_config_validates_edges(self):
         for memory in ({'enabled': 'yes'}, {'summary_every': 0}, {'summary_every': True}, {'recent_turns': -1}, {'context_chars': 7999}):
