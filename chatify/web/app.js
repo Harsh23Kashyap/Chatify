@@ -434,8 +434,13 @@ function turnView(t, prev) {
   // Only the generic no-evidence sentence is dropped; an answer that says something the
   // cause line does not (a restored turn, a withheld explanation) keeps its own words.
   const genericNoEvidence = /^I could not find evidence for that in the configured sources\.?$/i.test((t.answer || "").trim());
-  const dropBody = (failedStatus || genericNoEvidence) && t.response_kind !== "question_refused" && !t.withheld;
-  const bub = el("div", { class: "bubble bb" + (t.evidence.length ? "" : " none") }, dropBody ? null : renderAnswer(t.answer, t.evidence, t.question));
+  // The answer text carries the withheld sentence for exports and API readers; the note
+  // under the heading says the same thing in the reader's words, so the sentence is
+  // stripped here rather than shown twice.
+  const withheldBody = t.withheld ? (t.answer || "").replace(/\n*Note: the model answer was withheld[^\n]*\.?\s*$/i, "").replace(/^I could not verify an answer from the retrieved sources\.\s*$/i, "").trim() : null;
+  const dropBody = ((failedStatus || genericNoEvidence) && t.response_kind !== "question_refused" && !t.withheld) || (t.withheld && !withheldBody);
+  const answerText = t.withheld ? withheldBody : t.answer;
+  const bub = el("div", { class: "bubble bb" + (t.evidence.length ? "" : " none") }, dropBody ? null : renderAnswer(answerText, t.evidence, t.question));
   // A failure turn may still carry evidence (source cards for a withheld
   // answer, passages for a provider failure). Answer-only actions and
   // Related questions belong only to a usable answer; failure recovery is
@@ -483,7 +488,6 @@ function turnView(t, prev) {
     ill.innerHTML = '<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M26 14h30l14 14v50H26z"/><path d="M56 14v15h14"/><path d="M36 42h24M36 52h18" opacity=".5"/><circle cx="58" cy="62" r="13" class="nf-lens"/><path d="m67 71 12 12"/></g>';
     bub.prepend(el("div", { class: "nf-h", text: t.response_kind === "question_refused" ? "Question not answered" : t.model_status === "invalid_answer" ? "Answer withheld" : t.model_status === "abstained" ? "Not covered by these sources" : t.model_status === "no_key" ? "No API key for this model" : failedStatus ? "Answer didn't finish" : "No evidence found" }));
     if (!t.evidence.length) bub.prepend(ill);
-    if (t.withheld) bub.append(withheldNote(t.withheld));
     const tip = (txt, fn, cls) => el("button", { class: "tip" + (cls ? " " + cls : ""), onclick: fn }, el("span", { text: txt }), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" }));
     // A failed answer gets one line saying what happened and one action that answers it.
     // A list of generic tips under every failure asks the reader to pick a diagnosis they
@@ -493,8 +497,23 @@ function turnView(t, prev) {
     if (t.model_status === "no_key") {
       cause("No API key is saved for this model, so the question was not sent to it.");
       only(el("a", { class: "tip", href: (window.CC_APP_BASE || "") + "/settings.html#sec-model" }, el("span", { text: "Add a key in Configuration" }), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" })));
+    } else if (t.withheld) {
+      // What happened, then why. The reason itself comes from the record the server sent,
+      // so the line under the heading can never describe a cause that did not happen.
+      cause(t.withheld.reason === "provider_error"
+        ? "The answer was withheld because the check could not run: the model was unavailable."
+        : "The answer was withheld because it did not pass the source check.");
+      bub.append(withheldNote(t.withheld));
+      only(tip("Retry this question", retryTurn, "retry-tip"));
     } else if (failedStatus) {
-      cause("The model stopped before the answer finished, so nothing from it was kept.");
+      // One sentence per failure, and none of them claims a cause that did not happen.
+      cause(t.model_status === "unreachable"
+        ? "The app could not reach the model, so no answer was written."
+        : t.model_status === "cut"
+          ? "The model stopped before the answer finished, so nothing from it was kept."
+          : t.model_status === "invalid_answer"
+            ? "The model's answer did not pass the source check, so it was not shown."
+            : "The model stopped before the answer finished, so nothing from it was kept.");
       only(tip("Retry this question", retryTurn, "retry-tip"));
     } else if (t.response_kind !== "question_refused") {
       // The answer text already says no evidence was found; this line says where we looked,
@@ -1183,7 +1202,8 @@ const WITHHELD_WHY = {
   short_candidate: "the repair dropped too much of the answer to trust",
   no_selected_evidence: "no cited source passage survived the check",
   local_ledger_rejected: "the repaired answer still had sentences without a usable citation",
-  recheck_rejected: "the sources still did not support the answer"
+  recheck_rejected: "the sources still did not support the answer",
+  no_citations: "the answer did not cite any retrieved sources"
 };
 function withheldNote(w) {
   const box = el("div", { class: "withheld-note", role: "note" });

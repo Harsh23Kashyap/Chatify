@@ -2401,6 +2401,13 @@ class Engine:
                 evidence = []
             elif not evidence and locals().get("buffered_answer"):
                 model_status = "invalid_answer"
+                # The reader is told what happened by the heading and the note under it, so
+                # the reason travels as data (reason=no_citations) instead of as a sentence
+                # inside the answer, where it read as part of the answer itself.
+                # The reader is told what happened by the heading and the note under it, so
+                # the reason travels as data (reason=no_citations) instead of as a sentence
+                # inside the answer, where it read as part of the answer itself.
+                citation_withheld = {"reason": "no_citations"}
                 answer = ("I could not verify an answer from the retrieved sources.\n\n"
                           "Note: the model answer was withheld because it did not cite any retrieved sources.")
                 ledger = []
@@ -2418,7 +2425,7 @@ class Engine:
         support_context = self.support_context(q, standalone, history, summary, locals().get("profile", ""))
         local_flags_only = False
         support_note = self.check_support(answer, evidence, context=support_context) if evidence and not locals().get("degraded") and not blocked and not preview_only else ""
-        withheld = {}
+        withheld = locals().get("citation_withheld") or {}
         if not support_note and evidence and self.cfg["provider"]["type"] != "mock" and not locals().get("degraded") and not blocked and not preview_only:
             final_flags = [row["claim"] for row in ledger if not row.get("supported") or row.get("uncited")]
             if final_flags:
@@ -2591,7 +2598,7 @@ class Engine:
         support_context = self.support_context(q, standalone, history, summary, locals().get("profile", ""))
         local_flags_only = False
         support_note = self.check_support(answer, evidence, context=support_context) if evidence and not locals().get("degraded") and not blocked and not preview_only else ""
-        withheld = {}
+        withheld = locals().get("citation_withheld") or {}
         if not support_note and evidence and self.cfg["provider"]["type"] != "mock" and not locals().get("degraded") and not blocked and not preview_only:
             final_flags = [row["claim"] for row in ledger if not row.get("supported") or row.get("uncited")]
             if final_flags:
