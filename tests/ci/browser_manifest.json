@@ -336,6 +336,7 @@
   "motion_choice_off_waapi_browser.cjs": "generic",
   "motion_mode_states_browser.cjs": "generic",
   "motion_safety_browser.cjs": "generic",
+  "motion_toggle_state_text_browser.cjs": "generic",
   "multi-topic-cancel.cjs": "strict",
   "navigation_indicator_audit_browser.cjs": "generic",
   "navigation_races_browser.cjs": "generic",
