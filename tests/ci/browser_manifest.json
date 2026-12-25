@@ -1,5 +1,6 @@
 {
  "cases": {
+  "restored_draft_opens_at_start_browser.cjs": "generic",
   "about_all_features_idle_motion_browser.cjs": "generic",
   "about_continuity_browser.cjs": "generic",
   "about_feature_geometry_browser.cjs": "generic",
