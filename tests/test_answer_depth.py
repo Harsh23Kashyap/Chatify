@@ -87,4 +87,5 @@ class FormulaOneSources(unittest.TestCase):
             c=schema.load(str(base/name))
             self.assertEqual(c['retrieval']['top_k'],12)
             self.assertEqual(c['provider']['max_output_tokens'],4096)
-            self.assertEqual(c['sources'][0]['entry'],'f1_sources:search')
+            self.assertEqual(c['sources'][0]['type'],'local_files')
+            self.assertEqual(c['sources'][0]['path'],'sources')
