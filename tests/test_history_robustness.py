@@ -214,3 +214,18 @@ class HistoryRobustness(unittest.TestCase):
         self.assertEqual(self.e.conversation_summary('alice', branch['chat'], branch_topic), '')
         self.s.delete_chat('alice', self.chat)
         with self.assertRaises(PermissionError): self.e.conversation_history('alice', self.chat, self.topic, 'why?')
+
+
+class RegenerateOnceFailure(unittest.TestCase):
+    def test_failed_variant_is_not_cached_as_none(self):
+        from chatify.server import _regenerate_once, _REGENERATE
+        _REGENERATE.clear()
+        def boom():
+            raise ValueError("provider down")
+        with self.assertRaises(ValueError):
+            _regenerate_once(("o", "t", "quick"), boom)
+        # The next click retries the build instead of returning the cached
+        # failure (None) for the rest of the window.
+        self.assertEqual(_regenerate_once(("o", "t", "quick"), lambda: {"id": "v"}), {"id": "v"})
+        # And a success inside the window is still single-flight.
+        self.assertEqual(_regenerate_once(("o", "t", "quick"), boom), {"id": "v"})
