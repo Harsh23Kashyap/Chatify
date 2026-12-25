@@ -30,7 +30,7 @@ const LATEX_SYMBOLS = {
 const LATEX_NAMES = Object.keys(LATEX_SYMBOLS).sort((a, b) => b.length - a.length);
 const LATEX_KNOWN = new RegExp("\\\\(" + LATEX_NAMES.join("|") + ")(?![A-Za-z])", "g");
 function plainText(t) {
-  t = String(t || "");
+  t = String(t || "").split("\n").filter((line) => !/^[A-Z_]+_FACTS_JSON:/.test(line.trim())).join("\n");
   t = t.replace(/\$\$([^$]+)\$\$/g, (m, c) => " " + c.trim() + " ");
   t = t.replace(/\$([^$\n]+)\$/g, (m, c) => c);
   // Bare legacy font switches carry no content: drop them ("M_{\rm UV}" ->
@@ -1497,6 +1497,7 @@ async function init() {
   $("#q").addEventListener("input", autosize);
   $("#q").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
   $("#exportChat").addEventListener("click", async () => {
+    if (S.temp && S.turns.length) return toast("Temporary chats are not saved, so there is no export. Copy the answer instead.");
     if (!S.chat || !S.turns.length) return toast("Nothing to export yet");
     const headers = S.token ? { Authorization: "Bearer " + S.token } : {};
     let r; try { r = await fetch("/api/export?chat=" + S.chat, { headers }); } catch (_) { return toast("Could not reach the app, so nothing was exported."); }
