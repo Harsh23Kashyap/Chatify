@@ -140,8 +140,10 @@ class Store:
         return i
 
     def chats(self, owner, search=""):
-        like = "%" + search.lower() + "%"
-        return self.q("SELECT id,title,pinned,created FROM chats WHERE owner=? AND deleted IS NULL AND lower(title) LIKE ? "
+        # Escape LIKE wildcards: searching "%" or "_" used to match every chat.
+        literal = search.lower().replace("!", "!!").replace("%", "!%").replace("_", "!_")
+        like = "%" + literal + "%"
+        return self.q("SELECT id,title,pinned,created FROM chats WHERE owner=? AND deleted IS NULL AND lower(title) LIKE ? ESCAPE '!' "
                       "ORDER BY pinned DESC, created DESC", (owner, like))
 
     def chat(self, owner, chat):
