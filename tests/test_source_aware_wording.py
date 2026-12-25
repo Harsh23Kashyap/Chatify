@@ -11,6 +11,7 @@ from unittest.mock import Mock
 from chatify import buildjobs, schema
 from chatify.pipeline import Engine
 from chatify.store import Store
+from gate_support import NoKeyGate
 
 EV = [{'n': 1, 'id': 'p1', 'title': 'Dark matter paper',
        'text': 'Dark matter self-interaction is constrained by clusters.',
@@ -35,7 +36,7 @@ def engine(sources, prompt=None, output='Dark matter is constrained. [1]'):
     return e
 
 
-class AnswerNoteFooter(unittest.TestCase):
+class AnswerNoteFooter(NoKeyGate):
     def ask(self, e):
         e.retrieve = lambda *a, **kw: (EV, {})
         return e.ask('u', e.store.new_chat('u'), 'Dark matter self-interaction?')
@@ -62,7 +63,7 @@ class AnswerNoteFooter(unittest.TestCase):
         self.assertIn(note, r['answer'])
 
 
-class NoEvidenceHint(unittest.TestCase):
+class NoEvidenceHint(NoKeyGate):
     def ask_empty(self, e):
         e.retrieve = lambda *a, **kw: ([], {})
         return e.ask('u', e.store.new_chat('u'), 'Dark matter self-interaction?')
@@ -92,7 +93,7 @@ class NoEvidenceHint(unittest.TestCase):
         self.assertEqual(r['answer'], msg)
 
 
-class WithheldWording(unittest.TestCase):
+class WithheldWording(NoKeyGate):
     def test_uncited_answer_withheld_domain_neutral(self):
         e = engine([{'id': 'arxiv', 'type': 'arxiv'}],
                    output='Dark matter definitely interacts strongly.')
@@ -103,7 +104,7 @@ class WithheldWording(unittest.TestCase):
         self.assertNotIn('recommendation', r['answer'].lower())
 
 
-class BuilderPrompt(unittest.TestCase):
+class BuilderPrompt(NoKeyGate):
     def spec_for(self, confirmed):
         jobs = buildjobs.BuildJobs()
         job = {'brief': 'Astronomy questions', 'confirmed_sources': confirmed,

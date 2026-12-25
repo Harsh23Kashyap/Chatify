@@ -2155,7 +2155,25 @@ class Engine:
                 lines.append("Freshness: these sources show no dates, so how current they are cannot be confirmed.")
         return "\n\n".join([lines[0], "\n".join(lines[1:])]) if len(lines) > 1 else lines[0]
 
-    def ask_stream(self, owner, chat, question, sources=None, style="standard", topic=None, new_topic=False, use_cache=True, temporary=False, temp_history=None, use_profile=False, scope=None):
+    def missing_key(self):
+        """True when the selected provider needs a key and none is available.
+
+        Mirrors the key_present rule the Configuration page uses, so the chat cannot
+        disagree with the badge: mock and Ollama need none, a custom endpoint with no
+        key variable needs none, everything else needs a saved or environment key.
+        """
+        p = self.cfg.get("provider") or {}
+        kind = p.get("type")
+        if kind in ("mock", "ollama"):
+            return False
+        if kind == "openai_compatible" and not p.get("api_key_env"):
+            return False
+        try:
+            return not bool(providers._key(p.get("api_key_env", ""), kind, required=False))
+        except Exception:
+            return False
+
+    def ask_stream(self, owner, chat, question, sources=None, style="standard", topic=None, new_topic=False, use_cache=True, temporary=False, temp_history=None, use_profile=False, scope=None, force_preview=False):
         """Yield ('meta', {...}), ('token', str)..., ('done', result). Same behaviour as ask()."""
         t0 = time.time()
         if question is not None and not isinstance(question, str):
@@ -2165,6 +2183,28 @@ class Engine:
             raise ValueError("Question must be 1-2000 characters")
         scope = self.validate_scope(scope, owner)
         mem_on = self.cfg["memory"]["enabled"]
+        # Preflight the model key before any retrieval. Without this the app searched every
+        # source for 30 to 45 seconds and only then discovered it could not ask the model.
+        if not force_preview and not self.cfg["prompt"].get("source_preview_only") and self.missing_key():
+            yield "progress", {"stage": "key", "label": "Checking the model key"}
+            answer = ("No API key is saved for this model, so the app cannot ask the AI model. "
+                      "Add a key under Model and key, or search the saved sources without the model.")
+            yield "token", answer
+            yield "progress", {"stage": "history", "label": "Saving reply"}
+            tid = None
+            if not temporary:
+                if not chat:
+                    chat = self.store.new_chat(owner)
+                if not topic:
+                    topic = self.store.new_topic(owner, q[:80])
+                tid = self.store.add_turn(chat, topic, q, q, answer, [], [], style, source_errors={}, model_status="no_key")
+                if self.store.chat(owner, chat)["title"] == "New chat":
+                    self.store.rename_chat(owner, chat, _chat_title(q))
+            yield "done", {"seconds": round(time.time() - t0, 1), "model_status": "no_key", "followups": [], "id": tid,
+                           "chat": chat, "topic": topic, "question": q, "standalone": q, "answer": answer,
+                           "evidence": [], "ledger": [], "style": style, "source_errors": {},
+                           "response_kind": "no_key", "answer_verified": False, "temporary": temporary, "scope": scope}
+            return
         profile = ""
         if temporary:
             # nothing is read from or written to the saved history, uploads or profile
@@ -2225,7 +2265,7 @@ class Engine:
         elif not evidence:
             answer = schema.no_evidence_message(self.cfg["prompt"]["no_evidence"], self._selected_sources(sources))
             yield "token", answer
-        elif self.cfg["prompt"].get("source_preview_only"):
+        elif self.cfg["prompt"].get("source_preview_only") or force_preview:
             answer = self.source_preview(evidence)
             yield "token", answer
         elif re.search(r"\b(disagree|disagreement|conflict)\b", q, re.I) and len({e.get("venue") or e.get("source") for e in evidence}) < 2:
@@ -2323,7 +2363,7 @@ class Engine:
                     answer=self.fallback_answer(original_evidence, why="The answer could not be fully checked. Here are the cited source passages instead.", question=standalone);answer,evidence=self.tidy(answer,original_evidence)
                 ledger = self.ledger(answer, evidence, standalone)
                 answer, evidence, ledger = self._fix(answer, evidence, ledger, standalone, full=original_evidence, style=style)
-        preview_only = bool(evidence and not blocked and self.cfg["prompt"].get("source_preview_only"))
+        preview_only = bool(evidence and not blocked and (self.cfg["prompt"].get("source_preview_only") or force_preview))
         answer = answer if preview_only else self.attribute_news(answer, evidence)
         ledger = self.ledger(answer, evidence, standalone) if evidence else []
         # Check the final corrected answer, not a draft which may change later.
@@ -2369,9 +2409,9 @@ class Engine:
         yield "done", {"seconds": round(time.time() - t0, 1), "model_status": locals().get("model_status", "ok"), "followups": fu, "id": tid, "chat": chat, "topic": topic, "question": q, "standalone": standalone, "answer": answer,
                        "evidence": evidence, "ledger": ledger, "style": style, "source_errors": errors, "response_kind": "question_refused" if blocked else ("source_preview" if preview_only else "answer"), "answer_verified": False, "temporary": temporary, "scope": scope}
 
-    def ask(self, owner, chat, question, sources=None, style="standard", topic=None, new_topic=False, use_cache=True, scope=None):
-        if scope is not None or permissions.restricted(self.cfg):
-            return next(data for kind, data in self.ask_stream(owner, chat, question, sources, style, topic, new_topic, use_cache, scope=scope) if kind == "done")
+    def ask(self, owner, chat, question, sources=None, style="standard", topic=None, new_topic=False, use_cache=True, scope=None, force_preview=False):
+        if scope is not None or permissions.restricted(self.cfg) or force_preview:
+            return next(data for kind, data in self.ask_stream(owner, chat, question, sources, style, topic, new_topic, use_cache, scope=scope, force_preview=force_preview) if kind == "done")
         if question is not None and not isinstance(question, str):
             raise ValueError("Question must be 1-2000 characters")
         q = str(question or "").strip()
@@ -2384,6 +2424,17 @@ class Engine:
         elif chat and not new_topic:
             topic = self.store.last_topic(chat)
         mem_on = self.cfg["memory"]["enabled"]
+        if not self.cfg["prompt"].get("source_preview_only") and self.missing_key():
+            answer = ("No API key is saved for this model, so the app cannot ask the AI model. "
+                      "Add a key under Model and key, or search the saved sources without the model.")
+            if not chat:
+                chat = self.store.new_chat(owner)
+            if not topic:
+                topic = self.store.new_topic(owner, q[:80])
+            tid = self.store.add_turn(chat, topic, q, q, answer, [], [], style, source_errors={}, model_status="no_key")
+            return {"seconds": 0.0, "model_status": "no_key", "followups": [], "id": tid, "chat": chat, "topic": topic,
+                    "question": q, "standalone": q, "answer": answer, "evidence": [], "ledger": [], "style": style,
+                    "source_errors": {}, "response_kind": "no_key", "answer_verified": False, "temporary": False, "scope": scope}
         history = self.conversation_history(owner, chat, topic, q) if mem_on else []
         summary = self.conversation_summary(owner, chat, topic) if mem_on else ""
         standalone = self.standalone(q, history, summary)
@@ -2412,7 +2463,7 @@ class Engine:
             answer,ledger=blocked,[]
         elif not evidence:
             answer, ledger = schema.no_evidence_message(self.cfg["prompt"]["no_evidence"], self._selected_sources(sources)), []
-        elif self.cfg["prompt"].get("source_preview_only"):
+        elif self.cfg["prompt"].get("source_preview_only") or force_preview:
             answer, ledger = self.source_preview(evidence), []
         elif re.search(r"\b(disagree|disagreement|conflict)\b", q, re.I) and len({e.get("venue") or e.get("source") for e in evidence}) < 2:
             answer = "These retrieved passages come from the same source. They do not establish a disagreement between independent sources. Differing views quoted within one article are not independent source disagreement. " + " ".join("[%d]" % e["n"] for e in evidence)
@@ -2486,7 +2537,7 @@ class Engine:
                         answer=self.fallback_answer(original_evidence, why="The answer could not be fully checked. Here are the cited source passages instead.", question=standalone);answer,evidence=self.tidy(answer,original_evidence)
                     ledger = self.ledger(answer, evidence, standalone)
                     answer, evidence, ledger = self._fix(answer, evidence, ledger, standalone, full=original_evidence, style=style)
-        preview_only = bool(evidence and not blocked and self.cfg["prompt"].get("source_preview_only"))
+        preview_only = bool(evidence and not blocked and (self.cfg["prompt"].get("source_preview_only") or force_preview))
         answer = answer if preview_only else self.attribute_news(answer, evidence)
         ledger = self.ledger(answer, evidence, standalone) if evidence else []
         if preview_only: ledger = []
