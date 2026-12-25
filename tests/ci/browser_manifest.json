@@ -557,7 +557,9 @@
   "failure_block_browser.cjs": "generic",
   "sidebar_title_menu_browser.cjs": "generic",
   "header_model_status_browser.cjs": "generic",
-  "composer_footer_state_browser.cjs": "generic",  "more_menu_related_questions_hit_browser.cjs": "generic"
+  "composer_footer_state_browser.cjs": "generic",
+  "more_menu_related_questions_hit_browser.cjs": "generic",
+  "composer_tool_state_agreement_browser.cjs": "generic"
  },
  "excluded": {
   "builder_keep_current_native_event_dispatch_diagnostic.cjs": "Instrumented diagnostic copy, not a regression verdict.",
