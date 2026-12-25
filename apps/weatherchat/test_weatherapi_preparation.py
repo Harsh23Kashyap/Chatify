@@ -6,6 +6,11 @@ import urllib.error
 from unittest.mock import patch
 import weatherapi_sources as w
 
+import pathlib as _pathlib
+import sys as _sys
+_sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[2] / 'tests'))
+from gate_support import gate_off  # noqa: E402
+
 PAYLOAD = {'location': {'name': 'Bengaluru', 'region': 'Karnataka', 'country': 'India', 'tz_id': 'Asia/Kolkata', 'lat':12.98,'lon':77.58},
  'current': {'last_updated': '2026-11-06 21:30', 'temp_c': 24, 'feelslike_c': 25, 'humidity': 70, 'wind_kph': 5, 'precip_mm': 0.5},
  'forecast': {'forecastday': [{'date': '2026-11-%02d' % d, 'day': {'maxtemp_c': 30, 'mintemp_c': 22, 'daily_chance_of_rain': 0, 'totalprecip_mm': 0, 'maxwind_kph': 10}} for d in range(6, 11)]}}
@@ -66,7 +71,9 @@ class IntegrationTests(unittest.TestCase):
   from chatify.pipeline import Engine
   from chatify.store import Store
   cfg=schema.load(str(pathlib.Path(__file__).resolve().parent/'app.yaml'));cfg['provider']['type']='mock'
-  return Engine(cfg,Store(':memory:'))
+  # The no-key gate stands down through the one helper in tests/gate_support.py: this
+  # case is about weather preparation, not about a missing key.
+  return gate_off(Engine(cfg,Store(':memory:')))
  def test_default_source_free_range_and_no_secret_url(self):
   e=self.engine();self.assertEqual(list(e.connectors),['weatherapi-weather']);self.assertFalse(e.cfg['retrieval']['query_rewrite'])
   self.assertNotIn('week',str(e.cfg['app']['examples']));self.assertIn('WeatherAPI',e.cfg['app']['footer'])

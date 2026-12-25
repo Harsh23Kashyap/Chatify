@@ -221,15 +221,28 @@ function toast(msg, actionLabel, action) {
 
 
 function inline(parent, text, evidence, question) {
-  // safe inline markdown: **bold**, `code`, and [n] citations. Everything is text nodes.
-  let afterCite = false;
-  text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[\d+\])/).forEach((p) => {
-    let m; const wasCite = afterCite; afterCite = false;
-    if ((m = p.match(/^\[(\d+)\]$/)) && evidence.some((e) => e.n === +m[1])) { parent.append(el("button", { class: "cite", title: "Show source " + m[1], onclick: (ev) => showSources(evidence, +m[1], ev.currentTarget, question) }, "[" + m[1] + "]")); afterCite = true; }
+  // Safe inline markdown: **bold**, `code`, and [n] citations. Everything is text nodes.
+  // A marker followed by punctuation becomes one unbreakable run (".cite-pair"), so the
+  // full stop sits against the marker instead of behind its padding, and no line break
+  // can separate them. The pair carries the punctuation as its own text node, which keeps
+  // the button's accessible name to "[n]" and leaves copied text free of invisible joins.
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[\d+\])/);
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i]; let m;
+    if ((m = p.match(/^\[(\d+)\]$/)) && evidence.some((e) => e.n === +m[1])) {
+      const btn = el("button", { class: "cite", title: "Show source " + m[1], onclick: (ev) => showSources(evidence, +m[1], ev.currentTarget, question) }, "[" + m[1] + "]");
+      const next = parts[i + 1] || "";
+      if (/^[.,;:!?)]/.test(next)) {
+        const pair = el("span", { class: "cite-pair" });
+        pair.append(btn, document.createTextNode(next[0]));
+        parent.append(pair);
+        parts[i + 1] = next.slice(1);
+      } else parent.append(btn);
+    }
     else if (/^\*\*[^*]+\*\*$/.test(p)) parent.append(el("strong", { text: p.slice(2, -2) }));
     else if (/^`[^`]+`$/.test(p)) parent.append(el("code", { text: p.slice(1, -1) }));
-    else if (p) parent.append(document.createTextNode((wasCite && /^[.,;:!?)]/.test(p) ? "\u2060" : "") + p));
-  });
+    else if (p) parent.append(document.createTextNode(p));
+  }
 }
 function renderAnswer(text, evidence, question) {
   const box = el("div", { class: "a" });
@@ -406,7 +419,20 @@ function turnView(t, prev) {
     if (t.style && [...$("#style").options].some((o) => o.value === t.style)) $("#style").value = t.style;
     $("#q").value = t.question; autosize(); rdy(); await send();
   };
-  if(canCopy)bub.prepend(el("div",{class:"src-note answer-status-note",role:"note",text:t.model_status === "output_limit" ? "Incomplete answer: configured output limit reached. " + unverifiedAnswerNote : unverifiedAnswerNote}));
+  // The caveat belongs under the answer, not in front of it. A compact summary line keeps it
+  // discoverable; the full sentence stays in the DOM for screen readers and in every export.
+  let answerProvenance;
+  if (canCopy) {
+    const noteId = "asn-" + t.id;
+    // The description sits outside the closed <details> so it is always available to a
+    // screen reader, while the visible paragraph appears only when the summary is opened.
+    answerProvenance = el("div", { class: "answer-provenance" },
+      el("details", { class: "answer-status-note" + (t.model_status === "output_limit" ? " incomplete" : "") },
+        el("summary", { "aria-describedby": noteId },
+          t.model_status === "output_limit" ? "Incomplete answer: output limit reached" : "Not independently verified"),
+        el("p", { text: unverifiedAnswerNote })),
+      el("span", { class: "vh", id: noteId, text: unverifiedAnswerNote }));
+  }
   if(/\b(chart|graph|plot)\b/i.test(t.question)){const chart=answerChart(t.answer,t.evidence);if(chart)bub.append(chart);}
   const failedSources = Object.entries(t.source_errors || {});
   if (failedSources.length) {
@@ -423,10 +449,13 @@ function turnView(t, prev) {
   if (!t.evidence.length || failedStatus) {
     const ill = document.createElementNS("http://www.w3.org/2000/svg", "svg"); ill.setAttribute("viewBox", "0 0 96 96"); ill.setAttribute("class", "nf-ill"); ill.setAttribute("aria-hidden", "true");
     ill.innerHTML = '<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M26 14h30l14 14v50H26z"/><path d="M56 14v15h14"/><path d="M36 42h24M36 52h18" opacity=".5"/><circle cx="58" cy="62" r="13" class="nf-lens"/><path d="m67 71 12 12"/></g>';
-    bub.prepend(el("div", { class: "nf-h", text: t.response_kind === "question_refused" ? "Question not answered" : t.model_status === "invalid_answer" ? "Answer withheld" : t.model_status === "abstained" ? "Not covered by these sources" : failedStatus ? "Answer didn't finish" : "No evidence found" }));
+    bub.prepend(el("div", { class: "nf-h", text: t.response_kind === "question_refused" ? "Question not answered" : t.model_status === "invalid_answer" ? "Answer withheld" : t.model_status === "abstained" ? "Not covered by these sources" : t.model_status === "no_key" ? "No API key for this model" : failedStatus ? "Answer didn't finish" : "No evidence found" }));
     if (!t.evidence.length) bub.prepend(ill);
     const tip = (txt, fn, cls) => el("button", { class: "tip" + (cls ? " " + cls : ""), onclick: fn }, el("span", { text: txt }), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" }));
-    if (failedStatus) bub.append(el("div", { class: "nf-tips" }, tip("Retry this question", retryTurn, "retry-tip"), tip("Try a different question", () => { $("#q").focus(); })));
+    if (t.model_status === "no_key") bub.append(el("div", { class: "nf-tips" },
+      el("a", { class: "tip", href: (window.CC_APP_BASE || "") + "/settings.html#sec-model" }, el("span", { text: "Add a key in Configuration" }), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" })),
+      tip("Search the sources only", () => { S.previewOnce = true; $("#q").value = t.question; autosize(); rdy(); send(); }, "retry-tip")));
+    else if (failedStatus) bub.append(el("div", { class: "nf-tips" }, tip("Retry this question", retryTurn, "retry-tip"), tip("Try a different question", () => { $("#q").focus(); })));
     else if (t.response_kind !== "question_refused") bub.append(el("div", { class: "nf-tips" }, tip("Try a different question", () => { $("#q").focus(); }), tip("Use words from your documents", () => { $("#q").focus(); }), tip("Choose which documents to search", () => { scopeDialog(); })));
   }
   const srcLabel = (e) => (S.cfg.sources.find((x) => x.id === e.source) || {}).label || e.source || "";
@@ -460,6 +489,7 @@ function turnView(t, prev) {
     meta.append(el("button", { "data-more": "1", class: "chip", onclick: () => download("/api/pdf?turn=" + t.id, "answer.pdf") }, "PDF"));
     if (usable) for (const s of ["quick", "deep"]) if (S.cfg.styles.includes(s)) meta.append(el("button", { "data-more": "1", class: "chip", onclick: (e) => regen(t.id, s, e.currentTarget) }, s === "quick" ? "Shorter" : "Deeper"));
   }
+  if (answerProvenance) bub.append(answerProvenance);
   if (srcs) bub.append(srcs);
   bub.append(meta);if(answerCopyStatus)bub.append(answerCopyStatus);
   if ((usable || t.model_status === "abstained") && t.followups && t.followups.length) {
@@ -518,7 +548,8 @@ function positionAnswerMore(d){
   // good one are what a reader uses next, so the menu stops before them instead
   // of landing on them.
   const bubble=d.closest('.bubble')||d.parentElement;
-  const keep=[...bubble.querySelectorAll('.nf-tips,.fu')].map(x=>x.getBoundingClientRect());
+  const wrap=d.closest('.wrap')||bubble;
+  const keep=[...wrap.querySelectorAll('.nf-tips,.fu-label,.meta.fu')].filter(x=>!x.closest('.more')).map(x=>x.getBoundingClientRect());
   const limitFor=(dir)=>{
     let space=dir==='up'?r.top-band.top-8:band.bottom-r.bottom-8;
     for(const k of keep){
@@ -763,6 +794,7 @@ function dayLabel(ts) {
   const d = new Date(ts * 1000), n = new Date(), day = 86400000, start = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
   if (d.getTime() >= start) return "Today"; if (d.getTime() >= start - day) return "Yesterday"; if (d.getTime() >= start - 7 * day) return "This week"; return "Earlier";
 }
+function otherSessionSeen(){ try { return localStorage.getItem("cc_other_session") === "1"; } catch (e) { return false; } }
 function historyEmpty(text,search=false){
   // Custom app themes keep their existing stationary, text-only history states.
   if(document.documentElement.dataset.chatifyShell!=="true")return el("div",{class:"empty",text});
@@ -780,7 +812,7 @@ async function loadList() {
     if (tab === "chats") {
       const rows = await api("/api/chats?q=" + encodeURIComponent($("#search").value)); if (seq !== loadList.seq) return;delete list.dataset.topicsSignature;const missingVisible = !query && !S.temp && !S.gone && S.chat && S.turns.length && !rows.some(c=>c.id===S.chat);const signature=JSON.stringify([tab,query,rows,missingVisible ? S.chat : ""]);if(list.dataset.chatsSignature===signature&&list.querySelectorAll(".item").length===rows.length){const items=list.querySelectorAll(".item");rows.forEach((c,i)=>{items[i].classList.toggle("on",c.id===S.chat);if(c.id===S.chat)items[i].setAttribute("aria-current","true");else items[i].removeAttribute("aria-current")});return}list.dataset.chatsSignature=signature;list.replaceChildren();
       if (missingVisible) list.append(el("div",{class:"history-missing",role:"status"},el("span",{text:"The open chat isn't in your saved list, so it can't be continued or exported. Your unsent text stays in the composer."}),el("button",{type:"button",class:"history-retry",text:"Start a new chat",onclick:()=>newChat()})));
-      if (!rows.length) list.append(historyEmpty(query ? "No chats match your search. Try another word or clear the search." : "Your conversations will appear here. Ask a question to start.",!!query));
+      if (!rows.length) list.append(historyEmpty(query ? "No chats match your search. Try another word or clear the search." : (otherSessionSeen() ? "Your chats from an earlier session are not listed in this browser. Open this app in the browser that created them, or start a new chat." : "Your conversations will appear here. Ask a question to start."),!!query));
       let lastGroup = "";
       const cnt = {}; rows.forEach((c) => { cnt[c.title] = (cnt[c.title] || 0) + 1; });
       rows.forEach((c) => { const g = c.pinned ? "Pinned" : dayLabel(c.created); if (g !== lastGroup) { list.append(el("div", { class: "group", text: g })); lastGroup = g; } list.append(el("div", { class: "item" + (c.id === S.chat ? " on" : ""), title: c.title, "aria-current":c.id===S.chat?"true":"false", role:"button",tabindex:"0","aria-label":"Open chat: "+c.title,onkeydown:e=>activateHistory(e,()=>openChat(c.id)), onclick: () => openChat(c.id) },
@@ -875,6 +907,16 @@ async function openChat(id) {
     title = (await api("/api/chats")).find((c) => c.id === id)?.title || "Chat";
   } catch (e) {
     loadList();
+    // A chat that exists under another browser's visitor id is not a lost chat.
+    // Say what happened and where it opens, instead of "Chat not found".
+    if (/another browser session/i.test(String(e.message || ""))) {
+      // Remember it on this browser only: the empty list below must not read as
+      // "you never made anything" once this session has met a chat it cannot open.
+      try { localStorage.setItem("cc_other_session", "1"); } catch (err) {}
+      loadList();
+      toast(e.message, "Start a new chat", async () => { await newChat(); });
+      return;
+    }
     toast(chatMissing(e) ? "That chat is no longer available in this session. The chat on screen is unchanged." : "Could not open that chat: " + e.message, "Start a new chat", async () => { await newChat(); });
     return;
   }
@@ -952,8 +994,9 @@ async function send() {
   const waitTimer = setInterval(() => { const n = $("#waitNote"); if (!n) { clearInterval(waitTimer); return; } const secs = Math.round((Date.now() - waitStarted) / 1000); if (secs >= 8) n.textContent = "Still working (" + secs + "s). Answers can take 10-40 seconds; use Stop in the composer to cancel."; }, 1000);
   const th = $("#thread"); $("#jump").dataset.reply = ""; resetSources(); th.scrollTop = th.scrollHeight; syncLatest();
   let text = "", result = null, err = null;
+  const previewOnce = !!S.previewOnce; S.previewOnce = false;
   try {
-    await stream({ scope: S.scope, chat: S.temp ? null : S.chat, question: q, style: $("#style").value, topic: S.topic, new_topic: S.newTopic, sources: S.sources.size ? [...S.sources] : null, temporary: S.temp, history: S.temp ? S.turns.slice(-200).map((t) => ({ question: t.question, answer: t.answer })) : undefined, use_profile: S.useProfile && !S.temp }, (ev) => {
+    await stream({ preview_only: previewOnce, scope: S.scope, chat: S.temp ? null : S.chat, question: q, style: $("#style").value, topic: S.topic, new_topic: S.newTopic, sources: S.sources.size ? [...S.sources] : null, temporary: S.temp, history: S.temp ? S.turns.slice(-200).map((t) => ({ question: t.question, answer: t.answer })) : undefined, use_profile: S.useProfile && !S.temp }, (ev) => {
       if (ev.type === "progress") { status.textContent = ev.data.label; const tt = $("#thinkTxt"); if (tt) tt.textContent = ev.data.label; }
       else if (ev.type === "token") {
         const thinking = $("#think");
@@ -1115,8 +1158,48 @@ window.addEventListener("focus", refreshModelBadge);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshModelBadge(); });
 window.addEventListener("storage", (e) => { if (e.key === "cc_config_changed") refreshModelBadge(); });
 
+// A start failure must not leave the reader with one raw sentence on a blank page.
+// The page keeps its own brand and palette, says the cause in plain words, and offers
+// the three things that can help: retry, home, configuration. The class of failure
+// picks the wording; exception text never reaches the page.
+const START_FAIL = {
+  network: ["Cannot reach the server", "The page could not reach its server. Check your connection, then try again.", "ERROR NETWORK"],
+  expired: ["This workspace is no longer running", "It was stopped, restarted, or never started on this address. Nothing was lost; your saved draft is still in the builder.", "ERROR 404"],
+  server: ["The server could not start this app", "Something failed on the server while it loaded this workspace. Trying again usually works.", "ERROR 500"],
+  other: ["This app did not start", "The server answered with something this page could not use. Trying again usually works.", "ERROR"]
+};
+function startFailure(kind) { return Object.assign(new Error("start failed"), { startKind: kind }); }
+async function loadConfig() {
+  let r;
+  try { r = await fetch("/api/config", { headers: { "Content-Type": "application/json", ...(S.token ? { Authorization: "Bearer " + S.token } : {}) } }); }
+  catch (_) { throw startFailure("network"); }
+  if (r.status === 404) throw startFailure("expired");
+  if (!r.ok) throw startFailure(r.status >= 500 ? "server" : "other");
+  try { return await r.json(); } catch (_) { throw startFailure("server"); }
+}
+function renderStartFailure(kind) {
+  const [title, msg, code] = START_FAIL[kind] || START_FAIL.other;
+  const boot = document.getElementById("cc-boot");
+  const name = (boot && boot.querySelector(".cc-boot-name") || {}).textContent || "Chatify";
+  boot?.remove();
+  document.body.classList.add("start-failed");
+  const retry = el("button", { type: "button", class: "btn-dark txt", id: "startRetry", text: "Retry" });
+  retry.addEventListener("click", () => location.reload());
+  const main = el("main", { class: "start-fail", role: "alert" },
+    el("a", { class: "start-fail-brand", href: "/" }, el("img", { src: "/icons/chatify.svg", alt: "" }), el("span", { text: name })),
+    el("p", { class: "start-fail-code", text: code }),
+    el("h1", { class: "start-fail-title", text: title }),
+    el("p", { class: "start-fail-msg", text: msg }),
+    el("div", { class: "start-fail-acts" }, retry,
+      el("a", { class: "btn-out", href: "/", text: "Home" }),
+      el("a", { class: "btn-out", href: "/settings.html", text: "Configuration" })));
+  if (kind === "expired") main.append(el("p", { class: "start-fail-rebuild" }, el("a", { href: "/build.html", text: "Rebuild from your saved draft" })));
+  document.body.append(main);
+  document.title = title;
+  retry.focus();
+}
 async function init() {
-  S.cfg = await api("/api/config");
+  S.cfg = await loadConfig();
   if (S.cfg.auth === "accounts" && !PREVIEW) await accountGate();
   { const h = S.cfg.app.accent.replace("#", ""), v = [0, 2, 4].map((i) => parseInt(h.substr(i, 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
     const L = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; document.documentElement.style.setProperty("--on-accent", L > 0.5 ? "#000" : "#fff"); }
@@ -1247,7 +1330,7 @@ async function init() {
   if (new URLSearchParams(location.search).get("temporary") === "1" && !S.temp) toggleTemp();
   tour();
 }
-init().then(()=>window.CCLoading?.ready()).catch((e) => { window.CCLoading?.ready();document.body.textContent = "Could not start: " + e.message; });
+init().then(()=>window.CCLoading?.ready()).catch((e) => { window.CCLoading?.ready();renderStartFailure(e && e.startKind || "other"); });
 
 document.addEventListener("keydown", (e) => {
   const t = e.target.tagName;

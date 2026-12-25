@@ -4,15 +4,17 @@ from unittest.mock import Mock, patch
 from chatify import schema, providers
 from chatify.pipeline import Engine
 from chatify.store import Store
+from gate_support import NoKeyGate
 
 BAD='For your farm, apply the F2 recommended NPK dose. [1]'
 FIX='Fruit yield increased with fertilization at F2 and F3 doses. [1]'
 EV=[{'n':1,'title':'Tomato trial','year':'2026','text':'Fruit yield increased with fertilization at F2 and F3 doses.'}]
 WITHHELD='Note: an unsupported answer was withheld because its repair could not be verified against the sources.'
 NOTE='Note: the sources may not fully support this: farm recommendation not established'
-class FailClosed(unittest.TestCase):
+class FailClosed(NoKeyGate):
  def engine(self):
-  e=Engine(schema.validate({}),Store(':memory:'));e.cfg['provider']['type']='openai';e.cfg['memory']['enabled']=False;e.provider=Mock();return e
+  e=Engine(schema.validate({}),Store(':memory:'));e.cfg['provider']['type']='openai';e.cfg['memory']['enabled']=False;e.provider=Mock()  # this case is about the withhold contract, not the key gate
+  return e
  def test_repair_failures_never_return_known_unsupported_original(self):
   for result in ('{"replacements":{}}','short','No citation but a long enough response asking for crop location soil test and growth stage.', 'Apply 950 kg of nitrogen per hectare to your farm immediately. [1]'):
    with self.subTest(result=result):
