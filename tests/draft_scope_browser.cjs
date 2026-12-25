@@ -1,0 +1,16 @@
+const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=require('node:assert/strict');
+(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const p=await b.newPage({viewport:{width:1024,height:664},reducedMotion:'reduce'});await p.addInitScript(()=>localStorage.setItem('cc_tour','1'));const errors=[];p.on('pageerror',e=>errors.push(e.message));await p.goto(process.env.CHATIFY_TEST_URL+'/');await p.waitForTimeout(800);
+await p.evaluate(async()=>{for(const title of ['Draft A','Draft B'])await fetch('/api/chats',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title})})});
+await p.reload();await p.waitForTimeout(900);
+const q=p.locator('#q'),open=async title=>{await p.getByText(title,{exact:false}).first().click();await p.waitForTimeout(500)};
+await open('Draft A');await q.fill('Synthetic unsent draft: comet lantern.');
+assert.equal(await q.inputValue(),'Synthetic unsent draft: comet lantern.');
+await open('Draft B');assert.equal(await q.inputValue(),'','a draft typed in one chat must not appear in another');
+await open('Draft A');assert.equal(await q.inputValue(),'Synthetic unsent draft: comet lantern.','the draft returns to its own chat');
+await p.getByRole('button',{name:'New chat'}).first().click();await p.waitForTimeout(600);
+assert.equal(await q.inputValue(),'','a new chat starts with an empty composer');
+await open('Draft A');assert.equal(await q.inputValue(),'Synthetic unsent draft: comet lantern.','the saved chat still holds its own draft');
+await q.fill('');await open('Draft B');await open('Draft A');assert.equal(await q.inputValue(),'','a cleared draft is not restored');
+assert.deepEqual(errors,[],'no page errors');
+await p.screenshot({path:'/downloads/draft-scope-1024.png'});await p.close();await b.close();
+console.log('PASS drafts stay with the chat they were typed in, switch back restores, new chat starts empty, clearing drops it')})().catch(e=>{console.error(e);process.exit(1)});
