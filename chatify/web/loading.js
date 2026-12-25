@@ -65,7 +65,19 @@
     }, 25000);
   };
 
-  window.CCLoading = { ready, leave, labelFor };
+  // Busy state: spinner plus words, never words alone. Returns a restore fn.
+  const busy = (btn, label) => {
+    if (!btn) return () => {};
+    const prev = [...btn.childNodes];
+    const spin = document.createElement("span");
+    spin.className = "cc-spin cc-spin-btn"; spin.setAttribute("aria-hidden", "true");
+    spin.innerHTML = '<svg viewBox="0 0 88 88"><circle class="cc-spin-track" cx="44" cy="44" r="38"/><circle class="cc-spin-head" cx="44" cy="44" r="38"/></svg>';
+    btn.replaceChildren(spin, document.createTextNode(label));
+    btn.setAttribute("aria-busy", "true");
+    return () => { btn.replaceChildren(...prev); btn.removeAttribute("aria-busy"); };
+  };
+
+  window.CCLoading = { ready, leave, labelFor, busy };
 
   window.addEventListener("pageshow", e => { if (e.persisted) dropVeil(); });
 
