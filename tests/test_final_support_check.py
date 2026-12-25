@@ -3,10 +3,11 @@ from unittest.mock import patch
 from chatify import schema
 from chatify.pipeline import Engine
 from chatify.store import Store
-class FinalSupport(unittest.TestCase):
+from gate_support import NoKeyGate
+class FinalSupport(NoKeyGate):
  def test_sync_and_stream_check_final_corrected_answer(self):
   for stream in (False,True):
-   e=Engine(schema.validate({}),Store(':memory:'));c=e.store.new_chat('u');e.cfg['prompt']['answer_note']='This app is not an emergency warning service.';e.cfg['provider']['type']='openai'
+   e=Engine(schema.validate({}),Store(':memory:'));c=e.store.new_chat('u');e.cfg['prompt']['answer_note']='This app is not an emergency warning service.';e.cfg['provider']['type']='openai'  # this case is about the support check, not the key gate
    ev=[{'n':1,'title':'Trial','year':'2026','text':'Corrected supported finding has enough words.'}]
    class P:
     def complete(self,m):return 'Original draft claim has enough words. [1]'
@@ -20,7 +21,7 @@ class FinalSupport(unittest.TestCase):
 
  def test_final_ledger_flags_trigger_bounded_repair_even_if_semantic_check_passes(self):
   for stream in (False,True):
-   e=Engine(schema.validate({}),Store(':memory:'));c=e.store.new_chat('u');e.cfg['provider']['type']='openai'
+   e=Engine(schema.validate({}),Store(':memory:'));c=e.store.new_chat('u');e.cfg['provider']['type']='openai'  # this case is about the support check, not the key gate
    ev=[{'n':1,'title':'Trial','year':'2026','text':'Men and women at high cardiovascular risk were included.'}]
    bad='Adults at high cardiovascular risk were included. [1]';fixed='Men and women at high cardiovascular risk were included. [1]'
    class P:

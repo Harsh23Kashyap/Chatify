@@ -1,0 +1,9 @@
+const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=require('assert');(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const p=await b.newPage();await p.addInitScript(()=>{localStorage.setItem('cc_tour','1')});await p.route('**/api/chats*',r=>r.fulfill({contentType:'application/json',body:'[]'}));await p.route('**/api/suggestions*',r=>r.fulfill({contentType:'application/json',body:'[]'}));for(const view of [{width:1024,height:664},{width:390,height:844}]){await p.setViewportSize(view);
+// Fresh browser state: the default line, which must stay for a first-time visitor.
+await p.goto((process.env.CHATIFY_TEST_URL||'http://127.0.0.1:18827')+'/');await p.evaluate(()=>localStorage.removeItem('cc_other_session'));await p.reload();await p.waitForTimeout(1200);
+let text=await p.locator('#list').innerText();assert(text.includes('Your conversations will appear here'),'first visit lost its default empty line at '+view.width+': '+text);assert(!text.includes('earlier session'),'first visit claims an earlier session at '+view.width);
+// A browser that has met a chat from another session must not read as never having made anything.
+await p.evaluate(()=>localStorage.setItem('cc_other_session','1'));await p.reload();await p.waitForTimeout(1200);
+text=await p.locator('#list').innerText();assert(text.includes('earlier session'),'session-aware empty line missing at '+view.width+': '+text);assert(text.includes('browser that created them'),'recovery wording missing at '+view.width+': '+text);assert(!text.includes('Your conversations will appear here'),'generic empty line still shown at '+view.width);
+await p.screenshot({path:'/downloads/sidebar-other-session-'+view.width+'.png'});}
+await b.close();console.log('PASS sidebarothersession/firstvisitdefault/earliersessionline/recoverywording/1024x664/390x844')})().catch(e=>{console.error(e);process.exit(1)});
