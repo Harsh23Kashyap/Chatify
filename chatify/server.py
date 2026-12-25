@@ -1092,8 +1092,13 @@ def make_handler(cfg, engine):
             if path == "/api/remove-upload" and method == "POST":
                 upload = str(b.get("id", "")).strip()
                 if not upload: raise ValueError("Choose an added source to remove")
+                # Deleting stays scoped to the caller's own uploads and stays silent about
+                # anything else, so a foreign id cannot be probed. The reply says whether a
+                # row actually went: without it the dialog said "Removed" for a file that was
+                # already gone in another tab.
+                removed = any(u["id"] == upload for u in store.uploads(o))
                 engine._cache.clear(); store.delete_upload(o, upload)
-                return self._send(200, {"ok": True, "uploads": [{"id": u["id"], "name": u["name"], "chars": len(u["text"])} for u in store.uploads(o)]})
+                return self._send(200, {"ok": True, "removed": removed, "uploads": [{"id": u["id"], "name": u["name"], "chars": len(u["text"])} for u in store.uploads(o)]})
             if path == "/api/upload-file" and method == "POST":
                 from . import fileread
                 name = str(b.get("name", "document")).strip()[:120] or "document"

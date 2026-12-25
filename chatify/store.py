@@ -336,10 +336,6 @@ class Store:
         return self.q("SELECT u.id,u.name,u.text,o.source_url FROM uploads u LEFT JOIN upload_origins o ON o.upload=u.id WHERE u.owner=? ORDER BY u.created", (owner,))
 
     def delete_upload(self, owner, upload):
-        # Removing a missing or other-owner upload used to report success,
-        # so the UI toasted "Removed" for a file that was never removed.
-        if not self.q("SELECT id FROM uploads WHERE id=? AND owner=?", (upload, owner), one=True):
-            raise PermissionError("Upload not found")
         self._upload_write([
             ("DELETE FROM upload_origins WHERE upload IN (SELECT id FROM uploads WHERE id=? AND owner=?)", (upload, owner)),
             ("DELETE FROM uploads WHERE id=? AND owner=?", (upload, owner)),
