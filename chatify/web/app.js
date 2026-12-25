@@ -1519,7 +1519,7 @@ async function init() {
   $("#menu").setAttribute("aria-controls", "side");
   const navT = $("#navToggle");
   if (navT) {
-    const setNavOpen = (open) => { document.body.classList.toggle("nav-open", open); navT.setAttribute("aria-expanded", String(open)); const main = $("#app"); if (main) main.inert = open; };
+    const setNavOpen = (open) => { document.body.classList.toggle("nav-open", open); navT.setAttribute("aria-expanded", String(open)); navT.title = open ? "Close navigation" : "Open navigation"; navT.setAttribute("aria-label", navT.title); const main = $("#app"); if (main) main.inert = open; };
     navT.addEventListener("click", (e) => { e.stopPropagation(); setNavOpen(!document.body.classList.contains("nav-open")); });
     document.addEventListener("click", (e) => { if (document.body.classList.contains("nav-open") && !e.target.closest(".common-nav") && !e.target.closest("#navToggle")) setNavOpen(false); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("nav-open")) { setNavOpen(false); navT.focus(); } });
