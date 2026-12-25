@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from chatify import schema
 from chatify.pipeline import Engine
 from chatify.store import Store
+from gate_support import NoKeyGate
 
 EV = [{"n": 1, "title": "About this site", "text": "Chatify answers cite the exact passages used.",
        "url": "about.md", "source": "docs", "year": ""},
@@ -31,7 +32,7 @@ def done(e, q="How are answers cited?"):
     return [d for k, d in e.ask_stream("u", e.store.new_chat("u"), q) if k == "done"][0]
 
 
-class FollowupSuppression(unittest.TestCase):
+class FollowupSuppression(NoKeyGate):
     def test_no_template_followups_from_titles(self):
         # Mock/demo and model-silent paths used to invent heading questions
         # ("What else is covered under About this site?", "How is X explained?")
@@ -88,7 +89,7 @@ class FollowupSuppression(unittest.TestCase):
         self.assertEqual(r["followups"], [])
 
 
-class ClaimDateConsistency(unittest.TestCase):
+class ClaimDateConsistency(NoKeyGate):
     EVD = [{"n": 1, "title": "Artemis program", "year": "",
             "text": "Artemis II is the first crewed flight of the program, planned for 2026. "
                     "Artemis I flew uncrewed in 2022; 1 Orion capsule is used."}]
@@ -111,7 +112,7 @@ class ClaimDateConsistency(unittest.TestCase):
                                             [1], self.EVD, asked="Is it April 1, 2026?"), [])
 
 
-class StarterAnswerability(unittest.TestCase):
+class StarterAnswerability(NoKeyGate):
     def test_hosted_starters_retrieve_evidence_in_every_style(self):
         cfg = schema.load(os.path.join(os.path.dirname(__file__), "..", "apps/hosted/app.yaml"))
         cfg["provider"] = {"type": "mock"}
@@ -126,7 +127,7 @@ class StarterAnswerability(unittest.TestCase):
                     self.assertIn("exact passages", blob, (style, [x["title"] for x in ev]))
 
 
-class HumanWording(unittest.TestCase):
+class HumanWording(NoKeyGate):
     def test_unverified_note_is_domain_neutral(self):
         from chatify.answer_status import UNVERIFIED_NOTE
         self.assertNotIn("outcome actually studied", UNVERIFIED_NOTE)
