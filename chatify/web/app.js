@@ -221,15 +221,28 @@ function toast(msg, actionLabel, action) {
 
 
 function inline(parent, text, evidence, question) {
-  // safe inline markdown: **bold**, `code`, and [n] citations. Everything is text nodes.
-  let afterCite = false;
-  text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[\d+\])/).forEach((p) => {
-    let m; const wasCite = afterCite; afterCite = false;
-    if ((m = p.match(/^\[(\d+)\]$/)) && evidence.some((e) => e.n === +m[1])) { parent.append(el("button", { class: "cite", title: "Show source " + m[1], onclick: (ev) => showSources(evidence, +m[1], ev.currentTarget, question) }, "[" + m[1] + "]")); afterCite = true; }
+  // Safe inline markdown: **bold**, `code`, and [n] citations. Everything is text nodes.
+  // A marker followed by punctuation becomes one unbreakable run (".cite-pair"), so the
+  // full stop sits against the marker instead of behind its padding, and no line break
+  // can separate them. The pair carries the punctuation as its own text node, which keeps
+  // the button's accessible name to "[n]" and leaves copied text free of invisible joins.
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[\d+\])/);
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i]; let m;
+    if ((m = p.match(/^\[(\d+)\]$/)) && evidence.some((e) => e.n === +m[1])) {
+      const btn = el("button", { class: "cite", title: "Show source " + m[1], onclick: (ev) => showSources(evidence, +m[1], ev.currentTarget, question) }, "[" + m[1] + "]");
+      const next = parts[i + 1] || "";
+      if (/^[.,;:!?)]/.test(next)) {
+        const pair = el("span", { class: "cite-pair" });
+        pair.append(btn, document.createTextNode(next[0]));
+        parent.append(pair);
+        parts[i + 1] = next.slice(1);
+      } else parent.append(btn);
+    }
     else if (/^\*\*[^*]+\*\*$/.test(p)) parent.append(el("strong", { text: p.slice(2, -2) }));
     else if (/^`[^`]+`$/.test(p)) parent.append(el("code", { text: p.slice(1, -1) }));
-    else if (p) parent.append(document.createTextNode((wasCite && /^[.,;:!?)]/.test(p) ? "\u2060" : "") + p));
-  });
+    else if (p) parent.append(document.createTextNode(p));
+  }
 }
 function renderAnswer(text, evidence, question) {
   const box = el("div", { class: "a" });
@@ -406,7 +419,20 @@ function turnView(t, prev) {
     if (t.style && [...$("#style").options].some((o) => o.value === t.style)) $("#style").value = t.style;
     $("#q").value = t.question; autosize(); rdy(); await send();
   };
-  if(canCopy)bub.prepend(el("div",{class:"src-note answer-status-note",role:"note",text:t.model_status === "output_limit" ? "Incomplete answer: configured output limit reached. " + unverifiedAnswerNote : unverifiedAnswerNote}));
+  // The caveat belongs under the answer, not in front of it. A compact summary line keeps it
+  // discoverable; the full sentence stays in the DOM for screen readers and in every export.
+  let answerProvenance;
+  if (canCopy) {
+    const noteId = "asn-" + t.id;
+    // The description sits outside the closed <details> so it is always available to a
+    // screen reader, while the visible paragraph appears only when the summary is opened.
+    answerProvenance = el("div", { class: "answer-provenance" },
+      el("details", { class: "answer-status-note" + (t.model_status === "output_limit" ? " incomplete" : "") },
+        el("summary", { "aria-describedby": noteId },
+          t.model_status === "output_limit" ? "Incomplete answer: output limit reached" : "Not independently verified"),
+        el("p", { text: unverifiedAnswerNote })),
+      el("span", { class: "vh", id: noteId, text: unverifiedAnswerNote }));
+  }
   if(/\b(chart|graph|plot)\b/i.test(t.question)){const chart=answerChart(t.answer,t.evidence);if(chart)bub.append(chart);}
   const failedSources = Object.entries(t.source_errors || {});
   if (failedSources.length) {
@@ -463,6 +489,7 @@ function turnView(t, prev) {
     meta.append(el("button", { "data-more": "1", class: "chip", onclick: () => download("/api/pdf?turn=" + t.id, "answer.pdf") }, "PDF"));
     if (usable) for (const s of ["quick", "deep"]) if (S.cfg.styles.includes(s)) meta.append(el("button", { "data-more": "1", class: "chip", onclick: (e) => regen(t.id, s, e.currentTarget) }, s === "quick" ? "Shorter" : "Deeper"));
   }
+  if (answerProvenance) bub.append(answerProvenance);
   if (srcs) bub.append(srcs);
   bub.append(meta);if(answerCopyStatus)bub.append(answerCopyStatus);
   if ((usable || t.model_status === "abstained") && t.followups && t.followups.length) {
