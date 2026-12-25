@@ -5,8 +5,9 @@ from unittest.mock import Mock
 from chatify import schema
 from chatify.store import Store
 from chatify.pipeline import Engine
+from gate_support import NoKeyGate, gate_off
 
-class CitationIdentityCollision(unittest.TestCase):
+class CitationIdentityCollision(NoKeyGate):
     def evidence(self):
         return [{'n': 2, 'id': 'real-study', 'source': 'docs', 'title': 'Wing study',
                  'text': 'Formula One wings generate downforce.', 'year': '2026',
@@ -57,6 +58,7 @@ class CitationIdentityCollision(unittest.TestCase):
                 engine = Engine(cfg, Store(':memory:'))
                 engine.retrieve = lambda *a, **k: (self.evidence(), {})
                 engine._llm_on = lambda key: False
+                gate_off(engine)  # this case is about citation identity, not the key gate
                 engine.followups = lambda *a, **k: []
                 engine.provider.complete = Mock(return_value=draft)
                 engine.provider.stream = Mock(return_value=iter([draft]))
