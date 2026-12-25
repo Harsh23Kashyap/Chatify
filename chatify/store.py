@@ -342,6 +342,13 @@ class Store:
         ])
 
     def rate(self, owner, turn, rating):
+        # Feedback for a missing, deleted or other-owner turn used to save an
+        # orphan row: the UI showed it as recorded and stats counted it.
+        r = self.q("SELECT t.id FROM turns t JOIN chats c ON c.id=t.chat "
+                   "WHERE t.id=? AND c.owner=? AND c.deleted IS NULL "
+                   "AND t.style NOT LIKE 'deleted:%'", (turn, owner), one=True)
+        if not r:
+            raise PermissionError("Turn not found")
         rating = 1 if rating > 0 else -1 if rating < 0 else 0
         if rating == 0:
             self.q("DELETE FROM feedback WHERE turn=? AND owner=?", (turn, owner), write=True)
