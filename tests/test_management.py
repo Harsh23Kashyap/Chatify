@@ -70,3 +70,10 @@ class ManagementTests(unittest.TestCase):
   self.cfg['retrieval']['cache_ttl']=3600
   # The copied runner disables persistent caching, not the user's normal config.
   r=self.m.prepare_live('a',{'model':True});j=self.m.start('a','preflight',{'ticket':r['ticket'],'confirmed':True})['id'];self.wait(j);self.assertEqual(self.cfg['retrieval']['cache_ttl'],3600)
+class LocalSourceStatusTests(unittest.TestCase):
+ def test_zero_local_documents_not_indexed(self):
+  cfg=schema.validate({'app':{'title':'t'},'provider':{'type':'mock'},'sources':[{'id':'docs','type':'local_files','label':'Docs','path':'sources'}]})
+  store=Store(':memory:');engine=Engine(cfg,store);engine.connectors['docs']=Mock(docs=[],last_error='')
+  m=Management(cfg,engine,lambda:{},lambda x:None,store.export_all)
+  row=[r for r in m.status('a')['rows'] if r['item']=='Docs'][0]
+  self.assertNotEqual(row['state'],'indexed');self.assertIn('No documents',row['detail'])
