@@ -899,6 +899,19 @@ function composerSwap() {
   s.hidden = !has; m.hidden = has;
 }
 function rdy() { const q = $("#q"), s = $("#send"); if (!q || !s) return; const on = !!q.value.trim(); s.disabled = !S.busy && !on; s.classList.toggle("idle", s.disabled); if (S.busy) return; if (on && !s.classList.contains("on")) { s.classList.add("ready"); setTimeout(() => s.classList.remove("ready"), 200); } s.classList.toggle("on", on); composerSwap(); }
+function pinFollowing(th) {
+  // Pin the reader to the bottom of a live answer. The assignment below uses the
+  // scrollHeight at this instant, so anything that grows after it (re-wrapping, a
+  // citation marker joining into one run, the thinking collapse) is height the pin
+  // never saw and the reader sits short by that much. Re-check on the next frame
+  // while still following, so one large update lands pinned too, not just a stream
+  // of small ones.
+  th.scrollTop = th.scrollHeight;
+  requestAnimationFrame(() => {
+    if (th.scrollHeight - th.scrollTop - th.clientHeight < 100) th.scrollTop = th.scrollHeight;
+  });
+}
+
 function syncLatest() {
   const th = $("#thread"), jump = $("#jump"); if (!th || !jump) return;
   jump.style.bottom = ($(".composer")?.offsetHeight || 96) + 16 + "px";
@@ -1166,7 +1179,7 @@ async function send() {
             live.classList.add("answer-arrive");
           } else thinking.remove();
         }
-        text += ev.data; const follow = th.scrollHeight - th.scrollTop - th.clientHeight < 100; const rendered=renderAnswer(text, []); [...rendered.children].forEach(n=>n.classList.add("tk")); live.replaceChildren(...rendered.childNodes); if (follow) th.scrollTop = th.scrollHeight; syncLatest(); }
+        text += ev.data; const follow = th.scrollHeight - th.scrollTop - th.clientHeight < 100; const rendered=renderAnswer(text, []); [...rendered.children].forEach(n=>n.classList.add("tk")); live.replaceChildren(...rendered.childNodes); if (follow) pinFollowing(th); syncLatest(); }
       else if (ev.type === "done") result = ev.data;
       else if (ev.type === "error") err = ev.data;
     });
