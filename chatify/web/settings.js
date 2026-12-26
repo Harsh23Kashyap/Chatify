@@ -625,6 +625,8 @@ function pvFollow() {
   const m = activeSec === "model", card = $("#pvmodel"), fr = $("#pv"), cap = $("#pvcap");
   const names = { presets: "Whole look", wording: "Wording", colors: "Colors", background: "Background", fonts: "Fonts", shape: "Shape and spacing", emoji: "Icons", motion: "Motion", layout: "Layout", model: "Model" };
   if (cap) cap.textContent = "Showing: " + (names[activeSec] || "Chat");
+  // The icons sample is the one panel a reader has to inspect up close, so let the frame take focus there.
+  if (fr) { const look = activeSec === "emoji"; fr.style.pointerEvents = look ? "auto" : ""; fr.tabIndex = look ? 0 : -1; }
   if (card.hidden === m) { (m ? card : fr).hidden = false; (m ? fr : card).hidden = true; if(!matchMedia("(prefers-reduced-motion:reduce)").matches&&!["calm","none"].includes(theme.motion)) (m ? card : fr).animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 180, easing: "ease-out" }); }
   { const pn = document.querySelector(".pvnote:not(#pvcap)"), ph = document.querySelector(".pvhead b"), pm = $("#pvmode"); if (pn) pn.hidden = m; if (ph) ph.textContent = m ? "Model status" : "Live preview"; if (pm) pm.hidden = m; }
   if (m) {
