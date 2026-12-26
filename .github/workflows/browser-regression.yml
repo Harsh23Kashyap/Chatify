@@ -18,6 +18,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   regression:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     name: Offline browser shard ${{ matrix.shard }} of 12
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -111,6 +112,7 @@ jobs:
       # Only the two explicit synthetic fixture failure captures are uploaded.
       # No caches, server logs, directory exports, keys, accounts or user data.
   syntax-and-package:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
