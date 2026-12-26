@@ -1077,7 +1077,12 @@ function stashDraft() {
 }
 function restoreDraft() {
   const value = drafts.get(S.chat) || "";
-  if ($("#q").value !== value) { $("#q").value = value; autosize(); rdy(); }
+  if ($("#q").value !== value) {
+    const q = $("#q");
+    q.value = value;
+    if (value) { q.setSelectionRange(0, 0); q.scrollTop = 0; }
+    autosize(); rdy();
+  }
 }
 async function openChat(id) {
   if (!(await confirmTemporaryExit())) return;
