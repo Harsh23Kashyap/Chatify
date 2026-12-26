@@ -11,6 +11,7 @@ class TempMoreActions(unittest.TestCase):
         self.assertIn("if (canCopy && savedTurn)", S)
         self.assertIn('if (savedTurn) meta.append(el("button", { "data-more": "1", "data-group": "transform"', S)
         self.assertIn('if (savedTurn) meta.append(el("button", { "data-more": "1", "data-group": "danger"', S)
+        self.assertIn('if (usable && savedTurn) for (const s of ["quick", "deep"])', S)
 
     def test_branch_temp_check_before_prompt(self):
         body = S.split("async function branchQuestion")[1].split("async function")[0]
@@ -33,7 +34,7 @@ class UndoScopeEscape(unittest.TestCase):
         self.assertNotIn("if(!action)timer=setTimeout", S)
 
     def test_scope_cleared_on_switches(self):
-        self.assertGreaterEqual(S.count("clearScopeAndSources();"), 3)
+        self.assertGreaterEqual(S.count("S.scope = null; if (S.sources) S.sources.clear();"), 3)
 
     def test_escape_closes_one_layer(self):
         # Sources/nav/menu handlers yield to menus above them and stop the

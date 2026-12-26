@@ -562,7 +562,7 @@ function turnView(t, prev) {
     meta.append(el("button", { "data-more": "1", "data-group": "export", class: "chip", onclick: () => download("/api/bibtex?turn=" + t.id, "references.bib") }, "BibTeX"));
     meta.append(el("button", {"data-more":"1","data-group":"export",class:"chip",onclick:()=>download("/api/answer-markdown?turn="+t.id,"answer.md")},"Markdown"));
     meta.append(el("button", { "data-more": "1", "data-group": "export", class: "chip", onclick: () => download("/api/pdf?turn=" + t.id, "answer.pdf") }, "PDF"));
-    if (usable) for (const s of ["quick", "deep"]) if (S.cfg.styles.includes(s)) meta.append(el("button", { "data-more": "1", "data-group": "transform", class: "chip", onclick: (e) => regen(t.id, s, e.currentTarget) }, s === "quick" ? "Shorter" : "Deeper"));
+    if (usable && savedTurn) for (const s of ["quick", "deep"]) if (S.cfg.styles.includes(s)) meta.append(el("button", { "data-more": "1", "data-group": "transform", class: "chip", onclick: (e) => regen(t.id, s, e.currentTarget) }, s === "quick" ? "Shorter" : "Deeper"));
   }
   if (answerProvenance) bub.append(answerProvenance);
   if (srcs) bub.append(srcs);
@@ -1096,10 +1096,6 @@ function restoreDraft() {
     autosize(); rdy();
   }
 }
-function clearScopeAndSources() {
-  S.scope = null; S.sources.clear(); scopeChip();
-  document.querySelectorAll(".pills .pill").forEach((p) => { p.style.opacity = 1; });
-}
 async function openChat(id) {
   if (!(await confirmTemporaryExit())) return;
   const fromSavedChat = !!S.chat && !S.temp;
@@ -1130,7 +1126,7 @@ async function openChat(id) {
   setTemp(false);
   S.gone = false;
   S.chat = id; S.newTopic = false;
-  clearScopeAndSources();
+  S.scope = null; if (S.sources) S.sources.clear(); if (typeof scopeChip === "function") scopeChip(); document.querySelectorAll?.(".pills .pill").forEach((p) => { p.style.opacity = 1; });
   S.turns = turns;
   try { S.ratings = await api("/api/ratings?chat=" + id); } catch (e) { S.ratings = {}; }
   S.topic = S.turns.length ? S.turns[S.turns.length - 1].topic : null;
@@ -1152,12 +1148,12 @@ async function openTopic(id, title) {
   setTemp(false);
   S.gone = false;
   S.topic = id; S.newTopic = false;
-  clearScopeAndSources();
+  S.scope = null; if (S.sources) S.sources.clear(); if (typeof scopeChip === "function") scopeChip(); document.querySelectorAll?.(".pills .pill").forEach((p) => { p.style.opacity = 1; });
   S.turns = turns;
   S.chat = S.turns.length ? S.turns[S.turns.length - 1].chat : null;
   $("#chatTitle").textContent = title || "Conversation"; document.title = $("#chatTitle").textContent + " - " + (S.cfg?.app?.title || "Chatify"); $("#app").classList.remove("menu-open"); resetSources(); drawThread(true); loadList(); $("#q").focus();
 }
-async function newChat() { if (!(await confirmTemporaryExit())) return; S.view = "chat"; setTemp(false); loadSuggestions(); S.gone = false; S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; clearScopeAndSources(); $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("menu-open"); resetSources(); drawThread(); loadList(); $("#q").focus(); }
+async function newChat() { if (!(await confirmTemporaryExit())) return; S.view = "chat"; setTemp(false); loadSuggestions(); S.gone = false; S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; S.scope = null; if (S.sources) S.sources.clear(); if (typeof scopeChip === "function") scopeChip(); document.querySelectorAll?.(".pills .pill").forEach((p) => { p.style.opacity = 1; }); $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("menu-open"); resetSources(); drawThread(); loadList(); $("#q").focus(); }
 
 let aborter = null;
 async function stream(body, onEvent) {
