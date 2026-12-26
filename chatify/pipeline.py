@@ -2230,7 +2230,7 @@ class Engine:
         except Exception:
             return False
 
-    def ask_stream(self, owner, chat, question, sources=None, style="standard", topic=None, new_topic=False, use_cache=True, temporary=False, temp_history=None, use_profile=False, scope=None, force_preview=False):
+    def ask_stream(self, owner, chat, question, sources=None, style="standard", topic=None, new_topic=False, use_cache=True, temporary=False, temp_history=None, use_profile=False, scope=None, force_preview=False, cancelled=None):
         """Yield ('meta', {...}), ('token', str)..., ('done', result). Same behaviour as ask()."""
         t0 = time.time()
         if question is not None and not isinstance(question, str):
@@ -2409,6 +2409,10 @@ class Engine:
                 model_status = "abstained"
                 answer = schema.no_evidence_message(self.cfg["prompt"]["no_evidence"], self._selected_sources(sources))
                 ledger = []
+                # The passages stay out of the answer, but they are what the
+                # sources do cover: related suggestions are built from them.
+                # Clearing evidence here used to make that path unreachable.
+                related_evidence = original_evidence
                 evidence = []
             elif not evidence and locals().get("buffered_answer"):
                 model_status = "invalid_answer"
@@ -2454,6 +2458,19 @@ class Engine:
             yield "token", "\n\n" + support_note
         app_note = schema.clean_answer_note(self.cfg["prompt"].get("answer_note"), self._selected_sources(sources))
         if evidence and not preview_only and app_note and app_note not in answer and "unsupported answer was withheld" not in (support_note or ""): answer += "\n\n" + app_note
+        yield "progress", {"stage": "followups", "label": "Finding related questions"}
+        # Related questions are worked out before saving so they can be saved
+        # with the turn and survive a reload. A failure here must not lose
+        # the answer, so it degrades to no suggestions.
+        fu_evidence = evidence or locals().get("related_evidence") or []
+        try:
+            fu = [] if locals().get("weather_contract_used") or not self._followups_allowed(answer, fu_evidence, locals().get("model_status"), blocked=bool(blocked), preview_only=preview_only) else self.followups(q, answer, fu_evidence, [t.get("question", "") for t in history[-6:]], owner, scope)
+        except Exception:
+            fu = []
+        # Stop means stop: a cancelled reply is not saved behind the reader.
+        if cancelled is not None and cancelled():
+            yield "error", "Stopped"
+            return
         yield "progress", {"stage": "history", "label": "Finishing temporary reply" if temporary else "Saving reply"}
         if temporary:
             tid = None
@@ -2465,12 +2482,17 @@ class Engine:
             tid = self.store.add_turn(chat, topic, q, standalone, answer, evidence, ledger, style, source_errors=errors, model_status="output_limit" if isinstance(locals().get("provider_error"), providers.OutputLimitReached) else locals().get("model_status"), withheld=withheld or None)
             if blocked: self.store.save_state(owner, "reply-kind-" + tid, "question_refused")
             if scope: self.store.save_state(owner, "scope-" + tid, scope)
-            if mem_on and not locals().get("weather_contract_used") and not scope and not permissions.restricted(self.cfg) and not isinstance(locals().get("provider_error"), providers.OutputLimitReached):
-                self._summarize(owner, topic, chat)
-            if self.store.chat(owner, chat)["title"] == "New chat":
-                self.store.rename_chat(owner, chat, _chat_title(q))
-        yield "progress", {"stage": "followups", "label": "Finding related questions"}
-        fu = [] if locals().get("weather_contract_used") or not self._followups_allowed(answer, evidence, locals().get("model_status"), blocked=bool(blocked), preview_only=preview_only) else self.followups(q, answer, evidence, [t.get("question", "") for t in history[-6:]], owner, scope)
+            if fu: self.store.save_state(owner, "followups-" + tid, fu)
+            # Housekeeping after the save must not fail the reply: the turn
+            # is already persisted, and an error here would invite a retry
+            # that duplicates it.
+            try:
+                if mem_on and not locals().get("weather_contract_used") and not scope and not permissions.restricted(self.cfg) and not isinstance(locals().get("provider_error"), providers.OutputLimitReached):
+                    self._summarize(owner, topic, chat)
+                if self.store.chat(owner, chat)["title"] == "New chat":
+                    self.store.rename_chat(owner, chat, _chat_title(q))
+            except Exception:
+                pass
         yield "done", {"seconds": round(time.time() - t0, 1), "model_status": locals().get("model_status", "ok"), "followups": fu, "id": tid, "chat": chat, "topic": topic, "question": q, "standalone": standalone, "answer": answer,
                        "evidence": evidence, "ledger": ledger, "style": style, "source_errors": errors, "response_kind": "question_refused" if blocked else ("source_preview" if preview_only else "answer"), "answer_verified": False, "withheld": withheld or None, "temporary": temporary, "scope": scope}
 
@@ -2591,6 +2613,7 @@ class Engine:
                     model_status = "abstained"
                     answer = schema.no_evidence_message(self.cfg["prompt"]["no_evidence"], self._selected_sources(sources))
                     ledger = []
+                    related_evidence = original_evidence
                     evidence = []
                 elif not evidence and locals().get("normal_generated_answer"):
                     model_status = "invalid_answer"
@@ -2622,17 +2645,26 @@ class Engine:
         if support_note: answer += "\n\n" + support_note
         app_note = schema.clean_answer_note(self.cfg["prompt"].get("answer_note"), self._selected_sources(sources))
         if evidence and not preview_only and app_note and app_note not in answer and "unsupported answer was withheld" not in (support_note or ""): answer += "\n\n" + app_note
+        fu_evidence = evidence or locals().get("related_evidence") or []
+        try:
+            fu = [] if locals().get("weather_contract_used") or not self._followups_allowed(answer, fu_evidence, locals().get("model_status"), blocked=bool(blocked), preview_only=preview_only) else self.followups(q, answer, fu_evidence, [t.get("question", "") for t in history[-6:]], owner, scope)
+        except Exception:
+            fu = []
         if not chat:
             chat = self.store.new_chat(owner)
         if not topic:
             topic = self.store.new_topic(owner, q[:80])
         tid = self.store.add_turn(chat, topic, q, standalone, answer, evidence, ledger, style, source_errors=errors, model_status="output_limit" if isinstance(locals().get("provider_error"), providers.OutputLimitReached) else locals().get("model_status"), withheld=withheld or None)
         if blocked: self.store.save_state(owner, "reply-kind-" + tid, "question_refused")
-        if mem_on and not locals().get("weather_contract_used") and not isinstance(locals().get("provider_error"), providers.OutputLimitReached):
-            self._summarize(owner, topic, chat)
-        if self.store.chat(owner, chat)["title"] == "New chat":
-            self.store.rename_chat(owner, chat, _chat_title(q))
-        return {"model_status": locals().get("model_status", "ok"), "id": tid, "chat": chat, "topic": topic, "question": q, "standalone": standalone, "answer": answer,
+        if fu: self.store.save_state(owner, "followups-" + tid, fu)
+        try:
+            if mem_on and not locals().get("weather_contract_used") and not isinstance(locals().get("provider_error"), providers.OutputLimitReached):
+                self._summarize(owner, topic, chat)
+            if self.store.chat(owner, chat)["title"] == "New chat":
+                self.store.rename_chat(owner, chat, _chat_title(q))
+        except Exception:
+            pass
+        return {"model_status": locals().get("model_status", "ok"), "followups": fu, "id": tid, "chat": chat, "topic": topic, "question": q, "standalone": standalone, "answer": answer,
                 "evidence": evidence, "ledger": ledger, "style": style, "source_errors": errors, "response_kind": "question_refused" if blocked else ("source_preview" if preview_only else "answer"), "answer_verified": False, "withheld": withheld or None}
 
     def similar(self, owner, question, limit=3, threshold=0.3):
