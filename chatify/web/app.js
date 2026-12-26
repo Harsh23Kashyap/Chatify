@@ -215,7 +215,13 @@ function chatGoneTarget() {
   const th = $("#thread");
   return th ? (th.querySelector(".wrap") || th) : null;
 }
-function markChatGone() {
+function markChatGone(chatId) {
+  // A "chat not found" reply belongs to the chat that was open when the request
+  // left. If the reader has since opened another chat or started a new one, the
+  // reply is about a chat that is no longer on screen, so drop it instead of
+  // marking the new chat gone. Without this, a slow reply lands after the click
+  // and a brand new chat opens with the gone note on it.
+  if (chatId !== undefined && chatId !== S.chat) return false;
   S.gone = true;
   const th = $("#thread"), target = chatGoneTarget();
   if (!th || !target) return;
@@ -224,6 +230,7 @@ function markChatGone() {
   // The saved list is server state too: showing rows that cannot open would just
   // be the same dead end one click later, so re-read it now.
   loadList();
+  return true;
 }
 function toast(msg, actionLabel, action) {
   document.querySelectorAll(".toast").forEach(x=>x.dismissNotice ? x.dismissNotice() : x.remove());
@@ -1174,6 +1181,7 @@ async function send() {
     return;
   }
   const q = $("#q").value.trim(); if (!q || S.busy) return;
+  const sentChat = S.chat; // the chat this question is against, for a late "not found"
   const status = $("#pipelineStatus"); status.hidden = true; status.dataset.state="working"; status.textContent = "Preparing your answer";
   resetSources();
   S.busy = true; clearTimeout(simTimer); $("#similar").replaceChildren(); sendIcon("stop", "Stop"); composerSwap(); $("#q").style.setProperty("min-block-size",$("#q").offsetHeight+"px","important"); $("#q").value = ""; autosize(); if (S.chat) drafts.delete(S.chat); S.lastQ = q;
@@ -1219,7 +1227,7 @@ async function send() {
     S.turns.push(result);
     if (S.turns.length === 1 && !S.temp) $("#chatTitle").textContent = chatTitleFrom(q);
   } else {
-    if (isChatGone(err)) { markChatGone(); if (!$("#q").value.trim()) { $("#q").value=q; autosize(); } toast("This chat is no longer available in this browser. Your question is still in the box.", "New chat", () => newChat()); }
+    if (isChatGone(err) && markChatGone(sentChat)) { if (!$("#q").value.trim()) { $("#q").value=q; autosize(); } toast("This chat is no longer available in this browser. Your question is still in the box.", "New chat", () => newChat()); }
     else if (/disabled for this public preview|verified spending limit|daily limit reached|over the daily|question limit for today/i.test(err || "")) {
       // A limit is not the reader's mistake and it does not pass: keep it on screen
       // instead of a toast that fades. A first question in a fresh chat otherwise
@@ -1537,8 +1545,9 @@ async function init() {
     if (S.temp && S.turns.length) return toast("Temporary chats are not saved, so there is no export. Copy the answer instead.");
     if (!S.chat || !S.turns.length) return toast("Nothing to export yet");
     const headers = S.token ? { Authorization: "Bearer " + S.token } : {};
-    let r; try { r = await fetch("/api/export?chat=" + S.chat, { headers }); } catch (_) { return toast("Could not reach the app, so nothing was exported."); }
-    if (r.status === 404) { markChatGone(); return toast("This chat is no longer on the server, so there is nothing to export.", "New chat", () => newChat()); }
+    const exportedChat = S.chat;
+    let r; try { r = await fetch("/api/export?chat=" + exportedChat, { headers }); } catch (_) { return toast("Could not reach the app, so nothing was exported."); }
+    if (r.status === 404) { if (!markChatGone(exportedChat)) return; return toast("This chat is no longer on the server, so there is nothing to export.", "New chat", () => newChat()); }
     if (!r.ok) { const failure = await r.json().catch(() => ({})); return toast(typeof failure.error === "string" ? failure.error : "Download failed"); }
     const a = el("a", { href: URL.createObjectURL(await r.blob()), download: "chat.md" }); a.click();
   });
