@@ -174,6 +174,7 @@ def chat_markdown(title, turns, sources=None):
 
 def _answer_pdf_line(line):
     """Small presentation-only Markdown subset; code/unmatched syntax stays literal."""
+    if re.search(r'`[^`]*\*[^`]*`',line):return 'body',line
     line=re.sub(r'`([^`]+)`',r'\1',line)
     heading=re.fullmatch(r'#{1,6} +(.+?) *',line)
     if heading:return 'answer_heading',heading.group(1)

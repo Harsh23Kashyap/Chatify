@@ -1,5 +1,5 @@
 import pathlib, unittest
-from chatify.connectors.local_files import document_date
+from chatify.connectors.local_files import document_date, document_attribution
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 class BriefGaps(unittest.TestCase):
  def test_facts_current_as_of(self):
@@ -23,3 +23,11 @@ class BriefB11C6(unittest.TestCase):
   from chatify.exports import _answer_pdf_line
   self.assertEqual(_answer_pdf_line("Use `code`"),('body','Use code'))
   srv=(ROOT/"chatify/server.py").read_text();self.assertNotIn('filename="answer.pdf"',srv)
+
+class Brief117Ci(unittest.TestCase):
+ def test_literal_code_not_rewritten(self):
+  from chatify.exports import _answer_pdf_line
+  self.assertEqual(_answer_pdf_line("`**literal**`"),("body","`**literal**`"))
+ def test_fetched_date_keeps_human_format(self):
+  raw="# Mars\n\nSource: Wikipedia, https://en.wikipedia.org/wiki/Mars\nFetched 21 Oct 2026.\n\nBody."
+  self.assertEqual(document_attribution(raw)[2],"21 Oct 2026")

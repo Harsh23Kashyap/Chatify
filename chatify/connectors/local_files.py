@@ -246,7 +246,8 @@ def document_attribution(raw):
             continue
         m = re.match(r"fetched\s*:?\s*(.+?)\s*$", s, re.I)
         if m and not retrieved:
-            retrieved = _norm_date(m.group(1)) or m.group(1).strip().rstrip(".")
+            raw_date = m.group(1).strip().rstrip(".")
+            retrieved = raw_date if re.match(r"\d{1,2}\s+[A-Za-z]+\s+\d{4}$", raw_date) else (_norm_date(raw_date) or raw_date)
     return attribution, url, retrieved
 
 
