@@ -969,6 +969,9 @@ html.reading-width-selected:not(.preview) body .composer>:is(.box,.cmeta,.pills,
 
 .rename-dialog label{display:block;margin:12px 0 8px;font-weight:600}.rename-dialog input{width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink);font:inherit}.rename-dialog button{min-height:44px}.rename-dialog .rename-error{margin-top:12px}.rename-dialog button[type=submit]{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
 /* R2/R6 deep-pass: hidden guard for swapped composer actions, fenced code blocks with copy */
+/* A draft must never be clipped for a frame: let the engine size the box from
+   its own content where it can, capped at the same 140px the script used. */
+.composer #q{field-sizing:content;max-height:140px}
 #send[hidden],#mic[hidden]{display:none}
 .codeblock-wrap{position:relative;margin:6px 0}
 pre.codeblock{margin:0;padding:12px 14px;background:rgba(0,0,0,.045);border:1px solid var(--line);border-radius:calc(10px*var(--rs,1));overflow-x:auto;font-size:.92em;line-height:1.5}
