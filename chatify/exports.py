@@ -129,7 +129,7 @@ class _AnswerPDF(FPDF if FPDF is not None else object):
     def footer(self):
         self.set_draw_color(217,224,214);self.set_line_width(0.5);self.line(50,783,545,783)
         self.set_font('noto','',8);self.set_text_color(99,115,107)
-        self.set_xy(50,786);self.multi_cell(495,10,(self._footer_note+' | ' if self._footer_note else '')+'%s | %d / {nb}'%(self._doc_title[:60],self.page_no()))
+        self.set_auto_page_break(False);self.set_xy(50,786);self.multi_cell(495,10,(self._footer_note+' | ' if self._footer_note else '')+'%s | %d / {nb}'%(self._doc_title[:60],self.page_no()));self.set_auto_page_break(True,82)
 
 def _evidence_key(e):
     """Two passages from the same file share this key; different files do not."""
@@ -222,7 +222,7 @@ def pdf_bytes(title, turn, accent="#173f35", tagline="", sources=None):
     # (style, size, block line pitch, color) - mirrors the former hand-rolled
     # layout: same paper, margins, pitch and palette, now real Unicode fonts.
     ink=(23,36,31);mut=(99,115,107)
-    styles={'url':('','9',14,(155,56,33)),'label':('B',8,36,rgb),'title':('B',30,38,rgb),'heading':('B',20,30,rgb),'question':('B',16,24,ink),'body':('',11,17,ink),'answer_heading':('B',12,20,ink),'source':('B',10,17,rgb),'muted':('',9,14,mut)}
+    styles={'url':('',9,14,(155,56,33)),'label':('B',8,36,rgb),'title':('B',30,38,rgb),'heading':('B',20,30,rgb),'question':('B',16,24,ink),'body':('',11,17,ink),'answer_heading':('B',12,20,ink),'source':('B',10,17,rgb),'muted':('',9,14,mut)}
     pdf=_AnswerPDF(str(title)[:120],rgb,answer_note(turn))
     pdf.add_page()
     for bi,(kind,text) in enumerate(blocks):

@@ -19,7 +19,7 @@ class BriefB11C6(unittest.TestCase):
   self.assertIn('/designsystem.css',s);self.assertIn('header class="site"',s);self.assertNotIn('#b34329',s)
  def test_pdf_caveat_footer_and_links(self):
   s=(ROOT/"chatify/exports.py").read_text()
-  self.assertIn("answer_note(turn))",s);self.assertIn("kind=='url'",s)
+  self.assertIn("answer_note(turn))",s);self.assertIn("kind=='url'",s);self.assertIn("'url':('',9,14",s);self.assertNotIn("'url':('','9'",s)
   from chatify.exports import _answer_pdf_line
   self.assertEqual(_answer_pdf_line("Use `code`"),('body','Use code'))
   srv=(ROOT/"chatify/server.py").read_text();self.assertNotIn('filename="answer.pdf"',srv)
