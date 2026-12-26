@@ -163,6 +163,7 @@
   "completion_boundaries_browser.cjs": "generic",
   "composer_focus_motion_audit_browser.cjs": "generic",
   "composer_footer_text_flow_browser.cjs": "generic",
+  "composer_long_draft_no_clip_browser.cjs": "generic",
   "composer_multiline_caret_motion_audit_browser.cjs": "generic",
   "config_actions_browser.cjs": "generic",
   "config_alignment_browser.cjs": "generic",
