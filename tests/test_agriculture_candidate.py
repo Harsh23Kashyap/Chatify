@@ -16,7 +16,11 @@ class AgricultureCandidate(unittest.TestCase):
    self.assertIn(text,fallback)
  def test_only_qualified_sources_configured(self):
   self.assertEqual([s['type'] for s in self.cfg['sources']],['local_files'])
-  self.assertNotIn('agriculturechat',(ROOT/'apps/gallery.yaml').read_text())
+  # Published in the public gallery as its own card; the entry, not the app, is what
+  # this contract now pins.
+  gallery=(ROOT/'apps/gallery.yaml').read_text()
+  self.assertIn('agriculturechat',gallery)
+  self.assertIn('Agriculture Chat',gallery)
  def test_all_snapshots_attributed_scoped_and_dated(self):
   docs=list((self.path/'docs').glob('*.md'));self.assertEqual(len(docs),3)
   for p in docs:
