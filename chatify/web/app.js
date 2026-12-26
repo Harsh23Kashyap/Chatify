@@ -820,9 +820,9 @@ async function scopeDialog() {
   dialog.append(el("header",{class:"reading-head"},el("h2",{text:"Choose source scope"})));
   const options=el("div",{class:"scope-options"});
   for (const row of rows) {
-   const choose=(document)=>{S.scope={source:row.source,...(document?{document}:{})};scopeChip();dialog.close()};
+   const choose=(doc)=>{S.scope={source:row.source,...(doc?{document:doc.name||doc,...(doc.id?{id:doc.id}:{})}:{})};scopeChip();dialog.close()};
    options.append(el("button",{class:"chip",onclick:()=>choose()},"Collection: "+row.label));
-   row.documents.forEach(doc=>options.append(el("button",{class:"chip",onclick:()=>choose(doc)},doc+(row.details&&row.details[doc]?" \u00b7 "+row.details[doc]:""))));
+   row.documents.forEach(doc=>{const name=doc.name||doc,key=doc.id||doc;options.append(el("button",{class:"chip",onclick:()=>choose(doc)},name+(row.details&&row.details[key]?" \u00b7 "+row.details[key]:"")))});
   }
   if (rows.some(row=>row.source==="uploads")) options.append(el("p",{class:"scope-note",text:"My uploads are ready to search. Pick the collection or one document to search only that, or Done to search everything including uploads."}));
   if (!rows.length) options.append(el("p",{class:"scope-empty",role:"status",text:"No configured sources"}));
@@ -1296,7 +1296,7 @@ async function uploadDialog() {
  const refreshAdded=async()=>{addedList.replaceChildren();let rows=[];try{rows=await api('/api/uploads')}catch(e){addedList.append(el('p',{class:'mut',text:'Could not load added sources: '+e.message}));return}
   if(!rows.length){addedList.append(el('p',{class:'mut',text:'No files added yet.'}));return}
   for(const u of rows){const row=el('div',{class:'source-upload-row','data-state':'added'}),state=el('span',{class:'source-upload-state',text:u.chars+' text characters'});
-   const rm=el('button',{class:'btn-out',type:'button',text:'Remove','aria-label':'Remove '+u.name,onclick:async()=>{rm.disabled=true;try{const gone=await api('/api/remove-upload',{id:u.id});if(S.scope&&S.scope.source==='uploads'&&S.scope.document===u.name){S.scope=null;scopeChip()}await refreshAdded();toast(gone&&gone.removed===false?'That file was already removed. The list is up to date.':'Removed '+u.name)}catch(e){rm.disabled=false;toast('Could not remove: '+e.message)}}});
+   const rm=el('button',{class:'btn-out',type:'button',text:'Remove','aria-label':'Remove '+u.name,onclick:async()=>{rm.disabled=true;try{const gone=await api('/api/remove-upload',{id:u.id});if(S.scope&&S.scope.source==='uploads'&&(S.scope.id?S.scope.id===u.id:S.scope.document===u.name)){S.scope=null;scopeChip()}await refreshAdded();toast(gone&&gone.removed===false?'That file was already removed. The list is up to date.':'Removed '+u.name)}catch(e){rm.disabled=false;toast('Could not remove: '+e.message)}}});
    row.append(el('b',{text:u.name}),state,rm);addedList.append(row)}};
  refreshAdded();
  const addedGroup=el('section',{class:'source-entry-group'},el('h3',{text:'Added files'}),el('p',{class:'mut',text:'Remove a file to stop it being searchable.'}),addedList);

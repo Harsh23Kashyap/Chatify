@@ -164,8 +164,11 @@ class PublicIdentityHttp(unittest.TestCase):
         rows = json.loads(self.call('/api/scopes', cookie=cookie)[1])
         uploads = [r for r in rows if r['source'] == 'uploads']
         self.assertEqual(len(uploads), 1)
-        self.assertEqual(uploads[0]['documents'], ['chat.md'])
-        self.assertIn('ready to search', uploads[0]['details']['chat.md'])
+        # Uploads now carry an id so two files with the same name stay distinct;
+        # the chooser lists each as {id, name}.
+        self.assertEqual([d['name'] for d in uploads[0]['documents']], ['chat.md'])
+        doc_id = uploads[0]['documents'][0]['id']
+        self.assertIn('ready to search', uploads[0]['details'][doc_id])
         # Another visitor sees no uploads row.
         rows_b = json.loads(self.call('/api/scopes', cookie='b' * 32)[1])
         self.assertEqual([r for r in rows_b if r['source'] == 'uploads'], [])
