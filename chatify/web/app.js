@@ -1836,6 +1836,8 @@ function previewMode() {
   for (const id of ["q", "send", "menu", "sideClose", "jump"]) { const n = document.getElementById(id); if (n) { n.disabled = false; n.tabIndex = 0; } }
   $("#q").placeholder = TV("txt_placeholder") || "Ask a sample question";
   $("#q").value="";
+  // The empty draft hides the send button, so the icons sample could never show it.
+  { const s = $("#send"); if (s) { s.hidden = false; s.classList.remove("idle"); } }
   document.documentElement.classList.add("preview");
   S.turns = [{ id: "p1", chat: "p", question: "How will answers look in this app?", answer: "This is a sample answer with a source citation [1].\n\nAdjust the appearance on the left to see it here. This preview does not contact your model or sources.", evidence: [{ n: 1, title: "Sample source for visual preview", text: "Preview sample only, not a retrieved document." }], ledger: [], seconds: 0 }];
   S.chat = "p"; drawThread(); pvBottom(); $("#chatTitle").textContent = "Sample conversation";
