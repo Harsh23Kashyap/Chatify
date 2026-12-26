@@ -31,6 +31,13 @@ class GalleryConfig(unittest.TestCase):
         self.assertTrue(gallery.is_gallery(os.path.join(ROOT, "apps", "gallery.yaml")))
         self.assertFalse(gallery.is_gallery(os.path.join(ROOT, "apps", "minimal", "app.yaml")))
 
+    def test_agriculture_chat_is_in_the_gallery(self):
+        from chatify import gallery
+        g = gallery.load(os.path.join(ROOT, "apps", "gallery.yaml"))
+        agri = next((a for a in g["apps"] if a["slug"] == "agriculturechat"), None)
+        self.assertIsNotNone(agri, "Agriculture Chat is listed in the public gallery")
+        self.assertEqual(agri["title"], "Agriculture Chat")
+        self.assertIn("Agriculture", agri["tags"])
     def test_card_copy_override_keeps_app_identity(self):
         from chatify import gallery
         g = gallery.load(os.path.join(ROOT, "apps", "gallery.yaml"))

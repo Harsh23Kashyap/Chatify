@@ -641,17 +641,27 @@ class Engine:
 
     def validate_scope(self, scope, owner=None):
         if not scope: return None
-        if not isinstance(scope, dict) or set(scope) - {"source", "document"}:
+        if not isinstance(scope, dict) or set(scope) - {"source", "document", "id"}:
             raise ValueError("Scope needs a source and optional local document")
         sid = scope.get("source"); doc = scope.get("document")
         if sid == "uploads":
             # The owner's own uploads are not a configured connector: they live in
             # the owner store, so scope is validated against that store instead.
             if not permissions.allowed(self.cfg,owner,sid,doc): raise ValueError("Source scope unavailable")
-            names = {r["name"] for r in self.store.uploads(owner)} if owner else set()
+            rows = self.store.uploads(owner) if owner else []
+            names = {r["name"] for r in rows}
             if doc and (not isinstance(doc,str) or len(doc) > 400 or doc not in names):
                 raise ValueError("Scoped document no longer exists")
-            return {"source": sid, **({"document": doc} if doc else {})}
+            # Same name, different files: the upload id picks the exact copy.
+            # It must belong to this owner and match the named document.
+            uid = scope.get("id")
+            if uid:
+                row = next((r for r in rows if r["id"] == uid), None)
+                if row is None or (doc and row["name"] != doc):
+                    raise ValueError("Scoped document no longer exists")
+                doc = row["name"]
+            return {"source": sid, **({"document": doc} if doc else {}), **({"id": uid} if uid else {})}
+        if scope.get("id"): raise ValueError("Scope needs a source and optional local document")
         if sid not in self.connectors or not permissions.allowed(self.cfg,owner,sid,doc): raise ValueError("Source scope unavailable")
         if doc:
             conn = self.connectors[sid]
@@ -852,15 +862,16 @@ class Engine:
         return [question]
 
     # (2)+(3) retrieval
-    def _uploads_evidence(self, owner, question, k=None, document=None):
+    def _uploads_evidence(self, owner, question, k=None, document=None, document_id=None):
         """Search the owner's uploaded text with the same BM25 used for local files."""
         rows = self.store.uploads(owner) if owner else []
-        if document: rows = [r for r in rows if r["name"] == document]
-        # Adding the same file twice stores two rows with the same name. One document
-        # is one source, so keep only the newest row per name instead of returning
-        # the same passage once per copy.
+        if document_id: rows = [r for r in rows if r["id"] == document_id]
+        elif document: rows = [r for r in rows if r["name"] == document]
+        # Adding the same file twice stores two identical rows: keep only the
+        # newest identical copy so one document is cited once. Same name with
+        # different text is a different document and stays searchable.
         latest = {}
-        for r in rows: latest[r["name"]] = r
+        for r in rows: latest[(r["name"], r["text"])] = r
         rows = list(latest.values())
         if not rows:
             return []
@@ -972,7 +983,7 @@ class Engine:
         extra = []
         if include_uploads and permissions.allowed(self.cfg, owner, "uploads", (scope or {}).get("document") if upload_scope else None) and (
                 upload_scope or (not scope and (source_ids is None or "uploads" in source_ids))):
-            extra = self._uploads_evidence(owner, question, k, document=(scope or {}).get("document") if upload_scope else None)
+            extra = self._uploads_evidence(owner, question, k, document=(scope or {}).get("document") if upload_scope else None, document_id=(scope or {}).get("id") if upload_scope else None)
         key = (json.dumps(self.cfg["sources"],sort_keys=True),json.dumps(scope, sort_keys=True), question.lower().strip(), k, tuple(sorted(ids)), owner if extra or permissions.restricted(self.cfg) else None, len(extra), include_uploads,
                tuple((sid, getattr(self.connectors[sid], "revision", "")) for sid in sorted(ids)))
         if key in self._cache and not refresh_errors:
@@ -2758,7 +2769,7 @@ class Engine:
         sid = (scope or {}).get("source")
         if sid == "uploads":
             try:
-                return bool(self._uploads_evidence(owner, candidate, 3, document=(scope or {}).get("document")))
+                return bool(self._uploads_evidence(owner, candidate, 3, document=(scope or {}).get("document"), document_id=(scope or {}).get("id")))
             except (ValueError, OSError):
                 return False
         connectors = getattr(self, "connectors", {}) or {}

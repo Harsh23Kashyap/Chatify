@@ -473,11 +473,15 @@ def make_handler(cfg, engine):
                 if uploads and permissions.allowed(cfg, o, "uploads"):
                     # Uploaded text is searched as its own source, so it has to appear in
                     # the chooser or a visitor cannot scope to the document they added.
+                    # Documents carry their upload id: two files can share a
+                    # name, and the chooser must offer each exact copy.
                     details = {}
+                    documents = []
                     for u in uploads:
-                        details[u["name"]] = "%s text characters, ready to search" % format(len(u["text"]), ",")
+                        details[u["id"]] = "%s text characters, ready to search" % format(len(u["text"]), ",")
+                        documents.append({"id": u["id"], "name": u["name"]})
                     rows.append({"source": "uploads", "label": "My uploads",
-                                 "documents": list(details), "details": details})
+                                 "documents": documents, "details": details})
                 return self._send(200, rows)
             if path == "/api/suggestions" and method == "POST":
                 from .suggestions import starters, recent
