@@ -1570,12 +1570,18 @@ async function init() {
   historyTabs.forEach((b, index) => { b.addEventListener("click", () => { historyTabs.forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", String(x === b)); x.tabIndex = x === b ? 0 : -1; }); $("#list").setAttribute("aria-labelledby", b.id); S.tab = b.dataset.tab; const searchLabel = S.tab === "topics" ? "Search topics" : "Search chats"; $("#search").placeholder = searchLabel; $("#search").setAttribute("aria-label", searchLabel); loadList(); }); b.addEventListener("keydown", e => { let next; if(e.key === "ArrowRight") next=(index+1)%historyTabs.length; else if(e.key === "ArrowLeft") next=(index+historyTabs.length-1)%historyTabs.length; else if(e.key === "Home") next=0; else if(e.key === "End") next=historyTabs.length-1; else return; e.preventDefault(); historyTabs[next].focus(); historyTabs[next].click(); }); });
   document.addEventListener("keydown", (e) => {
     if ($("#app").classList.contains("src")) {
-      if (e.key === "Escape" && !document.querySelector('.more[open],.history-menu,.acct-menu:not([hidden])') && $("#toolsMenu")?.hidden !== false) { e.preventDefault(); e.stopImmediatePropagation(); closeSources(); return; }
+      if (e.key === "Escape" && !document.querySelector('dialog[open],.more[open],.history-menu,.acct-menu:not([hidden])') && $("#toolsMenu")?.hidden !== false) { e.preventDefault(); e.stopImmediatePropagation(); closeSources(); return; }
       if (e.key === "Tab" && $("#sources").getAttribute("aria-modal") === "true") {
         const controls = [...$("#sources").querySelectorAll("button,a[href]")].filter(n=>n.getClientRects().length), first=controls[0], last=controls.at(-1);
         if((e.shiftKey&&document.activeElement===first)||(!e.shiftKey&&document.activeElement===last)){e.preventDefault();(e.shiftKey?last:first)?.focus()}
       }
-    } else if (e.key === "Escape" && !document.querySelector('.more[open],.history-menu,.acct-menu:not([hidden])') && $("#toolsMenu")?.hidden !== false && !document.body.classList.contains("nav-open")) { e.preventDefault(); e.stopImmediatePropagation(); $("#app").classList.remove("menu-open"); }
+    } else if (e.key === "Escape" && !document.querySelector('dialog[open],.more[open],.history-menu,.acct-menu:not([hidden])') && $("#toolsMenu")?.hidden !== false && !document.body.classList.contains("nav-open")) {
+      // Only claim Escape when there is something of ours to close. A native
+      // <dialog> cancels its own Escape via the keydown default action, so an
+      // unconditional preventDefault here leaves every modal open forever.
+      if (!$("#app").classList.contains("menu-open")) return;
+      e.preventDefault(); e.stopImmediatePropagation(); $("#app").classList.remove("menu-open");
+    }
   });
   matchMedia("(max-width:860px)").addEventListener("change",()=>sourceModal($("#app").classList.contains("src")));
   const th = $("#thread"), jump = $("#jump");
