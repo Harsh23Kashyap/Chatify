@@ -30,7 +30,7 @@ const LATEX_SYMBOLS = {
 const LATEX_NAMES = Object.keys(LATEX_SYMBOLS).sort((a, b) => b.length - a.length);
 const LATEX_KNOWN = new RegExp("\\\\(" + LATEX_NAMES.join("|") + ")(?![A-Za-z])", "g");
 function plainText(t) {
-  t = String(t || "");
+  t = String(t || "").split("\n").filter((line) => !/^[A-Z_]+_FACTS_JSON:/.test(line.trim())).join("\n");
   t = t.replace(/\$\$([^$]+)\$\$/g, (m, c) => " " + c.trim() + " ");
   t = t.replace(/\$([^$\n]+)\$/g, (m, c) => c);
   // Bare legacy font switches carry no content: drop them ("M_{\rm UV}" ->
@@ -1502,14 +1502,21 @@ async function init() {
       }});content.append(preview);(Object.values(inputs)[0]||preview).focus();
      };form();
     }},tool.label));
-    if(!catalog.length)content.append(el('p',{class:'action-empty',role:'status',text:'No actions enabled.'}));
+    if(!catalog.length){
+      // A dead end that only said "No actions enabled" told the reader nothing: what an
+      // action is, or why this app has none (19 Dec review, Chat Actions).
+      content.append(el('h3',{text:'No actions are enabled in this app.'}),
+        el('p',{class:'action-empty',role:'status',text:'Actions let a question save or show a note inside this app. An app switches them on in its configuration; until then there is nothing to review here.'}),
+        el('p',{class:'h',text:S.cfg?.configuration_readonly?'This copy is read-only, so actions cannot be switched on here. Run your own copy to add them.':'This app\'s configuration lists which actions it allows. Nothing here can change your files until an action is enabled and you confirm it.'}));
+    }
     dialog.append(el('footer',{},el('button',{class:'chip',onclick:()=>dialog.close()},'Close')));dialog.addEventListener('close',()=>{dialog.remove();focusBack($('#actionsBtn'),$('#toolsActions'),$('#toolsToggle'),$('#q'))});document.body.append(dialog);dialog.showModal();
-   }catch(err){setToolState('actions',{error:'Could not load actions: '+err.message+'. Try Actions again.'})}finally{setToolState('actions',{busy:false,label:''});trigger.textContent=original;trigger.style.minWidth=originalMinWidth;if(altTrigger){altTrigger.dataset.running='false';altTrigger.removeAttribute('aria-busy');altTrigger.textContent=altOriginal}}
+   }catch(err){setToolState('actions',{error:'Could not load actions: '+err.message+'. Try Actions again.'})}finally{setToolState('actions',{busy:false,label:''});trigger.textContent=original;trigger.style.minWidth=originalMinWidth;}
   };
   composerHint();
   $("#q").addEventListener("input", autosize);
   $("#q").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
   $("#exportChat").addEventListener("click", async () => {
+    if (S.temp && S.turns.length) return toast("Temporary chats are not saved, so there is no export. Copy the answer instead.");
     if (!S.chat || !S.turns.length) return toast("Nothing to export yet");
     const headers = S.token ? { Authorization: "Bearer " + S.token } : {};
     let r; try { r = await fetch("/api/export?chat=" + S.chat, { headers }); } catch (_) { return toast("Could not reach the app, so nothing was exported."); }
