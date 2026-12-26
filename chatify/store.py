@@ -262,6 +262,8 @@ class Store:
     # turns: delete / restore
     def delete_turn(self, owner, turn):
         t = self.turn(owner, turn)
+        if str(t["style"]).startswith("deleted:"):
+            return
         self.delete_state(owner, "memory-" + t["chat"])
         self.q("UPDATE turns SET style=? WHERE id=?", ("deleted:" + t["style"], turn), write=True)
 

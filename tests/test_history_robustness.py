@@ -229,3 +229,8 @@ class RegenerateOnceFailure(unittest.TestCase):
         self.assertEqual(_regenerate_once(("o", "t", "quick"), lambda: {"id": "v"}), {"id": "v"})
         # And a success inside the window is still single-flight.
         self.assertEqual(_regenerate_once(("o", "t", "quick"), boom), {"id": "v"})
+class DoubleDeleteTurn(unittest.TestCase):
+    def test_double_delete_restore_once_visible(self):
+        s=Store(':memory:');c=s.new_chat('a','t');tid=s.add_turn(c,None,'q','q','a',[],[],'standard')
+        s.delete_turn('a',tid);s.delete_turn('a',tid);s.restore_turn('a',tid)
+        self.assertEqual(len(s.turns('a',c)),1)

@@ -1,5 +1,5 @@
 """Offline browser regression orchestration. Assertions remain in original tests."""
-import argparse, contextlib, itertools, json, os, pathlib, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.request
+import argparse, contextlib, hashlib, itertools, json, os, pathlib, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.request
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MANIFEST = pathlib.Path(__file__).with_name('browser_manifest.json')
 
@@ -125,11 +125,22 @@ def run_case(name, kind, variant, args, extra, output):
         print(logpath.read_text(),flush=True)
     return status
 
+SHARD_SALT = 'chatify-shard-26:'
+
+def shard_of(name,shards):
+    # Stable for a given name: adding or removing another case never moves this one.
+    # The salt keeps the shards within a few cases of each other; change it only
+    # with the spread check in tests/test_ci_browser_suite.py in view.
+    return int(hashlib.sha1((SHARD_SALT+name).encode('utf-8')).hexdigest(),16)%shards
+
 def main():
     p=argparse.ArgumentParser();p.add_argument('--shard',type=int,default=0);p.add_argument('--shards',type=int,default=12);p.add_argument('--list',action='store_true');p.add_argument('--case');a=p.parse_args()
     if not 0<=a.shard<a.shards:p.error('invalid shard')
     manifest=load_manifest();cases=sorted(manifest['cases'])
-    selected=[n for i,n in enumerate(cases) if i%a.shards==a.shard] if not a.case else [a.case]
+    # Shard membership comes from the case name, not its position in the sorted list:
+    # a new contract used to shift every later case into the next shard, so one added
+    # case re-ran forty others and moved unrelated reds around the matrix.
+    selected=[n for n in cases if shard_of(n,a.shards)==a.shard] if not a.case else [a.case]
     if a.list:print(json.dumps({'total_scripts':len(cases),'selected':selected,'excluded':manifest['excluded']},indent=2));return
     output=pathlib.Path(tempfile.mkdtemp(prefix='chatify-ci-logs-'));pathlib.Path('/downloads').mkdir(exist_ok=True)
     rows=[]

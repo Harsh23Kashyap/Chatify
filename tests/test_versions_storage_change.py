@@ -37,3 +37,11 @@ def test_restore_route_reads_restored_not_running_asset_folder():
     section=source.split("if path == '/api/settings/versions/restore'")[1].split("if path in (")[0]
     assert "folder=(Path(clean['_dir'])/clean['storage']['path']).parent" in section
     assert "folder=(Path(cfg.get('_dir','.'))/cfg['storage']['path']).parent" not in section
+
+def test_snapshot_includes_budget_file(tmp_path):
+    cfg=copy.deepcopy(schema.DEFAULTS);cfg.update(_dir=str(tmp_path),_path=str(tmp_path/'app.yaml'))
+    cfg['storage']['path']='chat.db'
+    (tmp_path/'app.yaml').write_text(yaml.safe_dump({k:v for k,v in cfg.items() if not k.startswith('_')}))
+    (tmp_path/'budget.json').write_text('{"daily_questions": 7}')
+    vid=versions.record(cfg,'Budget')['version']['id']
+    assert json.loads((tmp_path/'versions'/vid/'budget.json').read_text())['daily_questions']==7

@@ -112,7 +112,13 @@ async function codePanel(host) {
   host.replaceChildren(el("div",{class:"head"},el("div",{},el("b",{text:"Sources and search keys"}),el("small",{text:"Your documents work without extra keys."}))),
     el("p",{class:"h",text:"Turn a service on, then add its key here. Missing keys pause that service, not your other sources. Keys are saved privately on this server."}));
   const webToggle=el("input",{type:"checkbox","aria-label":"Add live web results"});webToggle.checked=webOn;guardToggle(webToggle);
-  webToggle.addEventListener("change",async()=>{if(togglePending(webToggle))return;const before=webOn;webOn=webToggle.checked;if(!selected.size){notice.textContent="Choose a service below first.";webOn=false;webToggle.checked=false;return}lockToggle(webToggle);try{await persistWeb();notice.textContent="Live web setting saved. Service connections have not been tested."}catch(e){webOn=before;webToggle.checked=before;notice.textContent=e.message}finally{unlockToggle(webToggle)}});
+  webToggle.addEventListener("change",async()=>{if(togglePending(webToggle))return;const before=webOn;webOn=webToggle.checked;if(!selected.size){notice.textContent="Choose a service below first.";webOn=false;webToggle.checked=false;return}lockToggle(webToggle);try{await persistWeb();
+    // Turning the setting on does not turn a service on: without a key the service stays
+    // paused, so the saved notice has to name that prerequisite (19 Dec review, Birdwatching).
+    const keyless=[...selected].filter(id=>!keyStatus[id]);
+    notice.textContent=webOn&&keyless.length
+      ? "Live web setting saved. "+(keyless.length===1?"The selected service has":"The selected services have")+" no API key yet, so "+(keyless.length===1?"it stays":"they stay")+" paused and answers will not use "+(keyless.length===1?"it":"them")+" until you save the key."
+      : "Live web setting saved. Service connections have not been tested.";}catch(e){webOn=before;webToggle.checked=before;notice.textContent=e.message}finally{unlockToggle(webToggle)}});
   host.append(el("label",{class:"check sw"},webToggle," Add live web results to answers"),notice,el("h3",{text:"Web search"}));
   function service(id,name,library,keyfree,url){
     const set=library?libraries:selected;
