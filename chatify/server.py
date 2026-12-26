@@ -999,6 +999,11 @@ def make_handler(cfg, engine):
             if path == "/api/stats":
                 return self._send(200, store.stats(o))
             if path == "/api/import" and method == "POST":
+                # 8 Nov containment: import is off on the shared demo. A visitor may ask
+                # questions and build their own app, but may not write chats into the
+                # shared app's store (7 Nov audit found this path open).
+                if not can_edit(self):
+                    raise PermissionError("Only the app owner can import chats into this app.")
                 n = store.import_chats(o, b.get("chats", []))
                 return self._send(200, {"imported": n})
             if path == "/api/export":
@@ -1065,6 +1070,10 @@ def make_handler(cfg, engine):
                 # feedback produced a duplicate question and answer minutes later).
                 r = _regenerate_once((o, t["id"], style), lambda: next(
                     data for kind, data in engine.ask_stream(o, t["chat"], t["question"], None, style, t["topic"], False, False, scope=saved_scope) if kind == "done"))
+                # Remember which answer this variant rewrites so loads can
+                # place it under that answer, not at the thread end.
+                try: store.save_state(o, "variant-of-" + r["id"], t["id"])
+                except Exception: pass
                 return self._send(200, r)
             if path == "/api/branch" and method == "POST":
                 target=store.turn(o,str(b.get("turn") or ""))
@@ -1625,20 +1634,29 @@ def _regenerate_once(key, build):
         entry = _REGENERATE.get(key)
         if entry is not None and not entry["done"].is_set():
             mine = False
-        elif entry is not None and time.time() - entry["at"] < REGENERATE_WINDOW:
+        elif entry is not None and entry.get("error") is None and time.time() - entry["at"] < REGENERATE_WINDOW:
             return entry["result"]
         else:
-            entry = {"done": threading.Event(), "result": None, "at": time.time()}
+            entry = {"done": threading.Event(), "result": None, "error": None, "at": time.time()}
             _REGENERATE[key] = entry
             mine = True
     if not mine:
         entry["done"].wait(timeout=180)
         if entry["result"] is None:
-            raise ValueError("That variant is still being written. Try again in a moment.")
+            raise ValueError(entry.get("error") or "That variant is still being written. Try again in a moment.")
         return entry["result"]
     try:
         entry["result"] = build()
+        entry["at"] = time.time()
         return entry["result"]
+    except Exception as exc:
+        # A failed variant is not a cached result: the next click retries
+        # instead of returning None for the rest of the window.
+        entry["error"] = str(exc) or "That variant could not be written. Try again."
+        with _REGENERATE_LOCK:
+            if _REGENERATE.get(key) is entry:
+                del _REGENERATE[key]
+        raise
     finally:
         entry["done"].set()
 

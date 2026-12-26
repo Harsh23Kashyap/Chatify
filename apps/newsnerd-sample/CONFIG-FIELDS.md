@@ -16,7 +16,7 @@ Every supported core field is present in all three configs. Empty collections an
 | `app.tagline` | Understand the news. Check the source. | Understand the news. Check the source. | Approved NewsNerd branding and keyword starters, local sample warning. |
 | `app.accent` | #173f35 | #173f35 | Approved NewsNerd branding and keyword starters, local sample warning. |
 | `app.accent2` | #d7ef72 | #d7ef72 | Approved NewsNerd branding and keyword starters, local sample warning. |
-| `app.footer` | Local development sample. Offline Demo is not live news. Free API results are delayed. | Local development sample. Offline Demo is not live news. Free API results are delayed. | Approved NewsNerd branding and keyword starters, local sample warning. |
+| `app.footer` | Offline demo. Answers come from the setup guide, not live news. Live news needs a configured API key. | Offline demo. Answers come from the setup guide, not live news. Live news needs a configured API key. | Approved NewsNerd branding and keyword starters, local sample warning. |
 | `app.examples` | [AI regulation, renewable energy, India economy] | [AI regulation, renewable energy, India economy] | Approved NewsNerd branding and keyword starters, local sample warning. |
 | `app.language` | en | en | Approved NewsNerd branding and keyword starters, local sample warning. |
 | `app.theme` | light | light | Approved NewsNerd branding and keyword starters, local sample warning. |
