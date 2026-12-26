@@ -1502,9 +1502,15 @@ async function init() {
       }});content.append(preview);(Object.values(inputs)[0]||preview).focus();
      };form();
     }},tool.label));
-    if(!catalog.length)content.append(el('p',{class:'action-empty',role:'status',text:'No actions enabled.'}));
+    if(!catalog.length){
+      // A dead end that only said "No actions enabled" told the reader nothing: what an
+      // action is, or why this app has none (19 Dec review, Chat Actions).
+      content.append(el('h3',{text:'No actions are enabled in this app.'}),
+        el('p',{class:'action-empty',role:'status',text:'Actions let a question save or show a note inside this app. An app switches them on in its configuration; until then there is nothing to review here.'}),
+        el('p',{class:'h',text:S.cfg?.configuration_readonly?'This copy is read-only, so actions cannot be switched on here. Run your own copy to add them.':'This app\'s configuration lists which actions it allows. Nothing here can change your files until an action is enabled and you confirm it.'}));
+    }
     dialog.append(el('footer',{},el('button',{class:'chip',onclick:()=>dialog.close()},'Close')));dialog.addEventListener('close',()=>{dialog.remove();focusBack($('#actionsBtn'),$('#toolsActions'),$('#toolsToggle'),$('#q'))});document.body.append(dialog);dialog.showModal();
-   }catch(err){setToolState('actions',{error:'Could not load actions: '+err.message+'. Try Actions again.'})}finally{setToolState('actions',{busy:false,label:''});trigger.textContent=original;trigger.style.minWidth=originalMinWidth;if(altTrigger){altTrigger.dataset.running='false';altTrigger.removeAttribute('aria-busy');altTrigger.textContent=altOriginal}}
+   }catch(err){setToolState('actions',{error:'Could not load actions: '+err.message+'. Try Actions again.'})}finally{setToolState('actions',{busy:false,label:''});trigger.textContent=original;trigger.style.minWidth=originalMinWidth;}
   };
   composerHint();
   $("#q").addEventListener("input", autosize);
