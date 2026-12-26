@@ -7,5 +7,5 @@ class Notices(unittest.TestCase):
 
  def test_action_and_position_cleanup(self):
   js=(pathlib.Path(__file__).resolve().parents[1]/'chatify/web/app.js').read_text();body=js[js.index('function toast(msg,'):js.index('function inline(')]
-  self.assertIn('observer?.disconnect()',body);self.assertIn('ResizeObserver(place)',body);self.assertIn('if(!action)timer=',body);self.assertIn('button.disabled=true',body);self.assertIn('button.disabled=false',body)
+  self.assertIn('observer?.disconnect()',body);self.assertIn('ResizeObserver(place)',body);self.assertIn('timer=setTimeout(close,lifetime)',body);self.assertIn('button.disabled=true',body);self.assertIn('button.disabled=false',body)
   self.assertEqual(js.count('class:"toast"'),1);self.assertNotIn('Click to undo',js);self.assertIn('Your new draft is still here',js)

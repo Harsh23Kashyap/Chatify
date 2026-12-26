@@ -234,8 +234,8 @@ function toast(msg, actionLabel, action) {
   if(action){const button=el("button",{type:"button",class:"toast-action",text:actionLabel,onclick:async()=>{if(button.disabled)return;button.disabled=true;try{await action();close()}catch(e){message.textContent=e.message||"Could not complete that action. Try again.";button.disabled=false}}});t.append(button)}
   t.append(el("button",{type:"button",class:"toast-dismiss","aria-label":"Dismiss notification",title:"Dismiss notification",onclick:close}, svg("close")));
   document.body.append(t);place();if(window.ResizeObserver&&$(".composer")){observer=new ResizeObserver(place);observer.observe($(".composer"))}window.addEventListener("resize",place);
-  const lifetime=Math.min(16000,Math.max(3500,1500+String(msg).length*65));
-  const wait=()=>{clearTimeout(timer);if(!action)timer=setTimeout(close,lifetime)};
+  const lifetime=action?Math.max(10000,Math.min(16000,1500+String(msg).length*65)):Math.min(16000,Math.max(3500,1500+String(msg).length*65));
+  const wait=()=>{clearTimeout(timer);timer=setTimeout(close,lifetime)};
   t.addEventListener("mouseenter",()=>clearTimeout(timer));t.addEventListener("mouseleave",wait);t.addEventListener("focusin",()=>clearTimeout(timer));t.addEventListener("focusout",wait);wait();return t;
 }
 
@@ -448,6 +448,10 @@ function turnView(t, prev) {
   // a real Retry that retains the question, scope and depth. An abstention
   // is not a failure: its suggestions ("What the sources do cover") stay.
   const usable = !!t.evidence.length && !failedStatus && t.model_status !== "abstained" && t.response_kind !== "source_preview" && t.response_kind !== "question_refused";
+  // Temporary turns have no saved id, so exports, variants, branch and delete
+  // (all keyed by turn id on the server) cannot work for them. Copy and
+  // Context are local and stay.
+  const savedTurn = !S.temp && !!t.id;
   const canCopy = usable || (!!t.evidence.length && t.model_status === "output_limit");
   const retryTurn = async () => {
     if (S.busy) return toast("Wait for the current answer or stop it first");
@@ -531,7 +535,7 @@ function turnView(t, prev) {
   }
   const srcLabel = (e) => (S.cfg.sources.find((x) => x.id === e.source) || {}).label || e.source || "";
   const srcs = !t.evidence.length ? null : (el("div", { class: "srcs" }, el("div", { class: "srcs-h", text: "Evidence for this answer" }), t.evidence.slice(0, 5).map((e) => el("button", { class: "s", title: plainText(e.title), onclick: (ev) => showSources(t.evidence, e.n, ev.currentTarget, t.question) }, el("span", { class: "n", text: "[" + e.n + "]" }), el("span", { class: "sx" }, el("span", { class: "st" }, plainText(e.title), el("span", { class: "go", "aria-hidden": "true" })), el("span", { class: "sm", text: [srcLabel(e), e.year || "No date", e.page ? "page " + e.page : e.section, e.attribution, e.retrieved ? "fetched " + e.retrieved : "", e.ocr ? "OCR text, check original" : "", e.content_kind === "title_only" ? "Title only; no abstract or article text" : "", e._demoted ? "loosely related" : ""].filter(Boolean).join(" \u00b7 ") }), el("span", { class: "source-excerpt", text: e.text ? excerptSentence(plainText(e.text), t.question, 240) : "Source excerpt unavailable" }))))));
-  nodes.push(el("div", { class: "row" }, avatar("bot"), bub));
+  nodes.push(el("div", { class: "row", "data-turn": t.id || "" }, avatar("bot"), bub));
   const meta = el("div", { class: "meta" });
   const weak = (t.ledger || []).filter((l) => !l.supported || (l.overlap !== undefined && l.overlap < 0.35));
   if (usable && weak.length) meta.append(el("button", { "data-more": "1", "data-group": "read", class: "chip warn", title: "Sentences without a valid citation or with little overlap with the cited text. Click to see them.", onclick: () => CCDialog.alert("Check these sentences:\n\n" + weak.map((l) => "- " + l.claim).join("\n"),{title:"Sentences to check"}) }, weak.length + " to check"));
@@ -554,11 +558,11 @@ function turnView(t, prev) {
     }},"Copy");
     meta.append(copy);answerCopyStatus=status;
   }
-  if (canCopy) {
+  if (canCopy && savedTurn) {
     meta.append(el("button", { "data-more": "1", "data-group": "export", class: "chip", onclick: () => download("/api/bibtex?turn=" + t.id, "references.bib") }, "BibTeX"));
     meta.append(el("button", {"data-more":"1","data-group":"export",class:"chip",onclick:()=>download("/api/answer-markdown?turn="+t.id,"answer.md")},"Markdown"));
     meta.append(el("button", { "data-more": "1", "data-group": "export", class: "chip", onclick: () => download("/api/pdf?turn=" + t.id, "answer.pdf") }, "PDF"));
-    if (usable) for (const s of ["quick", "deep"]) if (S.cfg.styles.includes(s)) meta.append(el("button", { "data-more": "1", "data-group": "transform", class: "chip", onclick: (e) => regen(t.id, s, e.currentTarget) }, s === "quick" ? "Shorter" : "Deeper"));
+    if (usable && savedTurn) for (const s of ["quick", "deep"]) if (S.cfg.styles.includes(s)) meta.append(el("button", { "data-more": "1", "data-group": "transform", class: "chip", onclick: (e) => regen(t.id, s, e.currentTarget) }, s === "quick" ? "Shorter" : "Deeper"));
   }
   if (answerProvenance) bub.append(answerProvenance);
   if (srcs) bub.append(srcs);
@@ -570,8 +574,8 @@ function turnView(t, prev) {
     // failed - they are what the sources do cover, so the label says that instead.
     nodes.push(el("div", { class: "fu-label", text: t.model_status === "abstained" ? "What the sources do cover" : "Related" }), f);
   }
-  meta.append(el("button", { "data-more": "1", "data-group": "transform", class: "chip", onclick: () => branchQuestion(t) }, "Edit + branch"));
-  meta.append(el("button", { "data-more": "1", "data-group": "danger", class: "chip del", title: "Delete this answer", onclick: async () => {
+  if (savedTurn) meta.append(el("button", { "data-more": "1", "data-group": "transform", class: "chip", onclick: () => branchQuestion(t) }, "Edit + branch"));
+  if (savedTurn) meta.append(el("button", { "data-more": "1", "data-group": "danger", class: "chip del", title: "Delete this answer", onclick: async () => {
     await api("/api/delete-turn", { turn: t.id }); S.turns = S.turns.filter((x) => x.id !== t.id); drawThread();
     toast("Answer deleted.", "Undo", async () => { await api("/api/restore-turn", { turn: t.id }); S.turns = await api(S.view === "topic" && S.topic ? "/api/topic-turns?topic=" + S.topic : "/api/turns?chat=" + S.chat); drawThread(); }); } }, "Delete"));
   const more = [...meta.querySelectorAll("[data-more]")];
@@ -718,9 +722,9 @@ document.addEventListener('scroll',e=>{if(!e.target.classList?.contains('thread'
   e.target.querySelectorAll('.more[open]').forEach(d=>{const box=d.querySelector('.more-box');if(box&&box.dataset.placement==='inline')return;positionAnswerMore(d)})},true);
 async function branchQuestion(t) {
   if (S.busy) return toast("Wait for the current answer or stop it first");
+  if (S.temp || !t.id) return toast("Edit + branch needs a saved chat. Temporary chats stay unsaved.");
   const question = await CCDialog.prompt("Edit this question. A new branch keeps earlier context and leaves the original unchanged.", t.question, {title:"Edit + branch", multiline:true, okText:"Branch"});
   if (question == null || !question.trim()) return;
-  if (S.temp) return toast("Edit + branch needs a saved chat. Temporary chats stay unsaved.");
   try {
     const result = await api("/api/branch", {turn:t.id, question});
     await openChat(result.chat);
@@ -1049,7 +1053,7 @@ function openHistoryMenu(anchor, c) {
   const onDoc = (e) => { if (!menu.contains(e.target) && !anchor.contains(e.target)) { closeHistoryMenu(); document.removeEventListener("click", onDoc, true); } };
   setTimeout(() => document.addEventListener("click", onDoc, true), 0);
   menu.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { e.preventDefault(); closeHistoryMenu(); anchor.focus(); return; }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeHistoryMenu(); anchor.focus(); return; }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault(); const items = [...menu.querySelectorAll("button")];
       const i = items.indexOf(document.activeElement);
@@ -1122,6 +1126,7 @@ async function openChat(id) {
   setTemp(false);
   S.gone = false;
   S.chat = id; S.newTopic = false;
+  S.scope = null; if (S.sources) S.sources.clear(); if (typeof scopeChip === "function") scopeChip(); document.querySelectorAll?.(".pills .pill").forEach((p) => { p.style.opacity = 1; });
   S.turns = turns;
   try { S.ratings = await api("/api/ratings?chat=" + id); } catch (e) { S.ratings = {}; }
   S.topic = S.turns.length ? S.turns[S.turns.length - 1].topic : null;
@@ -1143,11 +1148,12 @@ async function openTopic(id, title) {
   setTemp(false);
   S.gone = false;
   S.topic = id; S.newTopic = false;
+  S.scope = null; if (S.sources) S.sources.clear(); if (typeof scopeChip === "function") scopeChip(); document.querySelectorAll?.(".pills .pill").forEach((p) => { p.style.opacity = 1; });
   S.turns = turns;
   S.chat = S.turns.length ? S.turns[S.turns.length - 1].chat : null;
   $("#chatTitle").textContent = title || "Conversation"; document.title = $("#chatTitle").textContent + " - " + (S.cfg?.app?.title || "Chatify"); $("#app").classList.remove("menu-open"); resetSources(); drawThread(true); loadList(); $("#q").focus();
 }
-async function newChat() { if (!(await confirmTemporaryExit())) return; S.view = "chat"; setTemp(false); loadSuggestions(); S.gone = false; S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("menu-open"); resetSources(); drawThread(); loadList(); $("#q").focus(); }
+async function newChat() { if (!(await confirmTemporaryExit())) return; S.view = "chat"; setTemp(false); loadSuggestions(); S.gone = false; S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; S.scope = null; if (S.sources) S.sources.clear(); if (typeof scopeChip === "function") scopeChip(); document.querySelectorAll?.(".pills .pill").forEach((p) => { p.style.opacity = 1; }); $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("menu-open"); resetSources(); drawThread(); loadList(); $("#q").focus(); }
 
 let aborter = null;
 async function stream(body, onEvent) {
@@ -1356,7 +1362,7 @@ async function regen(turn, style, from) {
   // so the click looked like nothing happened.
   // One variant at a time per turn. A second activation while the first is being
   // written used to queue a second request, and the reply landed twice.
-  if (regenInFlight.has(turn)) return;
+  if (regenInFlight.has(turn)) return toast("That variant is already being written.");
   regenInFlight.add(turn);
   const wrap = $("#thread .wrap");
   document.querySelectorAll("details.more[open]").forEach((d) => { d.open = false; });
@@ -1369,7 +1375,17 @@ async function regen(turn, style, from) {
   }
   const control = from && from.closest ? from.closest("button, a") : null;
   if (control) { control.setAttribute("aria-disabled", "true"); control.dataset.regenBusy = "1"; }
-  try { const r = await api("/api/regenerate", { turn, style }); S.turns.push(r); resetSources(); drawThread(); anchorLatestAnswer(); }
+  try { const r = await api("/api/regenerate", { turn, style });
+    // The variant belongs under the answer it rewrites, not at the end of
+    // the thread past later questions. A repeat inside the server window
+    // returns the same variant: show it once, do not push a duplicate.
+    if (!S.turns.some((x) => x.id && x.id === r.id)) {
+      const at = S.turns.findIndex((x) => x.id === turn);
+      if (at >= 0) S.turns.splice(at + 1, 0, r); else S.turns.push(r);
+    }
+    resetSources(); drawThread();
+    const row = document.querySelector('.row[data-turn="' + r.id + '"]');
+    if (row) scrollClear(row); else anchorLatestAnswer(); }
   catch (e) { if (pending) pending.remove(); toast(e.message); }
   finally { regenInFlight.delete(turn); }
 }
@@ -1488,7 +1504,7 @@ async function init() {
     const setTools = (open) => { toolsM.hidden = !open; toolsT.setAttribute("aria-expanded", String(open)); if (open) { syncDictate(); visibleItems()[0]?.focus(); } };
     toolsT.addEventListener("click", (e) => { e.stopPropagation(); setTools(toolsM.hidden); });
     toolsM.addEventListener("click", (e) => { e.stopPropagation(); if (e.target.id === "toolsScope" || e.target.id === "toolsActions") { const chosen = e.target.id; setTools(false); const visible = $("#toolsToggle"); if (visible) visible.focus(); $(chosen === "toolsScope" ? "#scopeBtn" : "#actionsBtn").click(); } if (e.target.id === "toolsDictate") { setTools(false); const m = $("#mic"); m.click(); (m.offsetWidth > 0 ? m : toolsT).focus(); } });
-    toolsM.addEventListener("keydown", (e) => { const items = visibleItems(); const i = items.indexOf(document.activeElement); if (!items.length) return; if (e.key === "Escape") { setTools(false); toolsT.focus(); } if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); } if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); } });
+    toolsM.addEventListener("keydown", (e) => { const items = visibleItems(); const i = items.indexOf(document.activeElement); if (!items.length) return; if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setTools(false); toolsT.focus(); } if (e.key === "ArrowDown") { e.preventDefault(); items[(i + 1) % items.length].focus(); } if (e.key === "ArrowUp") { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); } });
     document.addEventListener("click", () => { if (!toolsM.hidden) setTools(false); });
   }
   $("#q").addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();send()}});
@@ -1559,7 +1575,7 @@ async function init() {
     const setNavOpen = (open) => { document.body.classList.toggle("nav-open", open); navT.setAttribute("aria-expanded", String(open)); navT.title = open ? "Close navigation" : "Open navigation"; navT.setAttribute("aria-label", navT.title); const main = $("#app"); if (main) main.inert = open; };
     navT.addEventListener("click", (e) => { e.stopPropagation(); setNavOpen(!document.body.classList.contains("nav-open")); });
     document.addEventListener("click", (e) => { if (document.body.classList.contains("nav-open") && !e.target.closest(".common-nav") && !e.target.closest("#navToggle")) setNavOpen(false); });
-    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("nav-open")) { setNavOpen(false); navT.focus(); } });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("nav-open") && !document.querySelector('.more[open],.history-menu,.acct-menu:not([hidden])') && $("#toolsMenu")?.hidden !== false && !$("#app").classList.contains("src")) { e.preventDefault(); e.stopImmediatePropagation(); setNavOpen(false); navT.focus(); } });
   }
   $("#menu").addEventListener("click", () => { $("#app").classList.toggle(sidebarOverlay() ? "menu-open" : "side-collapsed"); syncSidebar(); });
   $("#sideClose").addEventListener("click", () => { $("#app").classList.remove("menu-open"); if (!sidebarOverlay()) $("#app").classList.add("side-collapsed"); $("#menu").focus(); syncSidebar(); });
@@ -1572,12 +1588,18 @@ async function init() {
   historyTabs.forEach((b, index) => { b.addEventListener("click", () => { historyTabs.forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", String(x === b)); x.tabIndex = x === b ? 0 : -1; }); $("#list").setAttribute("aria-labelledby", b.id); S.tab = b.dataset.tab; const searchLabel = S.tab === "topics" ? "Search topics" : "Search chats"; $("#search").placeholder = searchLabel; $("#search").setAttribute("aria-label", searchLabel); loadList(); }); b.addEventListener("keydown", e => { let next; if(e.key === "ArrowRight") next=(index+1)%historyTabs.length; else if(e.key === "ArrowLeft") next=(index+historyTabs.length-1)%historyTabs.length; else if(e.key === "Home") next=0; else if(e.key === "End") next=historyTabs.length-1; else return; e.preventDefault(); historyTabs[next].focus(); historyTabs[next].click(); }); });
   document.addEventListener("keydown", (e) => {
     if ($("#app").classList.contains("src")) {
-      if (e.key === "Escape") { e.preventDefault(); closeSources(); return; }
+      if (e.key === "Escape" && !document.querySelector('dialog[open],.more[open],.history-menu,.acct-menu:not([hidden])') && $("#toolsMenu")?.hidden !== false) { e.preventDefault(); e.stopImmediatePropagation(); closeSources(); return; }
       if (e.key === "Tab" && $("#sources").getAttribute("aria-modal") === "true") {
         const controls = [...$("#sources").querySelectorAll("button,a[href]")].filter(n=>n.getClientRects().length), first=controls[0], last=controls.at(-1);
         if((e.shiftKey&&document.activeElement===first)||(!e.shiftKey&&document.activeElement===last)){e.preventDefault();(e.shiftKey?last:first)?.focus()}
       }
-    } else if (e.key === "Escape") $("#app").classList.remove("menu-open");
+    } else if (e.key === "Escape" && !document.querySelector('dialog[open],.more[open],.history-menu,.acct-menu:not([hidden])') && $("#toolsMenu")?.hidden !== false && !document.body.classList.contains("nav-open")) {
+      // Only claim Escape when there is something of ours to close. A native
+      // <dialog> cancels its own Escape via the keydown default action, so an
+      // unconditional preventDefault here leaves every modal open forever.
+      if (!$("#app").classList.contains("menu-open")) return;
+      e.preventDefault(); e.stopImmediatePropagation(); $("#app").classList.remove("menu-open");
+    }
   });
   matchMedia("(max-width:860px)").addEventListener("change",()=>sourceModal($("#app").classList.contains("src")));
   const th = $("#thread"), jump = $("#jump");
@@ -1746,7 +1768,7 @@ async function accountGate() {
   btn.addEventListener("click", (e) => { e.stopPropagation();if(menu.hidden)openAccount();else closeAccount(); });
   btn.addEventListener("keydown",e=>{if(["ArrowDown","ArrowUp"].includes(e.key)){e.preventDefault();openAccount();const items=accountItems();(e.key==="ArrowUp"?items.at(-1):items[0])?.focus()}});
   menu.addEventListener("keydown",e=>{const items=accountItems(),at=items.indexOf(document.activeElement);if(["ArrowDown","ArrowUp","Home","End"].includes(e.key)){e.preventDefault();(e.key==="Home"?items[0]:e.key==="End"?items.at(-1):items[(at+(e.key==="ArrowDown"?1:items.length-1))%items.length])?.focus()}});
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!menu.hidden){e.preventDefault();closeAccount();btn.focus({preventScroll:true})}});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!menu.hidden){e.preventDefault();e.stopImmediatePropagation();closeAccount();btn.focus({preventScroll:true})}});
   document.addEventListener("click",e=>{if(!menu.contains(e.target)&&!btn.contains(e.target))closeAccount()});
   document.addEventListener("focusin",e=>{if(!menu.hidden&&!menu.contains(e.target)&&!btn.contains(e.target))closeAccount()});
   $("#themeBtn").parentElement.insertBefore(el("div", { class: "acct" }, btn, menu), $("#themeBtn"));
