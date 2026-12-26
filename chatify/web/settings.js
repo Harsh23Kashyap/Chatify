@@ -829,9 +829,9 @@ async function init() {
   $("#keyclear").addEventListener("click", async () => { if($("#keyclear").dataset.running==="true")return;$("#keyclear").dataset.running="true";const provider=cur.provider;try { const r = await api("/api/provider/key", { provider, clear: true }); keyInfo[provider] = r.key; await provExtras(); say("Key removed."); } catch (e) { say(e.message, true); } finally {$("#keyclear").dataset.running="false"} });
   $("#testconn").addEventListener("click",async()=>{
     const button=$("#testconn");if(button.dataset.running==="true")return;
-    button.dataset.running="true";button.disabled=true;const restoreBusy=window.CCLoading?CCLoading.busy(button,"Testing…"):(button.textContent="Testing…",()=>{});
+    button.dataset.running="true";button.disabled=true;const restoreBusy=window.CCLoading?CCLoading.busy(button,"Testing..."):(button.textContent="Testing…",()=>{});
     const t=$("#testres"),provider=cur.provider,model=chosenModel(),base=$("#base").value.trim();
-    t.className="testres busy";delete t.dataset.assumed;t.replaceChildren(el("span",{class:"connection-status-icon","aria-hidden":"true",text:"…"}),document.createTextNode("Testing…"));pvFollow();
+    t.className="testres busy";delete t.dataset.assumed;t.replaceChildren(el("span",{class:"connection-status-icon","aria-hidden":"true",text:"…"}),document.createTextNode("Testing..."));pvFollow();
     let ok=false,message="";
     try{const r=await api("/api/provider/test",{provider,model,base_url:base});ok=r.ok;message=r.message}catch(e){message=e.message}
     testLog.unshift({p:NAMES[provider]||provider,ok,detail:message,t:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})});testLog.length=Math.min(testLog.length,5);
