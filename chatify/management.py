@@ -61,7 +61,7 @@ class Management:
     rows.append({'item':source['label']+' / '+name,'state':'present' if present else 'setup','detail':'Environment credential present for Python connector; code and live behavior not checked.' if present else 'Declared Python environment credential missing. Saved native-source keys are not passed into Python code.'})
   for source in sources:
    if source['type']=='local_files':
-    conn=self.engine.connectors.get(source['id']);rows.append({'item':source['label'],'state':'review' if getattr(conn,'last_error','') else 'indexed','detail':'Local index needs attention' if getattr(conn,'last_error','') else str(len(getattr(conn,'docs',[])))+' local evidence chunks indexed; no freshness/network check performed'})
+    conn=self.engine.connectors.get(source['id']);count=len(getattr(conn,'docs',[]) or []);rows.append({'item':source['label'],'state':'review' if getattr(conn,'last_error','') else 'indexed' if count else 'setup','detail':'Local index needs attention' if getattr(conn,'last_error','') else str(count)+' local evidence chunks indexed; no freshness/network check performed' if count else 'No documents indexed yet. Add files to this source, then restart or re-index.'})
   return {'rows':rows,'scope':'Configuration checks only. Live calls run only after review.','last_live':self.store.get_state(owner,'workspace-live') if 'workspace-live' in self.store.states(owner) else None}
  def prepare_live(self,owner,data,kind='preflight'):
   if kind=='smoke':

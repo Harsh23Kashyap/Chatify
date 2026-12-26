@@ -1016,6 +1016,11 @@ def make_handler(cfg, engine):
             if path == "/api/stats":
                 return self._send(200, store.stats(o))
             if path == "/api/import" and method == "POST":
+                # 8 Nov containment: import is off on the shared demo. A visitor may ask
+                # questions and build their own app, but may not write chats into the
+                # shared app's store (7 Nov audit found this path open).
+                if not can_edit(self):
+                    raise PermissionError("Only the app owner can import chats into this app.")
                 n = store.import_chats(o, b.get("chats", []))
                 return self._send(200, {"imported": n})
             if path == "/api/export":

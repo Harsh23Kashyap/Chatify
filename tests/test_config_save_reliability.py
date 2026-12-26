@@ -44,4 +44,8 @@ class ConfigSaveReliability(unittest.TestCase):
     def test_stepper_labels_not_ellipsized(self):
         s=read('chatify/web/build.css')
         self.assertIn('.build-step-label{flex:0 0 auto',s)
+class NoDuplicateEditors(unittest.TestCase):
+    def test_dedicated_sections_not_repeated_as_more_settings(self):
+        s=read('chatify/web/configstate.js')
+        self.assertIn("const dedicated=new Set(['sources','pipeline_prompts','helper_drafts','appearance','api_suggestions'])",s)
 if __name__=='__main__': unittest.main()

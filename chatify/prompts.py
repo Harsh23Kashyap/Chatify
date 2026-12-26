@@ -13,7 +13,7 @@ MAX_LEN = 6000
 STAGES = {
     "question_check": {
         "label": "Question check", "optional": True, "on": False,
-        "help": "Decides whether a question is in scope before spending time searching. Off by default.",
+        "help": "Decides whether a question is in scope before spending time searching. Adds a model call per question when on. Off by default.",
         "default": ("You decide whether a question is something this assistant should answer from its sources.\n"
                     "Reply with one line. Start with VALID if the question is on topic and clear enough to search, "
                     "or INVALID followed by a colon and a short, friendly reason the reader can act on.\n"
@@ -38,7 +38,7 @@ STAGES = {
     },
     "relevance": {
         "label": "Relevance filter", "optional": True, "on": False,
-        "help": "Asks the model which retrieved passages actually help, and drops the rest. Off by default.",
+        "help": "Asks the model which retrieved passages actually help, and drops the rest. Adds a model call per question when on. Off by default.",
         "default": ("You check retrieved passages against a question. Each passage has a number in square brackets.\n"
                     "Reply with only the numbers of the passages that help answer the question, separated by commas. "
                     "Reply NONE if no passage helps. Be strict: a passage that only shares a word with the question does not help."),
@@ -50,7 +50,7 @@ STAGES = {
     },
     "faithfulness": {
         "label": "Support check", "optional": True, "on": False,
-        "help": "After the answer, checks that each claim is backed by the passages and adds a gentle note if not. Off by default.",
+        "help": "After the answer, checks that each claim is backed by the passages and adds a gentle note if not. Adds a model call per question when on. Off by default.",
         "default": ("You verify an answer against its evidence. Each evidence passage has a number in square brackets.\n"
                     "If every claim in the answer is supported by the evidence, reply with exactly OK.\n"
                     "Otherwise reply with UNSUPPORTED followed by a colon and a short list of the claims that the evidence does not support. "
