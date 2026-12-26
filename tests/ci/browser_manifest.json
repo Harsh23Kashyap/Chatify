@@ -2,7 +2,11 @@
  "cases": {
   "key_diagnostics_source_host_browser.cjs": "generic",
   "live_web_key_prerequisite_browser.cjs": "generic",
+<<<<<<< fix/composer-settle-and-press-glyph
     "composer_send_button_stable_browser.cjs": "generic",
+=======
+    "chat_gone_late_reply_browser.cjs": "generic",
+>>>>>>> main
   "about_all_features_idle_motion_browser.cjs": "generic",
   "about_continuity_browser.cjs": "generic",
   "about_feature_geometry_browser.cjs": "generic",
