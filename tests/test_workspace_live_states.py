@@ -9,3 +9,8 @@ class WorkspaceLiveStates(unittest.TestCase):
   self.assertIn('resultHost.append(box)',js)
   self.assertIn('if(resultHost.isConnected)window.scrollTo(scrollX,scrollY)',js)
   self.assertIn('if(requestSequence!==seq)return;',js)
+class TestQuestionUnsaved(unittest.TestCase):
+ def test_choose_services_blocked_when_questions_unsaved(self):
+  js=(pathlib.Path(__file__).resolve().parents[1]/'chatify/web/workspace.js').read_text()
+  self.assertIn('Save questions before choosing test services',js)
+  self.assertIn('savedQuestions',js)

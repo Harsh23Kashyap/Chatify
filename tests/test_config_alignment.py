@@ -40,3 +40,12 @@ class ConfigAlignment(unittest.TestCase):
   self.assertIn('body:has(#nerdReview .import-grid) #col{min-width:0;width:100%;max-width:none}',css)
   self.assertIn('.import-preview{position:static;max-height:none;overflow:visible}',css)
   self.assertIn('#nerdReview{scroll-margin-top:24px}',css)
+class ExportKeysDirty(unittest.TestCase):
+ def test_export_copy_and_dialog_match_key_option_and_dirty_guard(self):
+  root=Path(__file__).parents[1]/'chatify/web'
+  html=(root/'settings.html').read_text();js=(root/'settings.js').read_text()
+  self.assertNotIn('Keys, accounts, conversations and personal uploads stay here',html)
+  self.assertNotIn('Keys and chats stay here',html)
+  self.assertIn('unless you tick Include my saved API keys',html)
+  self.assertIn('Save your unsaved changes before exporting',js)
+  self.assertIn('checks.excluded.filter',js)

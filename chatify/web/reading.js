@@ -18,7 +18,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   const origin=document.activeElement;
   const dialog=document.createElement("dialog");dialog.id="readingDialog";dialog.className="reading-dialog";dialog.setAttribute("aria-labelledby","readingTitle");
   const header=document.createElement("header");header.className="reading-head";
-  const badge=document.createElement("span");badge.className="reading-badge";badge.textContent="Aa";
+  const badge=document.createElement("span");badge.className="reading-badge";badge.setAttribute("aria-hidden","true");badge.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l6-16 6 16M6 15h8M18 10h4M20 10v10"/></svg>';
   const title=document.createElement("div");const heading=document.createElement("h2");heading.id="readingTitle";heading.textContent="Make room to read";
   const subtitle=document.createElement("p");subtitle.textContent="Choose text size and answer width.";title.append(heading,subtitle);header.append(badge,title);dialog.append(header);
   const value=apply(load());const preview=document.createElement("div");preview.className="reading-preview";
