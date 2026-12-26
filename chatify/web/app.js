@@ -164,6 +164,7 @@ const ICON = {
   collapse: "M15 5l-7 7 7 7",
   close: "M6 6l12 12M18 6L6 18",
   more: "M6 12h.01M12 12h.01M18 12h.01",
+  bot: "M5 8h14v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM12 8V4M8 4h8M9 13h.01M15 13h.01",
 };
 const svg = (n) => { const e = document.createElementNS("http://www.w3.org/2000/svg", "svg"); e.setAttribute("viewBox", "0 0 24 24"); e.setAttribute("width", "18"); e.setAttribute("height", "18"); e.setAttribute("fill", "none"); e.setAttribute("stroke", "currentColor"); e.setAttribute("stroke-width", "2"); e.setAttribute("stroke-linecap", "round"); e.setAttribute("stroke-linejoin", "round"); const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", ICON[n]); e.append(p); return e; };
 const S = { view: "chat", scope: null, suggestions: null, cfg: null, chat: null, topic: null, newTopic: false, tab: "chats", sources: new Set(), turns: [], ratings: {}, temp: false, useProfile: localStorage.getItem("cc_profile_on") === "1", busy: false, token: localStorage.getItem("cc_token") || "" };
@@ -172,7 +173,7 @@ const TV = (k) => ((window.CCTheme && window.CCTheme.value) || {})[k] || "";
 const PREVIEW = !!window.__ccPreview;
 function avatar(kind) {
   const e = TV(kind === "bot" ? "emoji_bot" : "emoji_you"), a = S.cfg.app;
-  return el("div", { class: "av " + kind + (e ? " emo" : "") },e?CCEmoji.node(e,TV((kind==="bot"?"emoji_bot":"emoji_you")+"_animated"),"",["calm","none"].includes(TV("motion"))):document.createTextNode(kind==="bot"?(TV("txt_title")||a.title||"AI").replace(/[^A-Za-z]/g,"").slice(0,2):"You"));
+  return el("div", { class: "av " + kind + (e ? " emo" : "") },e?CCEmoji.node(e,TV((kind==="bot"?"emoji_bot":"emoji_you")+"_animated"),"",["calm","none"].includes(TV("motion"))):svg(kind==="bot"?"bot":"user"));
 }
 async function api(path, body) {
   const h = { "Content-Type": "application/json" };
@@ -231,7 +232,7 @@ function toast(msg, actionLabel, action) {
   const close=()=>{clearTimeout(timer);observer?.disconnect();window.removeEventListener("resize",place);t.remove()};t.dismissNotice=close;
   const place=()=>{t.style.bottom=(innerHeight-($(".composer")?.getBoundingClientRect().top||innerHeight-110)+16)+"px";centerToast(t)};
   if(action){const button=el("button",{type:"button",class:"toast-action",text:actionLabel,onclick:async()=>{if(button.disabled)return;button.disabled=true;try{await action();close()}catch(e){message.textContent=e.message||"Could not complete that action. Try again.";button.disabled=false}}});t.append(button)}
-  t.append(el("button",{type:"button",class:"toast-dismiss","aria-label":"Dismiss notification",title:"Dismiss notification",text:"×",onclick:close}));
+  t.append(el("button",{type:"button",class:"toast-dismiss","aria-label":"Dismiss notification",title:"Dismiss notification",onclick:close}, svg("close")));
   document.body.append(t);place();if(window.ResizeObserver&&$(".composer")){observer=new ResizeObserver(place);observer.observe($(".composer"))}window.addEventListener("resize",place);
   const lifetime=Math.min(16000,Math.max(3500,1500+String(msg).length*65));
   const wait=()=>{clearTimeout(timer);if(!action)timer=setTimeout(close,lifetime)};
@@ -1530,7 +1531,7 @@ async function init() {
   $("#menu").setAttribute("aria-controls", "side");
   const navT = $("#navToggle");
   if (navT) {
-    const setNavOpen = (open) => { document.body.classList.toggle("nav-open", open); navT.setAttribute("aria-expanded", String(open)); const main = $("#app"); if (main) main.inert = open; };
+    const setNavOpen = (open) => { document.body.classList.toggle("nav-open", open); navT.setAttribute("aria-expanded", String(open)); navT.title = open ? "Close navigation" : "Open navigation"; navT.setAttribute("aria-label", navT.title); const main = $("#app"); if (main) main.inert = open; };
     navT.addEventListener("click", (e) => { e.stopPropagation(); setNavOpen(!document.body.classList.contains("nav-open")); });
     document.addEventListener("click", (e) => { if (document.body.classList.contains("nav-open") && !e.target.closest(".common-nav") && !e.target.closest("#navToggle")) setNavOpen(false); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("nav-open")) { setNavOpen(false); navT.focus(); } });
@@ -1561,7 +1562,7 @@ async function init() {
   $("#menu").replaceChildren(svg($("#menu").dataset.docked==="true"?"collapse":"menu")); $("#upload").replaceChildren(svg("clip")); $("#exportChat").replaceChildren(svg("tray")); $("#newTopic").replaceChildren(svg("topic")); $("#newTopic").onclick = () => { S.newTopic = true; S.topic = null; toast("Next question starts a new conversation"); }; $("#send").replaceChildren(svg("send")); $("#jump").replaceChildren(svg("down"));
   $("#upload").addEventListener("click", uploadDialog);
   document.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key === "k") { e.preventDefault(); $("#search").focus(); } });
-  $("#tempBtn").replaceChildren(svg("temp")); $("#profileBtn").replaceChildren(svg("user")); $("#prevQ").replaceChildren(svg("up")); $("#nextQ").replaceChildren(svg("down"));
+  $("#tempBtn").replaceChildren(svg("temp")); $("#readingBtn")?.replaceChildren(svg("reading")); $("#navToggle")?.replaceChildren(svg("menu")); $("#sideClose")?.replaceChildren(svg("close")); $("#profileBtn").replaceChildren(svg("user")); $("#prevQ").replaceChildren(svg("up")); $("#nextQ").replaceChildren(svg("down"));
   $("#tempBtn").addEventListener("click", toggleTemp); $("#profileBtn").addEventListener("click", profileDialog);
   $("#prevQ").addEventListener("click", () => jumpQ(-1)); $("#nextQ").addEventListener("click", () => jumpQ(1));
   setupMic(); setupSimilar(); setupResizer();
