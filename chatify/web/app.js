@@ -1389,7 +1389,25 @@ async function regen(turn, style, from) {
   catch (e) { if (pending) pending.remove(); toast(e.message); }
   finally { regenInFlight.delete(turn); }
 }
-const autosize = () => { const q = $("#q"); q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 160) + "px"; };
+let autosizeTimer = 0;
+const autosize = () => {
+  const q = $("#q"); if (!q) return;
+  const cap = 140; // the CSS max-height; asking for more would be clamped anyway
+  const fit = () => { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, cap) + "px"; };
+  // Only correct a box that is actually hiding text. A settled composer must not
+  // move on its own: the geometry a reader (or a test) sees has to stay put.
+  // Never re-flow the composer while a request is in flight: the send button is the
+  // Stop button then, and it must not move under the pointer between the click and
+  // the settled state. A clipped draft at rest is still corrected.
+  const fitIfClipped = () => { if (S.busy) return; if (q.scrollHeight > q.clientHeight + 1) fit(); };
+  fit();
+  // The width can settle after the first measurement: a notice appears, the thread
+  // reflows, a webfont lands. That re-wraps the draft and grows it past the height
+  // we just set, which cut the last line mid-word in a 390 wide composer.
+  requestAnimationFrame(fitIfClipped);
+  clearTimeout(autosizeTimer);
+  autosizeTimer = setTimeout(fitIfClipped, 120);
+};
 
 function updateModelBadge() {
   const providerNames = {mock:"Demo",openai:"OpenAI",claude:"Claude",gemini:"Gemini",ollama:"Ollama",openai_compatible:"Custom provider",openrouter:"OpenRouter",deepseek:"DeepSeek",groq:"Groq",mistral:"Mistral",minimax:"MiniMax",mimo:"Xiaomi MiMo"};

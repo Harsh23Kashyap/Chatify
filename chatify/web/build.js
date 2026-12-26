@@ -687,7 +687,7 @@ async function loadVersions() {
         const btn = el("button", "build-ghost build-ver-restore", "Restore"); btn.type = "button";
         btn.onclick = async () => {
           if (!btn.classList.contains("confirm")) { btn.classList.add("confirm"); btn.textContent = "Confirm restore"; setTimeout(() => { btn.classList.remove("confirm"); btn.textContent = "Restore"; }, 4000); return; }
-          btn.disabled = true; btn.textContent = "Restoring…";
+          btn.disabled = true; const restoreBusy = window.CCLoading ? CCLoading.busy(btn, "Restoring…") : (btn.textContent = "Restoring…", () => {});
           try {
             const r = await postJson("/api/settings/versions/restore", { id: v.id, confirmed: true });
             note.textContent = "";
@@ -697,7 +697,7 @@ async function loadVersions() {
             p.append(a, document.createTextNode(". Restart this app to make the restored version its own configuration."));
             note.replaceChildren(p);
             loadVersions();
-          } catch (e) { note.textContent = e.message; btn.disabled = false; btn.textContent = "Restore"; btn.classList.remove("confirm"); }
+          } catch (e) { note.textContent = e.message; btn.disabled = false; restoreBusy(); btn.textContent = "Restore"; btn.classList.remove("confirm"); }
         };
         row.append(btn);
       }
