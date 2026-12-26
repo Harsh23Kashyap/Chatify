@@ -1029,11 +1029,8 @@ pre.codeblock code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monosp
 @keyframes answer-shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
 @media(prefers-reduced-motion:no-preference){html:not([data-motion=none]) .answer-sk span{background:linear-gradient(90deg,var(--soft) 25%,color-mix(in srgb,var(--soft) 40%,var(--paper)) 50%,var(--soft) 75%);background-size:200% 100%;animation:answer-shimmer 1.6s linear infinite}}
 
-/* Sidebar: lime marker on the active chat. */
+/* Sidebar: the active chat is marked by its background and title weight, not a second colour. */
 .item{position:relative}
-.item:before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:99px;background:var(--lime);transform:scaleY(0);transition:transform .24s cubic-bezier(.2,.8,.2,1)}
-.item.on:before{transform:scaleY(1)}
-@media(prefers-reduced-motion:reduce){.item:before{transition:none}}
 
 /* ===== v2 stage 2: composer primacy, answer hierarchy, mobile chrome ===== */
 /* Composer: the clear primary control. */
