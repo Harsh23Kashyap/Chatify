@@ -64,8 +64,9 @@ prompt:
   answer_note: Weather data by WeatherAPI.com. Only current conditions and 3 daily forecast days are supported, not a 7-day or hourly answer. Sources can be cached for up to 15 minutes; each source shows its Retrieved time; conditions change, so re-ask for the latest.
   source_preview_only: false
   revise: false
-  no_evidence: I could not resolve a place, or no live weather data came back. Ask again with an explicit place, for example
-    "Weather in Bangalore today" or "Will it rain in Pune tomorrow?"
+  no_evidence: Live weather needs a free WeatherAPI key, and none is saved yet. Open Configuration,
+    Sources and APIs, to add one. If a key is already saved, I could not resolve that place. Ask
+    again with an explicit place, for example "Weather in Bangalore today" or "Will it rain in Pune tomorrow?"
 memory:
   enabled: true
   recent_turns: 4

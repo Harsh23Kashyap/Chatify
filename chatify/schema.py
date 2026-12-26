@@ -224,11 +224,11 @@ def validate(raw):
     try: cfg["budget"] = budget_clean(cfg["budget"])
     except ValueError as e: raise ConfigError(str(e)) from None
     # Shared numeric gate: YAML, ZIP imports, API edits and generated drafts use this.
-    bounds={'provider.temperature':(0,2,False),'provider.timeout':(1,600,False),'provider.max_output_tokens':(256,32768,True),'retrieval.top_k':(1,50,True),'retrieval.min_score':(0,1,False),'retrieval.cache_ttl':(0,86400,True),'memory.recent_turns':(1,20,True),'memory.summary_every':(1,50,True),'memory.context_chars':(8000,2000000,True),'server.port':(1,65535,True)}
-    for field,(low,high,integer) in bounds.items():
+    bounds={'provider.temperature':('Temperature',0,2,False),'provider.timeout':('Provider timeout (seconds)',1,600,False),'provider.max_output_tokens':('Answer output limit',256,32768,True),'retrieval.top_k':('Sources per answer',1,50,True),'retrieval.min_score':('Minimum relevance score',0,1,False),'retrieval.cache_ttl':('Cache TTL (seconds)',0,86400,True),'memory.recent_turns':('Recent turns remembered',1,20,True),'memory.summary_every':('Summarise every (turns)',1,50,True),'memory.context_chars':('Memory context size (characters)',8000,2000000,True),'server.port':('Server port',1,65535,True)}
+    for field,(label,low,high,integer) in bounds.items():
         area,key=field.split('.');value=cfg[area][key]
         if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value) or not low<=value<=high or integer and type(value)!=int:
-            raise ConfigError(field+' must be '+str(low)+'-'+str(high)+(' (whole number)' if integer else ''))
+            raise ConfigError(label+' must be between '+str(low)+' and '+str(high)+(' (whole number)' if integer else ''))
     p = cfg["provider"]
     # Null and blank both mean the provider default at runtime. Keep one
     # canonical text representation for generated drafts and saved review.
@@ -247,9 +247,9 @@ def validate(raw):
         if fb["type"] in NEEDS_MODEL and not fb.get("model"):
             raise ConfigError("provider.fallback.model is required")
         for name,lo,hi in (("temperature",0,2),("timeout",1,600),("max_output_tokens",256,32768)):
-            if name in fb and (type(fb[name]) not in (int,float) or not math.isfinite(fb[name]) or not lo<=fb[name]<=hi):raise ConfigError("provider.fallback."+name+" is out of range")
+            if name in fb and (type(fb[name]) not in (int,float) or not math.isfinite(fb[name]) or not lo<=fb[name]<=hi):raise ConfigError("Fallback "+name.replace("_"," ")+" is out of range")
         if "max_output_tokens" in fb and type(fb["max_output_tokens"]) is not int:
-            raise ConfigError("provider.fallback.max_output_tokens must be a whole number")
+            raise ConfigError("Fallback answer output limit must be a whole number")
     if "api_key" in p:
         raise ConfigError("Do not put keys in the app file. Use provider.api_key_env with an env var name.")
     if not isinstance(cfg["sources"], list):

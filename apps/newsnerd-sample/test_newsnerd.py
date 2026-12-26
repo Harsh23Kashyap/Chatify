@@ -21,6 +21,16 @@ class Tests(unittest.TestCase):
     def test_empty_query_no_network(self):
         with patch.dict(os.environ,{'GNEWS_API_KEY':'FAKE_UNIT_TEST_ONLY'}),patch('urllib.request.urlopen') as req:
             self.assertEqual(n.gnews('what is the news?',6),[]);req.assert_not_called()
+    def test_demo_starters_are_answerable_from_the_guide(self):
+        # The default app is the offline demo: its only corpus is the setup
+        # guide, so a starter the guide cannot answer is a broken promise.
+        import yaml
+        from chatify.connectors.local_files import LocalFiles
+        cfg=yaml.safe_load((Path(__file__).parent/'app.yaml').read_text())
+        lf=LocalFiles({'id':'guide','label':'guide','path':'docs'},str(Path(__file__).parent))
+        for q in cfg['app']['examples']:
+            self.assertTrue(lf.search(q,6),q)
+        self.assertNotIn('Free API results are delayed',cfg['app']['footer'])
     def test_all_config_fields(self):
         import yaml
         from chatify.schema import DEFAULTS,validate

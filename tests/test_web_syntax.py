@@ -23,3 +23,10 @@ class QaDisplayFixes(unittest.TestCase):
   s=(Path(__file__).resolve().parents[1]/'chatify/web/app.js').read_text()
   self.assertIn('Temporary chats are not saved, so there is no export. Copy the answer instead.',s)
   self.assertIn('_FACTS_JSON:',s.split('function plainText')[1].split('function ')[0])
+class ScopeLabelCopy(unittest.TestCase):
+ def test_scope_shows_label_not_raw_source_id(self):
+  s=(Path(__file__).resolve().parents[1]/'chatify/web/app.js').read_text()
+  self.assertIn('function scopeLabel(scope)',s)
+  self.assertIn('"My uploads"',s.split('function scopeLabel')[1].split('function ')[0])
+  self.assertNotIn('S.scope.document || S.scope.source',s)
+  self.assertNotIn('t.scope.document || t.scope.source',s)

@@ -1,6 +1,6 @@
 """Immutable saved versions of an app's configuration.
 
-Each record snapshots app.yaml, theme.json, prompts.json and code-drafts.json
+Each record snapshots app.yaml, theme.json, prompts.json, code-drafts.json and budget.json
 from the app state folder into versions/<id>/ and appends one entry to
 versions.json. Snapshots are never edited in place: a restore writes a chosen
 snapshot back to the live files and records that as a new version, so history
@@ -9,7 +9,7 @@ only grows and every restore stays reversible.
 import hashlib, json, os, re, threading, time, yaml
 from pathlib import Path
 
-FILES = ('app.yaml', 'theme.json', 'prompts.json', 'code-drafts.json')
+FILES = ('app.yaml', 'theme.json', 'prompts.json', 'code-drafts.json', 'budget.json')
 _ID = re.compile(r'v\d{8}-\d{6}-[0-9a-f]{6}')
 _lock = threading.RLock()
 

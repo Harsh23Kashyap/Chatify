@@ -19,3 +19,14 @@ class PromptPresentation(unittest.TestCase):
   w=Path(__file__).resolve().parents[1]/'chatify/web'
   s=(w/'settings.html').read_text();self.assertIn('floating-more',s);self.assertIn('aria-label="More look actions"',s)
   self.assertIn('.doc-scene .doc-spark rect{fill:var(--lime)}',(w/'style.css').read_text())
+class PipelineTerminologyCostNotes(unittest.TestCase):
+ def test_diagram_uses_stage_labels_and_help_not_blanked(self):
+  w=Path(__file__).resolve().parents[1]/'chatify/web'
+  js=(w/'pipeline.js').read_text()
+  self.assertIn('(s?s.label:k)',js)
+  self.assertNotIn('prompts.querySelector(".help").textContent=""',js)
+  self.assertIn('add model calls when enabled',js)
+ def test_optional_stages_say_they_add_a_model_call(self):
+  from chatify.prompts import STAGES
+  for key,s in STAGES.items():
+   if s['optional']:self.assertIn('model call',s['help'],key)

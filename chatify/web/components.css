@@ -146,7 +146,7 @@ html:not([data-motion=none]):not([data-motion=calm]) .app-builder .builder-final
 /* Chosen direction 1: quiet cards, no alternative layout modes. */
 .builder-final-api-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .builder-final-api{background:#fff;border-color:#ddd5ca}
-.builder-api-mark{border-radius:50%;background:#eee9e2}
+.builder-api-mark{border-radius:50%;background:#eee9e2}.builder-api-mark svg{width:18px;height:18px}
 .builder-api-fit p{-webkit-line-clamp:1}
 @media(max-width:760px){.builder-final-api-grid{grid-template-columns:1fr}}
 /* Build with AI is the recommended path: keep the primary treatment in the studio actions row */
