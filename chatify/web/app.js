@@ -1403,6 +1403,7 @@ async function regen(turn, style, from) {
   finally { regenInFlight.delete(turn); }
 }
 let autosizeTimer = 0;
+const contentSized = (() => { try { return typeof CSS !== "undefined" && CSS.supports && CSS.supports("field-sizing", "content"); } catch (_) { return false; } })();
 const autosize = () => {
   const q = $("#q"); if (!q) return;
   const cap = 140; // the CSS max-height; asking for more would be clamped anyway
@@ -1413,12 +1414,16 @@ const autosize = () => {
   // Stop button then, and it must not move under the pointer between the click and
   // the settled state. A clipped draft at rest is still corrected.
   const fitIfClipped = () => { if (S.busy) return; if (q.scrollHeight > q.clientHeight + 1) fit(); };
+  // Where the engine can size a textarea from its own content, let it: the box
+  // then grows in the same layout pass as the text, so a draft is never clipped
+  // for a frame and nothing has to be measured or corrected from here.
+  // "auto" is the inline statement that the box follows its content; with
+  // field-sizing the engine does the sizing in the same layout pass.
+  if (contentSized) { q.style.height = "auto"; return; }
   fit();
-  // The first fit can read scrollHeight before the browser has re-wrapped the new
-  // text, so a draft that needs a second line is left clipped for a frame and the
-  // composer then grows under the reader's eyes. Forcing the reflow here and
-  // re-fitting only when the box is actually clipped settles it inside this
-  // input event, at the cost of one layout read per keystroke that clipped.
+  // Fallback for engines without field-sizing: the first fit can read
+  // scrollHeight before the browser has re-wrapped the new text, so force the
+  // reflow and re-fit inside the same input event when the box is clipped.
   if (q.scrollHeight > q.clientHeight + 1) { void q.offsetHeight; fit(); }
   // The width can settle after the first measurement: a notice appears, the thread
   // reflows, a webfont lands. That re-wraps the draft and grows it past the height
