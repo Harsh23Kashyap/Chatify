@@ -42,8 +42,8 @@ gallery:
       tags: [F1 tech & rules, FIA sources]
     - dir: newsnerd-sample
       slug: newsnerd
-      tagline: Understand the news and check the source. This demo answers from an
-        offline demo corpus, not live news and not live AI.
+      tagline: Understand the news and check the source. This demo answers from its
+        setup guide, not live news and not live AI.
       accent: '#757a26'
       icon: news
       tags: [News literacy, Source checks, Offline demo]

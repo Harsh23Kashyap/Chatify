@@ -58,7 +58,7 @@ class WikipediaRankingTests(unittest.TestCase):
 
     def test_scores_by_service_position_and_asks_service_for_k(self):
         # Current contract: no connector-side slicing or re-ranking; the service
-        # is asked for k results and everything returned is kept, scored 1/(n+1)
+        # is asked for k plus disambiguation headroom; kept pages are scored 1/(n+1)
         # in service order.
         payload = _pages(
             ("One", 1, "first."), ("Two", 2, "second."), ("Three", 3, "third."),
@@ -69,9 +69,26 @@ class WikipediaRankingTests(unittest.TestCase):
             return payload
         with patch('chatify.connectors.open_sources._get', side_effect=fake):
             out = make_connector({"id": "w", "label": "W", "type": "wikipedia"}).search("q", 2)
-        self.assertEqual([e["title"] for e in out], ["One", "Two", "Three"])
-        self.assertEqual([e["score"] for e in out], [1.0, 0.5, 1.0 / 3])
-        self.assertIn("gsrlimit=2", seen['url'])
+        self.assertEqual([e["title"] for e in out], ["One", "Two"])
+        self.assertEqual([e["score"] for e in out], [1.0, 0.5])
+        self.assertIn("gsrlimit=4", seen['url'])  # headroom so dropped disambiguation pages do not shrink k
+
+    def test_disambiguation_pages_do_not_take_evidence_slots(self):
+        payload = _pages(
+            ("Mars (disambiguation)", 1, "Mars most commonly refers to the planet. Mars may also refer to a singer and a company."),
+            ("Mars", 2, "Mars is the fourth planet from the Sun."),
+            ("Mercury (disambiguation)", 3, "Mercury may refer to a planet, an element or a god."),
+        )
+        out = self._search(payload, "Why is Mars red?", 6)
+        self.assertEqual([e["title"] for e in out], ["Mars"])
+
+    def test_disambiguation_kept_when_meanings_are_asked(self):
+        payload = _pages(
+            ("Mars (disambiguation)", 1, "Mars may refer to a planet or a god."),
+            ("Mars", 2, "Mars is the fourth planet from the Sun."),
+        )
+        out = self._search(payload, "What are the different meanings of Mars?", 6)
+        self.assertEqual(out[0]["title"], "Mars (disambiguation)")
 
     def test_skips_unusable_pages_and_keeps_order(self):
         payload = _pages(
