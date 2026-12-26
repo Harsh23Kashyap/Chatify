@@ -1365,14 +1365,16 @@ const autosize = () => {
   const q = $("#q"); if (!q) return;
   const cap = 140; // the CSS max-height; asking for more would be clamped anyway
   const fit = () => { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, cap) + "px"; };
+  // Only correct a box that is actually hiding text. A settled composer must not
+  // move on its own: the geometry a reader (or a test) sees has to stay put.
+  const fitIfClipped = () => { if (q.scrollHeight > q.clientHeight + 1) fit(); };
   fit();
   // The width can settle after the first measurement: a notice appears, the thread
   // reflows, a webfont lands. That re-wraps the draft and grows it past the height
-  // we just set, which cut the last line mid-word in a 390 wide composer. Measure
-  // again on the next frame and once more after the layout has had time to settle.
-  requestAnimationFrame(fit);
+  // we just set, which cut the last line mid-word in a 390 wide composer.
+  requestAnimationFrame(fitIfClipped);
   clearTimeout(autosizeTimer);
-  autosizeTimer = setTimeout(fit, 120);
+  autosizeTimer = setTimeout(fitIfClipped, 120);
 };
 
 function updateModelBadge() {
