@@ -43,7 +43,13 @@ class Wikipedia:
         self.lang = re.sub(r"[^a-z\-]", "", str(block.get("lang", "en")).lower()) or "en"
 
     def search(self, query, k=6, recent=False):
-        q = urllib.parse.urlencode({"action": "query", "generator": "search", "gsrsearch": query, "gsrlimit": k, "prop": "extracts",
+        # A disambiguation page lists every sense of a word (planet, singer,
+        # company); as evidence it lets an answer cite the wrong sense. Drop
+        # those pages unless the question asks about meanings, and fetch
+        # headroom so dropping them does not shrink the evidence below k.
+        # Service relevance order is otherwise preserved (see ranking tests).
+        meanings = bool(re.search(r"\b(disambiguat\w*|meanings?|mean|refer to|different senses?)\b", query or "", re.I))
+        q = urllib.parse.urlencode({"action": "query", "generator": "search", "gsrsearch": query, "gsrlimit": min(50, max(k, k * 2)), "prop": "extracts",
                                     "exintro": 1, "explaintext": 1, "exlimit": "max", "format": "json", "formatversion": 2, "redirects": 1})
         data = _get("https://%s.wikipedia.org/w/api.php?%s" % (self.lang, q))
         pages = (data.get("query") or {}).get("pages") or []
@@ -54,8 +60,13 @@ class Wikipedia:
             title = _clean(p.get("title"))
             if not (text and title):
                 continue
+            if not meanings and (title.lower().endswith("(disambiguation)")
+                                 or re.search(r"\bmay (also )?refer to\b", text[:300], re.I)):
+                continue
             url = "https://%s.wikipedia.org/wiki/%s" % (self.lang, urllib.parse.quote(title.replace(" ", "_")))
-            out.append(Evidence(title, text[:1500], url, [], "", "Wikipedia", self.id, 1.0 / (n + 1), "wiki:" + str(p.get("pageid", title))))
+            out.append(Evidence(title, text[:1500], url, [], "", "Wikipedia", self.id, 1.0 / (len(out) + 1), "wiki:" + str(p.get("pageid", title))))
+            if len(out) >= k:
+                break
         return out
 
 
