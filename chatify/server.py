@@ -1183,7 +1183,7 @@ def make_handler(cfg, engine):
                 if exports.FPDF is None:
                     raise ValueError(exports.PDF_MISSING_EXTRA)
                 return self._send(200, pdf_bytes(effective_app()["title"], t,themestore.value.get("light",{}).get("brand",cfg["app"]["accent"]),effective_app()["tagline"],cfg["sources"]), "application/pdf",
-                                  {"Content-Disposition": 'attachment; filename="answer.pdf"'})
+                                  {"Content-Disposition": 'attachment; filename="%s.pdf"' % (re.sub(r"[^A-Za-z0-9]+","-",t.get("question","answer")).strip("-")[:60] or "answer")})
             return self._send(404, {"error": "Not found"})
 
         def _error_page(self, code):

@@ -409,7 +409,7 @@ function showSources(evidence, hl, trigger, question) {
   const draw = (only) => {
     list.replaceChildren(...evidence.filter((e) => !only || e.source === only).map((e) => el("div", { class: "src" + (e.n === hl ? " hl" : "") },
       el("b", { text: e.n + ". " + plainText(e.title) }),
-      el("small", { text: [(e.authors || []).slice(0, 3).join(", "), e.year, e.venue, e.document, e.page ? "page " + e.page : e.section, e.attribution, e.retrieved ? "fetched " + e.retrieved : "", e.ocr ? "OCR text, check original" : "", e.content_kind === "title_only" ? "Title only; no abstract or article text" : ""].filter(Boolean).join(" · ") }),
+      el("small", { text: [(e.authors || []).slice(0, 3).join(", "), e.year, e.venue, e.document, e.page ? "page " + e.page : e.section, e.attribution, e.date_src === "facts current as of" && e.year ? "facts current as of " + e.year : "", e.retrieved ? "fetched " + e.retrieved : "", e.ocr ? "OCR text, check original" : "", e.content_kind === "title_only" ? "Title only; no abstract or article text" : ""].filter(Boolean).join(" · ") }),
       highlight(el("p", {class:e.text ? "source-text" : "source-unavailable"}), e.text ? excerptWindow(plainText(e.text), basis, 280) : "Source excerpt unavailable. This saved reference has no text to inspect.", terms),
       e.url ? el("a", { href: e.url, target: "_blank", rel: "noopener noreferrer", text: "Open source" }) : null)));
   };
@@ -513,7 +513,9 @@ function turnView(t, prev) {
     const only = (node) => bub.append(el("div", { class: "nf-tips" }, node));
     if (t.model_status === "no_key") {
       cause("No API key is saved for this model, so the question was not sent to it.");
-      only(el("a", { class: "tip", href: (window.CC_APP_BASE || "") + "/settings.html#sec-model" }, el("span", { text: "Add a key in Configuration" }), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" })));
+      bub.append(el("div", { class: "nf-tips" },
+        el("a", { class: "tip", href: (window.CC_APP_BASE || "") + "/settings.html#sec-model" }, el("span", { text: "Add a key in Configuration" }), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" })),
+        tip("Search the sources only", async () => { S.previewOnce = true; await retryTurn(); })));
     } else if (t.withheld) {
       // What happened, then why. The reason itself comes from the record the server sent,
       // so the line under the heading can never describe a cause that did not happen.

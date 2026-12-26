@@ -174,6 +174,11 @@ def _norm_date(value):
                     return ""
                 out += "-%02d" % dy
         return out
+    m = re.match(r"(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})\b", v)
+    if m and m.group(2).lower()[:3] in {k[:3]: v2 for k, v2 in _MONTHS.items()}:
+        mo = {k[:3]: v2 for k, v2 in _MONTHS.items()}[m.group(2).lower()[:3]]
+        dy = int(m.group(1))
+        return "%s-%02d-%02d" % (m.group(3), mo, dy) if 1 <= dy <= 31 else ""
     m = re.match(r"([A-Za-z]+)\s+(\d{4})\b", v)
     if m and m.group(1).lower() in _MONTHS:
         return "%s-%02d" % (m.group(2), _MONTHS[m.group(1).lower()])
@@ -209,6 +214,11 @@ def document_date(raw):
             d = _norm_date(m.group(1))
             if d:
                 return d, "header"
+        m = re.match(r"facts current as of\s+(.+?)(?:\s*\(|\.|$)", s, re.I)
+        if m:
+            d = _norm_date(m.group(1))
+            if d:
+                return d, "facts current as of"
     return "", ""
 
 def document_attribution(raw):
@@ -431,7 +441,7 @@ class LocalFiles:
             ranked = sorted([(float(value), d) for value, (_, d) in zip(predictions, candidate)], key=lambda x: -x[0])
             scored = [(1.0 / (rank + 1), d) for rank, (_, d) in enumerate(ranked)]
         return [{**Evidence(d["title"], d["text"], d.get("attribution_url", ""), [], d.get("date", ""), "", self.id, s, d["id"],
-                            attribution=d.get("attribution", ""), retrieved=d.get("retrieved", "")),
+                            attribution=d.get("attribution", ""), retrieved=d.get("retrieved", "")), "date_src": d.get("date_src", ""),
                  **({"document": d["document"], "version": d["version"], "section": d["section"], "page": d["page"], "ocr": d["ocr"]} if "version" in d else {})} for s, d in scored[:k]]
 
     @staticmethod

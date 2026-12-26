@@ -105,7 +105,8 @@ def _rtl_dominant(text):
 
 
 class _AnswerPDF(FPDF if FPDF is not None else object):
-    def __init__(self,doc_title,accent):
+    def __init__(self,doc_title,accent,footer_note=''):
+        self._footer_note=footer_note
         super().__init__(unit='pt',format='A4')
         self._doc_title=doc_title
         self._accent=accent
@@ -128,7 +129,7 @@ class _AnswerPDF(FPDF if FPDF is not None else object):
     def footer(self):
         self.set_draw_color(217,224,214);self.set_line_width(0.5);self.line(50,783,545,783)
         self.set_font('noto','',8);self.set_text_color(99,115,107)
-        self.set_xy(50,790);self.cell(0,12,'%s | %d / {nb}'%(self._doc_title[:60],self.page_no()))
+        self.set_xy(50,786);self.multi_cell(495,10,(self._footer_note+' | ' if self._footer_note else '')+'%s | %d / {nb}'%(self._doc_title[:60],self.page_no()))
 
 def _evidence_key(e):
     """Two passages from the same file share this key; different files do not."""
@@ -173,7 +174,7 @@ def chat_markdown(title, turns, sources=None):
 
 def _answer_pdf_line(line):
     """Small presentation-only Markdown subset; code/unmatched syntax stays literal."""
-    if '`' in line:return 'body',line
+    line=re.sub(r'`([^`]+)`',r'\1',line)
     heading=re.fullmatch(r'#{1,6} +(.+?) *',line)
     if heading:return 'answer_heading',heading.group(1)
     strong=re.compile(r'(?<![\w\\*])\*\*(?=\S)(.+?\S|\S)\*\*(?![\w*])')
@@ -190,7 +191,6 @@ def pdf_bytes(title, turn, accent="#173f35", tagline="", sources=None):
     if FPDF is None:
         raise RuntimeError(PDF_MISSING_EXTRA)
     blocks=[('label','ANSWER NOTE'),('title',title),('muted',tagline),('space',''),('label','YOUR QUESTION'),('question',turn['question']),('space',''),('heading','Answer')]
-    if answer_note(turn):blocks += [('muted',answer_note(turn)),('space','')]
     # Recompose markdown tables into readable labeled rows for narrow PDF pages.
     lines=turn['answer'].split('\n');i=0
     cells=lambda line:[x.strip().replace('\\|','|') for x in re.split(r'(?<!\\)\|',line.strip().strip('|'))]
@@ -210,7 +210,7 @@ def pdf_bytes(title, turn, accent="#173f35", tagline="", sources=None):
     if note:blocks += [('space',''),('muted',note)]
     blocks += [('space',''),('heading','Sources at answer time')]
     for i,e in enumerate(turn['evidence'],1):
-        blocks += [('source','[%d] %s'%(e.get('n',i),_plain(e['title']))),('muted',snapshot(e).replace(' · ',' | ')),('muted',e.get('url') or ''),('space','')]
+        blocks += [('source','[%d] %s'%(e.get('n',i),_plain(e['title']))),('muted',snapshot(e).replace(' · ',' | ')),('url',e.get('url') or ''),('space','')]
     blocks += [('muted','Source versions are snapshots. Linked documents may change.')]
     # Bundled Noto Sans + Noto Sans Devanagari (SIL OFL 1.1) with HarfBuzz
     # shaping cover ordinary generated answer text, including Hindi. Scripts the
@@ -222,8 +222,8 @@ def pdf_bytes(title, turn, accent="#173f35", tagline="", sources=None):
     # (style, size, block line pitch, color) - mirrors the former hand-rolled
     # layout: same paper, margins, pitch and palette, now real Unicode fonts.
     ink=(23,36,31);mut=(99,115,107)
-    styles={'label':('B',8,36,rgb),'title':('B',30,38,rgb),'heading':('B',20,30,rgb),'question':('B',16,24,ink),'body':('',11,17,ink),'answer_heading':('B',12,20,ink),'source':('B',10,17,rgb),'muted':('',9,14,mut)}
-    pdf=_AnswerPDF(str(title)[:120],rgb)
+    styles={'url':('','9',14,(155,56,33)),'label':('B',8,36,rgb),'title':('B',30,38,rgb),'heading':('B',20,30,rgb),'question':('B',16,24,ink),'body':('',11,17,ink),'answer_heading':('B',12,20,ink),'source':('B',10,17,rgb),'muted':('',9,14,mut)}
+    pdf=_AnswerPDF(str(title)[:120],rgb,answer_note(turn))
     pdf.add_page()
     for bi,(kind,text) in enumerate(blocks):
         if kind=='space':pdf.ln(14);continue
@@ -261,5 +261,5 @@ def pdf_bytes(title, turn, accent="#173f35", tagline="", sources=None):
         # Left-aligned text avoids the wide inter-word gaps justification opens
         # in narrow answer bullets (R5 PDF review 2026-10-25). RTL-dominant
         # paragraphs anchor right instead; the shaper reorders the runs.
-        pdf.multi_cell(0,pitch,text,new_x='LMARGIN',new_y='NEXT',align='R' if _rtl_dominant(text) else 'L')
+        pdf.multi_cell(0,pitch,text,new_x='LMARGIN',new_y='NEXT',align='R' if _rtl_dominant(text) else 'L',link=text if kind=='url' and text.startswith(('http://','https://')) else '')
     return bytes(pdf.output())
