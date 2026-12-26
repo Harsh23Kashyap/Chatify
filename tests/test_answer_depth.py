@@ -38,6 +38,11 @@ class AnswerDepth(unittest.TestCase):
         for n in [-1,0,255,32769,1.5,True,'4096',float('nan')]:
             with self.subTest(n=n):self.assertRaises(schema.ConfigError,schema.validate,{'provider':{'max_output_tokens':n}})
             with self.subTest(fallback=n):self.assertRaises(schema.ConfigError,schema.validate,{'provider':{'fallback':{'type':'mock','max_output_tokens':n}}})
+    def test_invalid_limit_error_uses_plain_label(self):
+        with self.assertRaises(schema.ConfigError) as cm:
+            schema.validate({'provider':{'max_output_tokens':10}})
+        self.assertIn('Answer output limit must be between 256 and 32768',str(cm.exception))
+        self.assertNotIn('provider.max_output_tokens',str(cm.exception))
     def test_openai_and_reasoning_request_fields(self):
         for model,key in [('gpt-4.1-mini','max_tokens'),('gpt-5','max_completion_tokens'),('o3','max_completion_tokens')]:
             c=schema.validate({'provider':{'type':'openai','model':model,'max_output_tokens':6000}})
