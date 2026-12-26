@@ -351,7 +351,12 @@ function chatTitleFrom(q, limit = 60) {
 }
 function sendIcon(name, label) {
   const send = $("#send"); send.replaceChildren(name === "send" && TV("emoji_send") ? CCEmoji.node(TV("emoji_send"),TV("emoji_send_animated"),"",["calm","none"].includes(TV("motion"))) : svg(name)); send.setAttribute("aria-label", label); rdy();
-  if (motionAllowed() && send.animate) send.animate([{opacity:.5,transform:"scale(.95)"},{opacity:1,transform:"scale(1)"}],{duration:150,easing:"ease-out"});
+  // The press feedback belongs to the glyph, not to the button. Animating the
+  // button's own transform shrank its box to 41.8px inside a 44px slot and moved
+  // it 1.1px for 150ms after every send, so the button under the pointer was not
+  // where the click left it.
+  const glyph = send.firstElementChild || send;
+  if (motionAllowed() && glyph.animate) glyph.animate([{opacity:.5,transform:"scale(.95)"},{opacity:1,transform:"scale(1)"}],{duration:150,easing:"ease-out"});
 }
 function motionAllowed() { return !["none","calm"].includes(document.documentElement.dataset.motion) && !matchMedia("(prefers-reduced-motion: reduce)").matches; }
 let sourceExit, sourceTrigger, sourceShield = new Map();
@@ -1409,6 +1414,12 @@ const autosize = () => {
   // the settled state. A clipped draft at rest is still corrected.
   const fitIfClipped = () => { if (S.busy) return; if (q.scrollHeight > q.clientHeight + 1) fit(); };
   fit();
+  // The first fit can read scrollHeight before the browser has re-wrapped the new
+  // text, so a draft that needs a second line is left clipped for a frame and the
+  // composer then grows under the reader's eyes. Forcing the reflow here and
+  // re-fitting only when the box is actually clipped settles it inside this
+  // input event, at the cost of one layout read per keystroke that clipped.
+  if (q.scrollHeight > q.clientHeight + 1) { void q.offsetHeight; fit(); }
   // The width can settle after the first measurement: a notice appears, the thread
   // reflows, a webfont lands. That re-wraps the draft and grows it past the height
   // we just set, which cut the last line mid-word in a 390 wide composer.
