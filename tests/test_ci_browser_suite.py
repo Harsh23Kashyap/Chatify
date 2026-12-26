@@ -26,5 +26,15 @@ class BrowserOrchestrationTests(unittest.TestCase):
    self.assertNotIn('OPENAI_API_KEY',suite.base_env());self.assertNotIn('GITHUB_TOKEN',suite.base_env())
  def test_shards_cover_once(self):
   cases=sorted(suite.load_manifest()['cases']);seen=[]
-  for shard in range(12):seen.extend(n for i,n in enumerate(cases) if i%12==shard)
+  for shard in range(12):seen.extend(n for n in cases if suite.shard_of(n,12)==shard)
   self.assertEqual(sorted(seen),cases)
+ def test_shard_membership_does_not_move_when_a_case_is_added(self):
+  # A new contract used to shift every later case one shard along, so an unrelated
+  # green contract could go red just by gaining an alphabetical neighbour.
+  cases=sorted(suite.load_manifest()['cases'])
+  before={n:suite.shard_of(n,12) for n in cases}
+  after={n:suite.shard_of(n,12) for n in cases+['a_case_that_does_not_exist_yet_browser.cjs']}
+  self.assertEqual(before,{n:after[n] for n in cases})
+  sizes={s:sum(1 for n in cases if suite.shard_of(n,12)==s) for s in range(12)}
+  self.assertEqual(set(sizes),set(range(12)),sizes)
+  self.assertLessEqual(max(sizes.values())-min(sizes.values()),12,sizes)

@@ -13,12 +13,12 @@ app:
   tagline: Understand the news. Check the source.
   accent: '#173f35'
   accent2: '#d7ef72'
-  footer: Local development sample. Offline Demo is not live news. Free API results
-    are delayed.
+  footer: Offline demo. Answers come from the setup guide, not live news. Live
+    news needs a configured API key.
   examples:
-  - AI regulation
-  - renewable energy
-  - India economy
+  - What is NewsNerd?
+  - How delayed are the free GNews and NewsAPI results?
+  - Do citations verify a publisher's claim?
   language: en
   theme: light
 provider:
@@ -63,8 +63,9 @@ prompt:
   answer_note: Free news API snippets can be delayed or incomplete. Open original
     links for context.
   revise: false
-  no_evidence: No matching news evidence was found. Try a shorter keyword query or
-    check the configured key.
+  no_evidence: Live news needs a free news API key, and none is saved yet. Open Configuration,
+    Sources and APIs, to add one. Until then this app can only answer from its own guide. Ask
+    what NewsNerd covers, or how to connect the news API.
 memory:
   enabled: true
   recent_turns: 4

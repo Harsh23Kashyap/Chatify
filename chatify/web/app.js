@@ -30,7 +30,7 @@ const LATEX_SYMBOLS = {
 const LATEX_NAMES = Object.keys(LATEX_SYMBOLS).sort((a, b) => b.length - a.length);
 const LATEX_KNOWN = new RegExp("\\\\(" + LATEX_NAMES.join("|") + ")(?![A-Za-z])", "g");
 function plainText(t) {
-  t = String(t || "");
+  t = String(t || "").split("\n").filter((line) => !/^[A-Z_]+_FACTS_JSON:/.test(line.trim())).join("\n");
   t = t.replace(/\$\$([^$]+)\$\$/g, (m, c) => " " + c.trim() + " ");
   t = t.replace(/\$([^$\n]+)\$/g, (m, c) => c);
   // Bare legacy font switches carry no content: drop them ("M_{\rm UV}" ->
@@ -164,6 +164,7 @@ const ICON = {
   collapse: "M15 5l-7 7 7 7",
   close: "M6 6l12 12M18 6L6 18",
   more: "M6 12h.01M12 12h.01M18 12h.01",
+  bot: "M5 8h14v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM12 8V4M8 4h8M9 13h.01M15 13h.01",
 };
 const svg = (n) => { const e = document.createElementNS("http://www.w3.org/2000/svg", "svg"); e.setAttribute("viewBox", "0 0 24 24"); e.setAttribute("width", "18"); e.setAttribute("height", "18"); e.setAttribute("fill", "none"); e.setAttribute("stroke", "currentColor"); e.setAttribute("stroke-width", "2"); e.setAttribute("stroke-linecap", "round"); e.setAttribute("stroke-linejoin", "round"); const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", ICON[n]); e.append(p); return e; };
 const S = { view: "chat", scope: null, suggestions: null, cfg: null, chat: null, topic: null, newTopic: false, tab: "chats", sources: new Set(), turns: [], ratings: {}, temp: false, useProfile: localStorage.getItem("cc_profile_on") === "1", busy: false, token: localStorage.getItem("cc_token") || "" };
@@ -172,7 +173,7 @@ const TV = (k) => ((window.CCTheme && window.CCTheme.value) || {})[k] || "";
 const PREVIEW = !!window.__ccPreview;
 function avatar(kind) {
   const e = TV(kind === "bot" ? "emoji_bot" : "emoji_you"), a = S.cfg.app;
-  return el("div", { class: "av " + kind + (e ? " emo" : "") },e?CCEmoji.node(e,TV((kind==="bot"?"emoji_bot":"emoji_you")+"_animated"),"",["calm","none"].includes(TV("motion"))):document.createTextNode(kind==="bot"?(TV("txt_title")||a.title||"AI").replace(/[^A-Za-z]/g,"").slice(0,2):"You"));
+  return el("div", { class: "av " + kind + (e ? " emo" : "") },e?CCEmoji.node(e,TV((kind==="bot"?"emoji_bot":"emoji_you")+"_animated"),"",["calm","none"].includes(TV("motion"))):svg(kind==="bot"?"bot":"user"));
 }
 async function api(path, body) {
   const h = { "Content-Type": "application/json" };
@@ -231,7 +232,7 @@ function toast(msg, actionLabel, action) {
   const close=()=>{clearTimeout(timer);observer?.disconnect();window.removeEventListener("resize",place);t.remove()};t.dismissNotice=close;
   const place=()=>{t.style.bottom=(innerHeight-($(".composer")?.getBoundingClientRect().top||innerHeight-110)+16)+"px";centerToast(t)};
   if(action){const button=el("button",{type:"button",class:"toast-action",text:actionLabel,onclick:async()=>{if(button.disabled)return;button.disabled=true;try{await action();close()}catch(e){message.textContent=e.message||"Could not complete that action. Try again.";button.disabled=false}}});t.append(button)}
-  t.append(el("button",{type:"button",class:"toast-dismiss","aria-label":"Dismiss notification",title:"Dismiss notification",text:"×",onclick:close}));
+  t.append(el("button",{type:"button",class:"toast-dismiss","aria-label":"Dismiss notification",title:"Dismiss notification",onclick:close}, svg("close")));
   document.body.append(t);place();if(window.ResizeObserver&&$(".composer")){observer=new ResizeObserver(place);observer.observe($(".composer"))}window.addEventListener("resize",place);
   const lifetime=Math.min(16000,Math.max(3500,1500+String(msg).length*65));
   const wait=()=>{clearTimeout(timer);if(!action)timer=setTimeout(close,lifetime)};
@@ -536,7 +537,7 @@ function turnView(t, prev) {
   if (usable && weak.length) meta.append(el("button", { "data-more": "1", "data-group": "read", class: "chip warn", title: "Sentences without a valid citation or with little overlap with the cited text. Click to see them.", onclick: () => CCDialog.alert("Check these sentences:\n\n" + weak.map((l) => "- " + l.claim).join("\n"),{title:"Sentences to check"}) }, weak.length + " to check"));
   if (t.seconds !== undefined) meta.append(el("span", { "data-more": "1", "data-group": "read", class: "chip", title: t.withheld ? "Time before the answer was withheld" : "Time to answer" }, (t.withheld ? "withheld in " : "") + (t.seconds < 1 ? "<1s" : t.seconds + "s")));
   if (t.standalone && t.standalone !== t.question) meta.append(el("span", { class: "chip understood-as", title: "Understood as" }, "Understood as: " + t.standalone));
-  if (t.scope) meta.append(el("span", {class:"chip scope-used", text:"Scoped: " + (t.scope.document || t.scope.source)}));
+  if (t.scope) meta.append(el("span", {class:"chip scope-used", text:"Scoped: " + scopeLabel(t.scope)}));
   meta.append(el("button", { "data-more": "1", "data-group": "read", class: "chip", title: "How this answer was built", onclick: () => contextDialog(t) }, "Context"));
   let answerCopyStatus;
   if (canCopy) {
@@ -740,16 +741,23 @@ async function download(path, name) {
 // there is one, that nothing is saved in a temporary chat, or the plain citation reminder.
 function composerHint(){
   const line = $("#hint"); if (!line) return;
-  const scope = S.scope ? (S.scope.document || S.scope.source) : null;
+  const scope = S.scope ? scopeLabel(S.scope) : null;
   line.textContent = S.temp ? "Temporary chat; nothing here is saved."
     : scope ? "Scope: " + scope + ". Answers cite their sources."
     : (TV("txt_hint") || "Check the source before relying on it.");
 }
 
+function scopeLabel(scope){
+  if (!scope) return "";
+  if (scope.document) return scope.document;
+  if (scope.source === "uploads") return "My uploads";
+  const row = ((S.cfg && S.cfg.sources) || []).find((src) => src.id === scope.source);
+  return (row && (row.label || row.id)) || scope.source;
+}
 function scopeChip() {
  const p=$("#scopeChip");p.replaceChildren();composerHint();
- $("#scopeBtn").setAttribute("aria-label","Source scope: "+(S.scope?("only "+(S.scope.document||S.scope.source)):"all documents"));
- if (S.scope) p.append(el("span",{class:"scope-selected-label",text:"Only " + (S.scope.document || S.scope.source),title:"Only " + (S.scope.document || S.scope.source)}),el("button",{class:"chip",onclick:()=>{S.scope=null;scopeChip();focusBack($("#scopeBtn"),$("#toolsToggle"),$("#q"))}},"Clear"));
+ $("#scopeBtn").setAttribute("aria-label","Source scope: "+(S.scope?("only "+scopeLabel(S.scope)):"all documents"));
+ if (S.scope) p.append(el("span",{class:"scope-selected-label",text:"Only " + scopeLabel(S.scope),title:"Only " + scopeLabel(S.scope)}),el("button",{class:"chip",onclick:()=>{S.scope=null;scopeChip();focusBack($("#scopeBtn"),$("#toolsToggle"),$("#q"))}},"Clear"));
 }
 
 // B8: whichever control the reader actually pressed carries the busy state, the loading
@@ -1077,7 +1085,12 @@ function stashDraft() {
 }
 function restoreDraft() {
   const value = drafts.get(S.chat) || "";
-  if ($("#q").value !== value) { $("#q").value = value; autosize(); rdy(); }
+  if ($("#q").value !== value) {
+    const q = $("#q");
+    q.value = value;
+    if (value) { q.setSelectionRange(0, 0); q.scrollTop = 0; }
+    autosize(); rdy();
+  }
 }
 async function openChat(id) {
   if (!(await confirmTemporaryExit())) return;
@@ -1504,14 +1517,21 @@ async function init() {
       }});content.append(preview);(Object.values(inputs)[0]||preview).focus();
      };form();
     }},tool.label));
-    if(!catalog.length)content.append(el('p',{class:'action-empty',role:'status',text:'No actions enabled.'}));
+    if(!catalog.length){
+      // A dead end that only said "No actions enabled" told the reader nothing: what an
+      // action is, or why this app has none (19 Dec review, Chat Actions).
+      content.append(el('h3',{text:'No actions are enabled in this app.'}),
+        el('p',{class:'action-empty',role:'status',text:'Actions let a question save or show a note inside this app. An app switches them on in its configuration; until then there is nothing to review here.'}),
+        el('p',{class:'h',text:S.cfg?.configuration_readonly?'This copy is read-only, so actions cannot be switched on here. Run your own copy to add them.':'This app\'s configuration lists which actions it allows. Nothing here can change your files until an action is enabled and you confirm it.'}));
+    }
     dialog.append(el('footer',{},el('button',{class:'chip',onclick:()=>dialog.close()},'Close')));dialog.addEventListener('close',()=>{dialog.remove();focusBack($('#actionsBtn'),$('#toolsActions'),$('#toolsToggle'),$('#q'))});document.body.append(dialog);dialog.showModal();
-   }catch(err){setToolState('actions',{error:'Could not load actions: '+err.message+'. Try Actions again.'})}finally{setToolState('actions',{busy:false,label:''});trigger.textContent=original;trigger.style.minWidth=originalMinWidth;if(altTrigger){altTrigger.dataset.running='false';altTrigger.removeAttribute('aria-busy');altTrigger.textContent=altOriginal}}
+   }catch(err){setToolState('actions',{error:'Could not load actions: '+err.message+'. Try Actions again.'})}finally{setToolState('actions',{busy:false,label:''});trigger.textContent=original;trigger.style.minWidth=originalMinWidth;}
   };
   composerHint();
   $("#q").addEventListener("input", autosize);
   $("#q").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
   $("#exportChat").addEventListener("click", async () => {
+    if (S.temp && S.turns.length) return toast("Temporary chats are not saved, so there is no export. Copy the answer instead.");
     if (!S.chat || !S.turns.length) return toast("Nothing to export yet");
     const headers = S.token ? { Authorization: "Bearer " + S.token } : {};
     let r; try { r = await fetch("/api/export?chat=" + S.chat, { headers }); } catch (_) { return toast("Could not reach the app, so nothing was exported."); }
@@ -1533,7 +1553,7 @@ async function init() {
   $("#menu").setAttribute("aria-controls", "side");
   const navT = $("#navToggle");
   if (navT) {
-    const setNavOpen = (open) => { document.body.classList.toggle("nav-open", open); navT.setAttribute("aria-expanded", String(open)); const main = $("#app"); if (main) main.inert = open; };
+    const setNavOpen = (open) => { document.body.classList.toggle("nav-open", open); navT.setAttribute("aria-expanded", String(open)); navT.title = open ? "Close navigation" : "Open navigation"; navT.setAttribute("aria-label", navT.title); const main = $("#app"); if (main) main.inert = open; };
     navT.addEventListener("click", (e) => { e.stopPropagation(); setNavOpen(!document.body.classList.contains("nav-open")); });
     document.addEventListener("click", (e) => { if (document.body.classList.contains("nav-open") && !e.target.closest(".common-nav") && !e.target.closest("#navToggle")) setNavOpen(false); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("nav-open")) { setNavOpen(false); navT.focus(); } });
@@ -1564,7 +1584,7 @@ async function init() {
   $("#menu").replaceChildren(svg($("#menu").dataset.docked==="true"?"collapse":"menu")); $("#upload").replaceChildren(svg("clip")); $("#exportChat").replaceChildren(svg("tray")); $("#newTopic").replaceChildren(svg("topic")); $("#newTopic").onclick = () => { S.newTopic = true; S.topic = null; toast("Next question starts a new conversation"); }; $("#send").replaceChildren(svg("send")); $("#jump").replaceChildren(svg("down"));
   $("#upload").addEventListener("click", uploadDialog);
   document.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key === "k") { e.preventDefault(); $("#search").focus(); } });
-  $("#tempBtn").replaceChildren(svg("temp")); $("#profileBtn").replaceChildren(svg("user")); $("#prevQ").replaceChildren(svg("up")); $("#nextQ").replaceChildren(svg("down"));
+  $("#tempBtn").replaceChildren(svg("temp")); $("#readingBtn")?.replaceChildren(svg("reading")); $("#navToggle")?.replaceChildren(svg("menu")); $("#sideClose")?.replaceChildren(svg("close")); $("#profileBtn").replaceChildren(svg("user")); $("#prevQ").replaceChildren(svg("up")); $("#nextQ").replaceChildren(svg("down"));
   $("#tempBtn").addEventListener("click", toggleTemp); $("#profileBtn").addEventListener("click", profileDialog);
   $("#prevQ").addEventListener("click", () => jumpQ(-1)); $("#nextQ").addEventListener("click", () => jumpQ(1));
   setupMic(); setupSimilar(); setupResizer();
