@@ -153,7 +153,8 @@ def make_handler(cfg, engine):
         by_id={row.get("id"): row for row in rows}
         ordered=[]
         for row in rows:
-            if row.get("variant_of") in by_id and row["variant_of"] != row.get("id"):
+            variant=row.get("variant_of")
+            if variant in by_id and variant != row.get("id"):
                 continue
             ordered.append(row)
             ordered.extend(v for v in rows if v.get("variant_of") == row.get("id") and v is not row)
