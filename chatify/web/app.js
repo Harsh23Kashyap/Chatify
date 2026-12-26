@@ -1380,7 +1380,10 @@ const autosize = () => {
   const fit = () => { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, cap) + "px"; };
   // Only correct a box that is actually hiding text. A settled composer must not
   // move on its own: the geometry a reader (or a test) sees has to stay put.
-  const fitIfClipped = () => { if (q.scrollHeight > q.clientHeight + 1) fit(); };
+  // Never re-flow the composer while a request is in flight: the send button is the
+  // Stop button then, and it must not move under the pointer between the click and
+  // the settled state. A clipped draft at rest is still corrected.
+  const fitIfClipped = () => { if (S.busy) return; if (q.scrollHeight > q.clientHeight + 1) fit(); };
   fit();
   // The width can settle after the first measurement: a notice appears, the thread
   // reflows, a webfont lands. That re-wraps the draft and grows it past the height
