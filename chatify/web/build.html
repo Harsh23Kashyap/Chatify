@@ -63,6 +63,12 @@
 <h1 id="yourappTitle">Your app is running</h1>
 <p class="build-sub" id="yourappSub">A local preview workspace, separate from this app. Play with it, check its evidence, change how it answers, and come back here to publish.</p>
 <div class="build-actions"><a id="yourappOpen" class="build-go" href="#" target="_blank" rel="noopener">Open your app <span aria-hidden="true">→</span></a><span class="build-note" id="yourappUrl"></span></div>
+<div class="build-block" id="yourappExpired" hidden role="status">
+<p class="build-blocktitle">This workspace has expired</p>
+<p class="build-note">The server no longer has this workspace, so its links would only return “not found”. Your saved draft on this server is the way back: start again from it, or download the app ZIP and keep it outside this demo. Nothing here claims the old workspace or its chats survived.</p>
+<div class="build-actions"><button type="button" id="expiredRestart" class="build-go">Start again from saved draft</button><button type="button" id="expiredDownload" class="build-ghost">Download app ZIP</button><button type="button" id="expiredRecheck" class="build-ghost">Check again</button></div>
+<p class="build-note" id="expiredNote" role="status"></p>
+</div>
 
 <div class="build-block"><p class="build-blocktitle">Check the evidence</p>
 <p class="build-note">Sends one test request to each source in your app. No model calls, no cost.</p>

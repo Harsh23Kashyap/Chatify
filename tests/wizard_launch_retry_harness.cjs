@@ -144,6 +144,14 @@ eval(src);
   assert.equal(qs('#iterPrompts').href,'','the dead configuration link loses its href');
   assert(qs('#yourappSub').textContent.includes('not answering'),'the reader is told why: '+qs('#yourappSub').textContent);
   assert(!/your saved data[^.]*unchanged/i.test(qs('#yourappSub').textContent),'the dead-workspace copy does not promise the saved data survived: '+qs('#yourappSub').textContent);
+  // A5: an expired workspace gets a recovery panel, not dead links alone, and
+  // every control that talks to the dead workspace is switched off.
+  assert.equal(qs('#yourappExpired').hidden,false,'expired panel shown for a dead workspace');
+  assert.equal(qs('#iterBuilder').disabled,true,'full Configuration button disabled for a dead workspace');
+  assert.equal(qs('#checkSources').disabled,true,'evidence check disabled for a dead workspace');
+  assert.equal(typeof qs('#expiredRestart').listeners.click,'function','restart-from-draft action wired');
+  assert.equal(typeof qs('#expiredDownload').listeners.click,'function','download ZIP action wired');
+  assert.equal(typeof qs('#expiredRecheck').listeners.click,'function','recheck action wired');
  }
  if(scenario.startsWith('versions-readonly')){
   if(scenario==='versions-readonly-workspace'){
@@ -189,6 +197,7 @@ eval(src);
   assert.equal(qs('#yourappTitle').textContent,'Garden is running','a workspace that answers is called running');
   assert.equal(qs('#yourappOpen').href,'/w/ws-5/','the open link keeps its href');
   assert.equal(qs('#yourappOpen').getAttribute('aria-disabled'),null,'no unavailable marking on a live workspace');
+  assert.equal(qs('#yourappExpired').hidden,true,'expired panel stays hidden for a live workspace');
  }
  console.log(JSON.stringify(calls.map(c=>c.url)));console.log('PASS',scenario,calls.map(c=>c.url.split('/').pop()+'('+(c.body.ticket||'')+')').join(' '));
 })().catch(e=>{console.error(e);console.error('CALLS:',JSON.stringify(calls.map(c=>c.url)));process.exit(1)});
