@@ -1372,3 +1372,7 @@ dialog.app-builder .builder-job-parts .builder-failure-recovery{display:block!im
 /* The unsaved-changes line keeps its slot so Apply never moves under a pointer. */
 #answerDirty{display:block;min-height:18px}
 body.settings-tabs.simple #sec-model>#answerDirty:empty{display:block!important}
+/* Typing writes the changed-settings note into #testres above Apply; reserve its
+   line (two lines where the column is narrow) so Apply keeps identical geometry. */
+#testres{min-height:18px}
+@media(max-width:430px){#testres{min-height:36px}}
