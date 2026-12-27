@@ -2125,9 +2125,29 @@ class Engine:
 
     _RECENCY = re.compile(r"\b(latest|recent|recently|newest|current|currently|today|this (?:week|month|year))\b", re.I)
 
-    def source_preview(self, evidence):
+    @staticmethod
+    def _preview_order(evidence, question=""):
+        """Highest question-overlap passage first in a source preview (A10).
+
+        Retrieval order is not always match order, and a preview that leads
+        with a loosely related passage reads as the answer. Two orders stay
+        authoritative over lexical overlap: explicit-recency questions keep
+        date order, and demoted loose matches sink below close matches.
+        Ties keep retrieval order (stable sort).
+        """
+        rows = list(evidence or [])
+        terms = {w for w in re.findall(r"[a-z0-9]{3,}", (question or "").lower())
+                 if not w.isdigit() and w not in _GATE_STOP and w not in _GATE_WEAK}
+        if not terms or Engine._RECENCY.search(question or ""):
+            return rows
+        def score(e):
+            stems = _gate_stems(str(e.get("title") or "") + " " + str(e.get("text") or ""))
+            return len(terms & stems)
+        return sorted(rows, key=lambda e: (bool(e.get("_demoted")), -score(e)))
+
+    def source_preview(self, evidence, question=""):
         from .support_verdicts import unverified_source_preview
-        preview = unverified_source_preview(evidence)
+        preview = unverified_source_preview(Engine._preview_order(evidence, question))
         lines = [preview['label']]
         for item in preview['items']:
             lines.append("Source [%s]: %s" % (item['evidence_id'], item['title']))
@@ -2158,7 +2178,7 @@ class Engine:
             # newer loosely-matched source can legitimately lead the list.
             refs = ", ".join("[" + str(e.get("n")) + "]" for e in demoted[:6])
             lines.append("Sources " + refs + " matched the question only loosely; they are shown for completeness, not as close matches.")
-        for e in (evidence or [])[:3]:
+        for e in Engine._preview_order(evidence, question)[:3]:
             # plain_text first: heading markdown ("##") is line-anchored, so it must
             # run before the whitespace join flattens newlines into one line.
             t = " ".join(plain_text(str(e.get("text") or "")).split())
@@ -2323,7 +2343,7 @@ class Engine:
             answer = schema.no_evidence_message(self.cfg["prompt"]["no_evidence"], self._selected_sources(sources))
             yield "token", answer
         elif self.cfg["prompt"].get("source_preview_only") or force_preview:
-            answer = self.source_preview(evidence)
+            answer = self.source_preview(evidence, question=standalone)
             yield "token", answer
         elif re.search(r"\b(disagree|disagreement|conflict)\b", q, re.I) and len({e.get("venue") or e.get("source") for e in evidence}) < 2:
             answer = "These retrieved passages come from the same source. They do not establish a disagreement between independent sources. Differing views quoted within one article are not independent source disagreement. " + " ".join("[%d]" % e["n"] for e in evidence)
@@ -2342,7 +2362,7 @@ class Engine:
                 degraded = True
                 yield "token", answer
             else:
-                yield "token", self.source_preview(evidence)
+                yield "token", self.source_preview(evidence, question=standalone)
         elif self.cfg.get("app", {}).get("id") == "weatherchat" and all((e.get("source") == "open-meteo-weather" and not str(e.get("id", "")).startswith("open-meteo-clarify-")) or e.get("source") == "weatherapi-weather" for e in evidence):
             weather_contract_used = True
             answer, model_status = self.weather_answer(standalone, evidence)
@@ -2431,7 +2451,10 @@ class Engine:
                     answer=self.fallback_answer(original_evidence, why="The answer could not be fully checked. Here are the cited source passages instead.", question=standalone);answer,evidence=self.tidy(answer,original_evidence)
                 ledger = self.ledger(answer, evidence, standalone)
                 answer, evidence, ledger = self._fix(answer, evidence, ledger, standalone, full=original_evidence, style=style)
-        preview_only = bool(evidence and not blocked and (self.cfg["prompt"].get("source_preview_only") or force_preview))
+        preview_only = bool(evidence and not blocked and (self.cfg["prompt"].get("source_preview_only") or force_preview
+                            # Demo/mock replies are quoted passages, not answers (A10):
+                            # same kind, no Related, no answer chrome after reload.
+                            or (answer or "").startswith(providers.Mock.LABEL)))
         answer = answer if preview_only else self.attribute_news(answer, evidence)
         ledger = self.ledger(answer, evidence, standalone) if evidence else []
         # Check the final corrected answer, not a draft which may change later.
@@ -2481,6 +2504,7 @@ class Engine:
                 topic = self.store.new_topic(owner, q[:80])
             tid = self.store.add_turn(chat, topic, q, standalone, answer, evidence, ledger, style, source_errors=errors, model_status="output_limit" if isinstance(locals().get("provider_error"), providers.OutputLimitReached) else locals().get("model_status"), withheld=withheld or None)
             if blocked: self.store.save_state(owner, "reply-kind-" + tid, "question_refused")
+            elif preview_only: self.store.save_state(owner, "reply-kind-" + tid, "source_preview")
             if scope: self.store.save_state(owner, "scope-" + tid, scope)
             if fu: self.store.save_state(owner, "followups-" + tid, fu)
             # Housekeeping after the save must not fail the reply: the turn
@@ -2551,7 +2575,7 @@ class Engine:
         elif not evidence:
             answer, ledger = schema.no_evidence_message(self.cfg["prompt"]["no_evidence"], self._selected_sources(sources)), []
         elif self.cfg["prompt"].get("source_preview_only") or force_preview:
-            answer, ledger = self.source_preview(evidence), []
+            answer, ledger = self.source_preview(evidence, question=standalone), []
         elif re.search(r"\b(disagree|disagreement|conflict)\b", q, re.I) and len({e.get("venue") or e.get("source") for e in evidence}) < 2:
             answer = "These retrieved passages come from the same source. They do not establish a disagreement between independent sources. Differing views quoted within one article are not independent source disagreement. " + " ".join("[%d]" % e["n"] for e in evidence)
             ledger = self.ledger(answer, evidence, standalone)
@@ -2625,7 +2649,10 @@ class Engine:
                         answer=self.fallback_answer(original_evidence, why="The answer could not be fully checked. Here are the cited source passages instead.", question=standalone);answer,evidence=self.tidy(answer,original_evidence)
                     ledger = self.ledger(answer, evidence, standalone)
                     answer, evidence, ledger = self._fix(answer, evidence, ledger, standalone, full=original_evidence, style=style)
-        preview_only = bool(evidence and not blocked and (self.cfg["prompt"].get("source_preview_only") or force_preview))
+        preview_only = bool(evidence and not blocked and (self.cfg["prompt"].get("source_preview_only") or force_preview
+                            # Demo/mock replies are quoted passages, not answers (A10):
+                            # same kind, no Related, no answer chrome after reload.
+                            or (answer or "").startswith(providers.Mock.LABEL)))
         answer = answer if preview_only else self.attribute_news(answer, evidence)
         ledger = self.ledger(answer, evidence, standalone) if evidence else []
         if preview_only: ledger = []
@@ -2656,6 +2683,7 @@ class Engine:
             topic = self.store.new_topic(owner, q[:80])
         tid = self.store.add_turn(chat, topic, q, standalone, answer, evidence, ledger, style, source_errors=errors, model_status="output_limit" if isinstance(locals().get("provider_error"), providers.OutputLimitReached) else locals().get("model_status"), withheld=withheld or None)
         if blocked: self.store.save_state(owner, "reply-kind-" + tid, "question_refused")
+        elif preview_only: self.store.save_state(owner, "reply-kind-" + tid, "source_preview")
         if fu: self.store.save_state(owner, "followups-" + tid, fu)
         try:
             if mem_on and not locals().get("weather_contract_used") and not isinstance(locals().get("provider_error"), providers.OutputLimitReached):
@@ -2755,8 +2783,16 @@ class Engine:
             return True
         if model_status not in (None, "", "ok"):
             return False
+        # Passage previews can reach here with model_status "ok" (Demo/mock,
+        # short-answer fallback): their labels are the structural marker that
+        # no answer was written, so Related stays suppressed under them (A10).
         return not (answer or "").lstrip().lower().startswith(
-            ("i could not verify an answer", "i could not find evidence"))
+            ("i could not verify an answer", "i could not find evidence",
+             "passages, not an answer",
+             "the answer could not be verified. these are retrieved source passages",
+             "the ai model did not return an answer, so this is a source preview",
+             "the answer could not be fully checked. here are the cited source passages",
+             "this app has no api key saved yet"))
 
     def suggestion_supported(self, candidate, owner=None, scope=None):
         """A suggested question has to find evidence in the scope the reader is in.

@@ -459,7 +459,11 @@ function turnView(t, prev) {
   // Related questions belong only to a usable answer; failure recovery is
   // a real Retry that retains the question, scope and depth. An abstention
   // is not a failure: its suggestions ("What the sources do cover") stay.
-  const usable = !!t.evidence.length && !failedStatus && t.model_status !== "abstained" && t.response_kind !== "source_preview" && t.response_kind !== "question_refused";
+  // A labelled passage preview is not a usable answer even when its kind was
+  // not persisted (older turns) or it arrived via the fallback path: no
+  // Related, Copy/exports or Shorter/Deeper under quoted passages (A10).
+  const previewBody = /^(Passages, not an answer|The answer could not be verified\. These are retrieved source passages|The AI model did not return an answer, so this is a source preview|The answer could not be fully checked\. Here are the cited source passages)/.test((t.answer || "").trim());
+  const usable = !!t.evidence.length && !failedStatus && !previewBody && t.model_status !== "abstained" && t.response_kind !== "source_preview" && t.response_kind !== "question_refused";
   // Temporary turns have no saved id, so exports, variants, branch and delete
   // (all keyed by turn id on the server) cannot work for them. Copy and
   // Context are local and stay.

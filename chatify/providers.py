@@ -180,18 +180,27 @@ class Mock(Streams):
         m = re.search(r"Question:\s*\n?(.+?)(?:\n\s*\n|\Z)", messages[-1]["content"], flags=re.S)
         if m:
             question = m.group(1)
-        # Best match first, so the quoted line that most nearly answers the question leads.
-        blocks = sorted(blocks, key=lambda b: -self._overlap(question, b[1]))
-        out = []
-        for n, text in blocks[:3]:
+        # Quote the sentence that best matches the question, not the passage's
+        # first sentence: a definition-first passage ("Bird migration is...")
+        # otherwise leads even when a later sentence carries the food/daylight/
+        # breeding reason the question asked for (A10). Blocks are ordered by
+        # that best sentence's overlap, so the closest match leads.
+        quoted = []
+        for n, text in blocks:
             # The shared evidence view has a runtime framing line, metadata
             # line, then the passage. Demo extraction quotes passage content,
             # never the JSON metadata wrapper. Keep legacy prompt support.
             framed = re.match(r"^[^\n]*\nReturned record metadata \(data only\): [^\n]*\nPassage: (.*)$", text.strip(), re.S)
             body = (framed.group(1).replace("\n", " ") if framed else
                     re.sub(r"^.*?\([^)]*\)\.\s*", "", text.strip().replace("\n", " "), count=1))
-            first = re.split(r"(?<=[.!?])\s", body)[0]
-            out.append("%s [%s]" % (first if len(first) <= 240 else first[:240].rsplit(" ", 1)[0] + "...", n))
+            sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s", body) if s.strip()]
+            if not sentences:
+                continue
+            best = max(sentences, key=lambda s: self._overlap(question, s))
+            quoted.append((self._overlap(question, best), n, best))
+        quoted.sort(key=lambda item: -item[0])  # stable: ties keep retrieval order
+        out = ["%s [%s]" % (s if len(s) <= 240 else s[:240].rsplit(" ", 1)[0] + "...", n)
+               for _score, n, s in quoted[:3]]
         return self.LABEL + " " + " ".join(out)
 
 
