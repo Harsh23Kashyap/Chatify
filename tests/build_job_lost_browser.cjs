@@ -26,6 +26,9 @@ const BRIEF='A research assistant that answers questions about recent immunother
   assert.match(s.phase,/nothing is still running/i,'the page says plainly that nothing is running: '+s.phase);
   assert.ok(!/may still be running/i.test(s.body),'a lost job must not claim it may still be running: '+s.body);
   assert.equal(s.cancelHidden,true,'a job the server no longer has cannot be cancelled');
+  // The panel says the build stopped, so nothing visible on this page may say it is
+  // still going. The running note used to sit right under the panel and contradict it.
+  assert.ok(!/continues on this server/i.test(s.body),'no visible line may say the build continues on this server: '+s.body);
   assert.equal(s.search,'','the dead job id leaves the address bar');
   assert.deepEqual(s.actions,['Start the build again','Open the full builder'],'the way out is starting again or the full builder');
   await p.locator('#buildLostRestart').click();
