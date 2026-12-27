@@ -348,13 +348,30 @@ function titleFromBrief(b) {
   t = cutWords(t, 48);
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+const APP_WORDS = new Set(['helper', 'assistant', 'guide', 'glossary', 'tool', 'tracker', 'coach', 'buddy', 'bot', 'dashboard', 'explorer', 'companion', 'planner', 'notebook', 'note', 'notes', 'reference', 'primer', 'cheat', 'sheet', 'cheat-sheet', 'app', 'website', 'site', 'page', 'portal', 'hub', 'manager', 'finder', 'viewer', 'reader', 'engine', 'system', 'platform', 'workbench', 'studio', 'sandbox', 'quiz', 'quizzes', 'thing']);
+const FILLER_WORDS = new Set(['a', 'an', 'the', 'small', 'simple', 'little', 'tiny', 'basic', 'quick', 'light', 'lightweight', 'personal', 'private', 'local', 'my', 'our', 'i', 'new', 'clean', 'friendly', 'beginner', 'beginners', 'starter', 'minimal', 'handy', 'neat', 'easy']);
+const STOP_WORDS = new Set(['for', 'with', 'that', 'which', 'to', 'about', 'using', 'from', 'so', 'where', 'when']);
+const VERB_STARTS = ['quizz', 'help', 'answer', 'explain', 'check', 'track', 'give', 'show', 'write', 'find', 'build', 'summar', 'tell', 'make', 'create', 'keep', 'plan', 'want', 'need'];
+// A brief describes an app ("a small astronomy glossary helper for beginners"). A starter has to
+// read as a question a person would ask, so keep only the brief's subject and drop the words that
+// describe the app itself; with no subject left, use plain starters instead of stitching.
 function topicFromBrief(b) {
-  let t = String(b || "").split(/[.!?\n]/)[0].trim().replace(/^(a|an|the)\s+/i, "");
-  t = t.replace(/^(research\s+)?(assistant|helper|coach|buddy|tool|app|guide|bot)\s+(for|that|to|which|about)\s+/i, "");
-  t = t.split(/,|:| - | \(/)[0].trim().replace(/\s+(cited|grounded)\s+.*$/i, "");
-  // Only a plain subject reads well inside "What do these sources say about ...".
-  if (/\b(me|my|we|our|you|your)\b/i.test(t) || /^(quizz|help|answer|explain|check|track|give|show|write|find|build|summar|tell)/i.test(t)) return "";
-  return cutWords(t, 60);
+  const first = String(b || "").split(/[.!?\n]/)[0].trim();
+  const words = first.toLowerCase().replace(/[^a-z0-9\s-]/g, " ").split(/\s+/).filter(Boolean);
+  const stop = words.findIndex(w => STOP_WORDS.has(w));
+  const keep = (list) => list.filter(w => !FILLER_WORDS.has(w) && !APP_WORDS.has(w));
+  let picked = keep(stop > 0 ? words.slice(0, stop) : words);
+  if (!picked.length && stop > 0) picked = keep(words.slice(stop + 1));
+  if (!picked.length || picked.length > 6) return "";
+  const joined = picked.join(" ");
+  if (/\b(i|me|my|we|our|you|your)\b/.test(joined)) return "";
+  if (VERB_STARTS.some(v => picked[0].startsWith(v))) return "";
+  return joined;
+}
+function starterExamples(b) {
+  const topic = topicFromBrief(b);
+  if (!topic) return ["What do these sources say about my question?", "Summarize the key points from these sources", "Which sources do you use, and how current are they?"];
+  return ["What do these sources say about " + topic + "?", "Summarize the key points about " + topic, "Which sources do you use, and how current are they?"];
 }
 function sourceBlocks(selected) {
   const out = [], skipped = [];
@@ -386,12 +403,12 @@ function starterConfig() {
       }
     };
   } else {
-    const title = titleFromBrief(state.brief), topic = topicFromBrief(state.brief);
+    const title = titleFromBrief(state.brief);
     cfg = {
       schema_version: 1,
       app: {
         id: slugify(title), title, tagline: cutWords(state.brief, 140),
-        examples: topic ? ["What do these sources say about " + topic + "?", "Summarize the key points about " + topic, "Which sources do you use, and how current are they?"] : ["What do these sources say about my question?", "Summarize the key points from these sources", "Which sources do you use, and how current are they?"],
+        examples: starterExamples(state.brief),
         footer: "Answers are grounded in the listed sources.", theme: "light"
       },
       provider, sources: src.out,
@@ -810,6 +827,7 @@ if (location.hash === "#versions") {
     if (title) { title.setAttribute("tabindex", "-1"); title.focus({ preventScroll: true }); }
   });
 }
+window.CCBuildTopics = { topicFromBrief, starterExamples };
 
 /* boot veil */
 window.addEventListener("load", () => { const b = document.getElementById("cc-boot"); if (b) { b.classList.add("cc-boot-out"); setTimeout(() => b.remove(), 300); } });

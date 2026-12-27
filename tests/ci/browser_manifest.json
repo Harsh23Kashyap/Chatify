@@ -74,6 +74,7 @@
   "builder_checklist_moved_focus_browser.cjs": "generic",
   "builder_confirmed_split_video_browser.cjs": "generic",
   "builder_cost_disclosure_browser.cjs": "generic",
+    "builder_starters_from_brief_browser.cjs": "generic",
     "builder_versions_deeplink_browser.cjs": "generic",
   "builder_dashboard_fontstress_motion_browser.cjs": "generic",
   "builder_dashboard_height_motion_audit_browser.cjs": "generic",
