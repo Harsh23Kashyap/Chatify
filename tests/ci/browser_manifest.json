@@ -351,6 +351,7 @@
   "navigation_text_only_audit_browser.cjs": "generic",
   "newchat_press_motion_audit_browser.cjs": "generic",
   "no_evidence_empty_motion_browser.cjs": "generic",
+  "no_key_offer_browser.cjs": "generic",
   "offline_status_motion_audit_browser.cjs": "generic",
   "onboarding_quick_wins_browser.cjs": "generic",
   "page_loading_guide_browser.cjs": "generic",
