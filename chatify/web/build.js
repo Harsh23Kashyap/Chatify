@@ -639,7 +639,9 @@ function paintYourApp() {
   // workspace used to read as running with a link that returned 404.
   $("#yourappTitle").textContent = title + " is starting…";
   $("#yourappSub").textContent = "Checking that this workspace is answering…";
-  $("#yourappOpen").href = ws.url;
+  $("#yourappExpired").hidden = true;
+  $("#yourappOpen").removeAttribute("href");
+  $("#yourappOpen").setAttribute("aria-disabled", "true");
   $("#yourappOpen").replaceChildren(document.createTextNode("Open " + title + " "), el("span", null, "→"));
   $("#yourappUrl").textContent = ws.url;
   $("#iterPrompts").href = ws.url + "/settings.html#sec-prompts";
@@ -666,6 +668,9 @@ async function probeYourApp(ws) {
   if (!ok) {
     $("#yourappTitle").textContent = title + " is not available";
     $("#yourappSub").textContent = "This workspace is not answering right now. It may have expired, or the demo may have restarted and dropped it. Start a new draft to get a fresh one - the parent app is unchanged.";
+    $("#yourappExpired").hidden = false;
+    $("#iterBuilder").disabled = true;
+    $("#checkSources").disabled = true;
     for (const id of ["#yourappOpen", "#iterPrompts"]) {
       const link = $(id);
       link.removeAttribute("href");
@@ -674,6 +679,14 @@ async function probeYourApp(ws) {
     }
     return;
   }
+  $("#yourappExpired").hidden = true;
+  $("#iterBuilder").disabled = false;
+  $("#checkSources").disabled = false;
+  $("#yourappOpen").href = ws.url;
+  $("#yourappOpen").removeAttribute("aria-disabled");
+  $("#yourappOpen").classList.remove("disabled");
+  $("#iterPrompts").removeAttribute("aria-disabled");
+  $("#iterPrompts").classList.remove("disabled");
   $("#yourappTitle").textContent = title + " is running";
   if(ws.default_for_owner)$("#yourappSub").textContent="This is your default chat and configuration for this app while its workspace is running. Other visitors and saved data stay unchanged. Use Build to create another app or return to the parent app.";
   else $("#yourappSub").textContent="Your workspace is separate from the parent app. Opening it does not change your current default. Saved data stay unchanged.";
@@ -690,6 +703,29 @@ function fullBuilderUrl() {
   return (ws && ws.url ? String(ws.url).replace(/\/$/, "") : BASE) + "/settings.html?parent=1";
 }
 $("#iterBuilder").addEventListener("click", () => { location.href = fullBuilderUrl(); });
+$("#expiredRecheck").addEventListener("click", () => { if (state.workspace) paintYourApp(); });
+$("#expiredRestart").addEventListener("click", () => {
+  // Restart from the saved draft, never by reviving the dead workspace URL.
+  if (state.draftId) { openReview(); return; }
+  if (state.currentYaml) { openReview(); return; }
+  goStep(0);
+});
+$("#expiredDownload").addEventListener("click", async () => {
+  const btn = $("#expiredDownload"), note = $("#expiredNote");
+  btn.disabled = true; note.textContent = "Preparing the app ZIP…";
+  try {
+    const r = await fetch("/api/settings/publish/package", { method: "POST", headers: headers(), body: "{}" });
+    if (!r.ok) { const d = await r.json().catch(() => ({})); throw Error(d.error || "Download failed"); }
+    const blob = await r.blob();
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "chatify-app.zip";
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    note.textContent = "Downloaded. Keep this ZIP outside the demo; load it again to start a fresh workspace.";
+  } catch (e) { note.textContent = e.message; }
+  finally { btn.disabled = false; }
+});
 
 $("#checkSources").addEventListener("click", async () => {
   const btn = $("#checkSources"), busy = $("#checkBusy"), out = $("#checkResults");
@@ -850,8 +886,8 @@ try {
     paintYourApp();
     const r = $("#buildResume"); r.hidden = false;
     r.append(document.createTextNode("Welcome back. "));
-    const a = el("a", null, "Your app " + (saved.title || "") + " is ready"); a.href = "#"; a.onclick = (e) => { e.preventDefault(); goStep(4); };
-    r.append(a, document.createTextNode(" - check sources, iterate, publish."));
+    const a = el("a", null, "Check whether your app " + (saved.title || "") + " is still running"); a.href = "#"; a.onclick = (e) => { e.preventDefault(); goStep(4); };
+    r.append(a, document.createTextNode(" - it is only called running once it answers."));
   }
 } catch (e) {}
 
