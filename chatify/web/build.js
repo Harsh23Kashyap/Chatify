@@ -260,6 +260,9 @@ function paintJob(d) {
   countsEl.textContent = (d.completed || 0) + " / " + (d.total || "?") + " areas ready · " + (d.calls || 0) + " model requests";
   statesEl.textContent = ["Ready " + (counts.done || 0), "Working " + (counts.running || 0), "Queued " + (counts.waiting || 0)].join(" · ") + ((counts.error || 0) ? " · Needs retry " + counts.error : "");
   state.running = d.state === "running";
+  // The running note is only true while the job is running. Under a finished, failed,
+  // cancelled or lost build it claimed work was still going on the server (A5).
+  const leaveNote = $("#buildLeaveNote"); if (leaveNote) leaveNote.hidden = !state.running;
   $("#buildCancel").hidden = !state.running;
   if (d.state === "running") {
     phase.textContent = runningPart ? "Drafting " + partName(runningPart.id) + "…" : (d.phase || "Shaping your app") + "…";
@@ -300,6 +303,7 @@ function paintJobLost() {
   $("#buildPhase").textContent = "The server stopped and took the build with it. Nothing was saved, and nothing is still running.";
   $("#buildCounts").textContent = "";
   $("#buildStates").textContent = "";
+  const lostLeaveNote = $("#buildLeaveNote"); if (lostLeaveNote) lostLeaveNote.hidden = true;
   const wrap = $("#buildLostWrap"); if (wrap) wrap.hidden = false;
   // The id belongs to a job that no longer exists, so a reload would only replay this.
   try { history.replaceState(null, "", location.pathname); } catch (e) {}
