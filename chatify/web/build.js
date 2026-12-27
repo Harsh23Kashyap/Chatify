@@ -283,6 +283,27 @@ function paintJob(d) {
     phase.textContent = "Build cancelled. No files were saved.";
   }
 }
+// A job the server no longer knows is gone for good: the job list lives in server
+// memory, so a restart takes it with it. "The build may still be running" is a claim
+// this page cannot support once the server has said it has no such job, so say it
+// stopped and hand the description back instead (A5).
+function isJobGone(message) { return /build job not found/i.test(String(message || "")); }
+function paintJobLost() {
+  clearTimeout(state.timer);
+  state.running = false;
+  $("#buildOrbit").innerHTML = "";
+  $("#buildCancel").hidden = true;
+  $("#buildDoneActions").hidden = true;
+  $("#buildRetryWrap").hidden = true;
+  $("#buildError").hidden = true;
+  $("#progressTitle").textContent = "This build did not survive a restart";
+  $("#buildPhase").textContent = "The server stopped and took the build with it. Nothing was saved, and nothing is still running.";
+  $("#buildCounts").textContent = "";
+  $("#buildStates").textContent = "";
+  const wrap = $("#buildLostWrap"); if (wrap) wrap.hidden = false;
+  // The id belongs to a job that no longer exists, so a reload would only replay this.
+  try { history.replaceState(null, "", location.pathname); } catch (e) {}
+}
 async function poll() {
   clearTimeout(state.timer);
   try {
@@ -290,12 +311,16 @@ async function poll() {
     paintJob(d);
     if (d.state === "running") state.timer = setTimeout(poll, 1500);
   } catch (e) {
+    if (isJobGone(e.message)) { paintJobLost(); return; }
     $("#buildPhase").textContent = "Status check failed - the build may still be running.";
     const err = $("#buildError"); err.hidden = false; err.textContent = e.message + " Reopen this page to check again.";
   }
 }
 $("#buildStart").addEventListener("click", async () => {
   const btn = $("#buildStart"); btn.disabled = true;
+  // Keep the description on this device so a build lost to a restart can be started
+  // again without retyping it. Nothing leaves the browser here.
+  try { localStorage.setItem("cc_build_brief", state.brief); } catch (e) {}
   const names = state.selected.map(id => connById(id).name).join(", ");
   const plan = state.selected.length
     ? "\n\nEvidence plan confirmed by the user: " + names + ". Treat these as the chosen sources: recommend and configure exactly these connectors for this app, and do not propose unrelated sources."
@@ -805,6 +830,15 @@ paintDefault();
 /* ---------- resume ---------- */
 const m = (location.search || "").match(/[?&]job=([0-9a-f]{32})/);
 if (m) { state.jobId = m[1]; goStep(2); poll(); }
+$("#buildLostRestart").addEventListener("click", () => {
+  let saved = "";
+  try { saved = localStorage.getItem("cc_build_brief") || ""; } catch (e) {}
+  if (saved && !brief.value.trim()) brief.value = saved;
+  state.brief = brief.value.trim();
+  $("#buildLostWrap").hidden = true;
+  goStep(0);
+  brief.focus();
+});
 try {
   const saved = JSON.parse(sessionStorage.getItem("cc_build_ws") || "null");
   if (saved && saved.url) {
