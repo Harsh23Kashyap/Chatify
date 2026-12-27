@@ -480,7 +480,9 @@ function turnView(t, prev) {
   // The caveat belongs under the answer, not in front of it. A compact summary line keeps it
   // discoverable; the full sentence stays in the DOM for screen readers and in every export.
   let answerProvenance;
-  if (canCopy) {
+  // The caveat is honesty, not answer chrome: a quoted-passage preview keeps it even though
+  // A10 removes Related, Copy and Shorter/Deeper from preview turns.
+  if (canCopy || !!t.evidence.length) {
     const noteId = "asn-" + t.id;
     // The description sits outside the closed <details> so it is always available to a
     // screen reader, while the visible paragraph appears only when the summary is opened.
