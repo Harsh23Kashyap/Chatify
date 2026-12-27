@@ -158,7 +158,11 @@ eval(src);
   if(scenario==='versions-readonly-workspace'){
    const link=(p.children||[]).find(c=>c.href);
    assert(link,'a link to the workspace builder is offered: '+flat);
-   assert.equal(link.href,'/w/ws-7/build.html','the link opens the builder inside the workspace');
+   // The versions-panel link now carries #versions so it opens the builder on the
+   // Versions step instead of step 1 (build.js loadVersions()). The workspace
+   // launch link (#yourappOpen) is deliberately unchanged and still carries ws.url
+   // with no fragment, which the workspace-live and base-prefixed-live scenarios pin.
+   assert.equal(link.href,'/w/ws-7/build.html#versions','the versions link opens the builder on the Versions step inside the workspace');
   } else {
    assert.equal(p.textContent,'Versions are saved in a workspace when you start one. Nothing has been saved for this app yet.','the no-workspace wording is used when there is nothing to link to');
   }

@@ -731,7 +731,7 @@ async function loadVersions() {
       if (ws && ws.url) {
         p.append(document.createTextNode("Versions are saved in your app's workspace. Open the builder there to see and restore them: "));
         const a = el("a", null, "Open versions in " + (ws.title || "your workspace"));
-        a.href = String(ws.url).replace(/\/$/, "") + "/build.html";
+        a.href = String(ws.url).replace(/\/$/, "") + "/build.html#versions";
         a.target = "_blank"; a.rel = "noopener";
         p.append(a, document.createTextNode("."));
       } else {
@@ -817,6 +817,16 @@ try {
   }
 } catch (e) {}
 
+/* a link that promises versions lands on the versions list, not on step 1 */
+if (location.hash === "#versions") {
+  goStep(4);
+  const block = $("#versions");
+  if (block) requestAnimationFrame(() => {
+    block.scrollIntoView({ block: "start" });
+    const title = block.querySelector(".build-blocktitle");
+    if (title) { title.setAttribute("tabindex", "-1"); title.focus({ preventScroll: true }); }
+  });
+}
 window.CCBuildTopics = { topicFromBrief, starterExamples };
 
 /* boot veil */
