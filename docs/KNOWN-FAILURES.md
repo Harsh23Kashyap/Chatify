@@ -22,6 +22,10 @@ passing locally, and are not branch failures. Durations are the suite's own
 - `helper_editor_choice_keyboard_motion_browser.cjs` — CI: read a 0.16s transition duration where reduced motion requires 0s, at 13.5s and 13.6s. Local: pass in 12 of 13 runs at 26.9s to 28.6s. Fixed by #54, which waits for the duration to settle, and then by letting the case impose motion through the theme route instead of writing the root attribute itself.
 - `icon_title_inventory_browser.cjs` — CI: `locator.waitFor` timeout, failed at 50.7s (run `51606414026`, job `159507534915`, shard 4 of 12, head `00595b0a`). Local: pass at 22.0s on main `577418b9` and 22.0s on `00595b0a` merged into main.
 
+- `connection_runtime_quiet_motion_browser.cjs` — CI: focus assertion `#base === document.activeElement` at 2.5s (shard 8 of run `52080049423`, head `a27d89af`). Local on that head: pass at 17.8s, all 12 width/motion combinations reporting `focusretained`.
+- `start_failure_browser.cjs` — CI: "Retry asks the server again instead of re-showing the same state", `1 !== 2` at 1.5s (shard 6 of run `52080049423`, head `a27d89af`). Local on that head: failed once, then passed twice at 3.7s with `retryHits 2`; passes on main `79cb3c6a` at 3.8s. The case counts `/api/config` requests around a click-triggered reload, so it races its own assertion against the reload.
+- `chat_gone_late_reply_browser.cjs` — CI: `locator.waitFor` timeout after 10s waiting for `/no longer on the server/i` at 14.2s (shard 8 of main's run `52087561170`, head `3f80420e`). Local on that head: pass at 6.2s.
+
 If one of these fails on a head you care about, run it locally on that head
 before treating it as a regression, and add a line here if it turns out to be
 another environment-only failure.
