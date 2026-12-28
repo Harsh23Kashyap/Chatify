@@ -21,7 +21,12 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # The job itself takes about 90 seconds, but GitHub counts this limit from the
+    # moment the job is created, so a busy macos-latest queue used to consume the
+    # whole 20 minutes before a runner arrived and the job was cancelled without
+    # running a single step (run 52105211630: created 12:00:01, cancelled 12:19:49,
+    # 0 steps). 60 minutes still bounds a hung install and leaves room to queue.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
