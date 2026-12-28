@@ -2,6 +2,14 @@
 
 Choose uvx as the main route. It runs a Python tool in an isolated cached environment and can obtain Python if missing. Chatify keeps your workspace outside that cache. You need uv first; the Git route also needs Git and internet. This is a prerequisite-based choice, not a claim that most people already have uv installed.
 
+## Quick start
+
+1. **Install** [uv](https://docs.astral.sh/uv/getting-started/installation/) in Terminal or Windows PowerShell, then reopen the terminal.
+2. **Start** with `uvx --from chatify-app chatify start`. Keep the terminal open.
+3. **Open** the address printed in the terminal if your browser does not open automatically. The port can change if the default is busy.
+
+If `uv --version` fails, check the installer output for errors and confirm the installation directory is on your PATH.
+
 ## Published package and one-command start
 
 Chatify 0.4.35 is the current release at https://pypi.org/project/chatify-app/ . With uv already installed:
