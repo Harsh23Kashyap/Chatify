@@ -1164,7 +1164,7 @@ html.no-sr #toolsDictate{display:none}
    colour, and an underline only on hover. The bracket text stays, because it is what gets
    copied, exported and read out. The 24px touch target is an invisible overlay, so the
    visual size stays the size of the text. */
-.cite{position:relative;background:none;border:0;padding:0;margin:0 1px;color:var(--brand);font:inherit;font-size:.92em;font-weight:600;line-height:inherit;cursor:pointer;text-decoration:none}
+.cite{position:relative;background:none;border:0;padding:0;margin:0 1px;color:var(--brand);font:inherit;font-size:.8em;font-weight:600;line-height:1;vertical-align:super;cursor:pointer;text-decoration:none}
 .cite::after{content:"";position:absolute;left:50%;top:50%;width:24px;height:24px;transform:translate(-50%,-50%)}
 .cite:hover,.cite:focus-visible{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
 .cite-pair>.cite{padding-right:0}

@@ -4,7 +4,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=req
 // size, and repeats of the same source inside one sentence collapse to one marker.
 // The bracket text stays: it is what gets copied, exported and read out.
 const BASE=process.env.CHATIFY_TEST_URL||process.env.CHATIFY_URL||'http://127.0.0.1:8145';
-const ANSWER='Cedar accepts ZIP files [1]. Rowan maintains Cedar [2] and documents every upload [2].';
+const ANSWER='Cedar accepts ZIP files [1]. Rowan maintains Cedar [2] and documents every upload [2]. More details [2][2].';
 const EVIDENCE=[{n:1,title:'Fixture A',source:'Feed',url:'https://example.org/cedar',year:'2026',text:'Cedar accepts ZIP and PDF files.'},
                 {n:2,title:'Fixture B',source:'Feed',url:'https://example.org/rowan',year:'2026',text:'Rowan maintains Cedar.'}];
 (async()=>{
@@ -39,7 +39,7 @@ const EVIDENCE=[{n:1,title:'Fixture A',source:'Feed',url:'https://example.org/ce
    const hit=(dx,dy)=>{const e=document.elementFromPoint(r.left+r.width/2+dx,r.top+r.height/2+dy);return !!(e&&(e===first||first.contains(e)||e.closest('.cite')===first))};
    const brand=getComputedStyle(document.documentElement).getPropertyValue('--brand').trim();
    return {
-    count:cites.length,
+    count:cites.length, vertical:cs.verticalAlign, prose:answer.textContent,
     texts:cites.map(c=>c.textContent),
     background:cs.backgroundColor, backgroundImage:cs.backgroundImage, borderWidth:cs.borderTopWidth,
     color:cs.color, ink:getComputedStyle(answer).color, brand,
@@ -49,15 +49,17 @@ const EVIDENCE=[{n:1,title:'Fixture A',source:'Feed',url:'https://example.org/ce
    };
   });
   console.log('measured',JSON.stringify(m));
-  assert.equal(m.count,2,'a source cited twice in one sentence gets one marker: '+JSON.stringify(m.texts));
-  assert.deepEqual(m.texts,['[1]','[2]'],'the bracket text is kept');
+  assert.equal(m.vertical,'super');
+  assert.ok(!m.prose.includes(' .'),'dropping a repeat leaves punctuation tight');
+  assert.equal(m.count,3,'a source cited twice in one sentence gets one marker: '+JSON.stringify(m.texts));
+  assert.deepEqual(m.texts,['[1]','[2]','[2]'],'the bracket text is kept');
   assert.equal(m.background,'rgba(0, 0, 0, 0)','no fill');
   assert.equal(m.backgroundImage,'none','no fill image');
   assert.equal(m.borderWidth,'0px','no border');
   assert.equal(m.color,m.brand,'the marker takes the app accent colour');
   assert.ok(m.hitLeft&&m.hitRight&&m.hitUp,'the touch target must be at least 24px wide and tall');
   assert.equal(m.underline,'none','the underline appears on hover only');
-  assert.deepEqual(m.pairText,['[1].'],'the marker and its full stop stay one run; the kept repeat is mid-sentence, so it is not a pair');
+  assert.deepEqual(m.pairText,['[1].','[2].'],'the marker and its full stop stay one run; the kept repeat is mid-sentence, so it is not a pair');
   await p.locator('.a .cite').first().hover();
   const hovered=await p.locator('.a .cite').first().evaluate(e=>getComputedStyle(e).textDecorationLine);
   assert.match(hovered,/underline/,'hover underlines the marker');

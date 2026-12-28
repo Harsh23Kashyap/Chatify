@@ -254,16 +254,26 @@ function inline(parent, text, evidence, question) {
   // full stop sits against the marker instead of behind its padding, and no line break
   // can separate them. The pair carries the punctuation as its own text node, which keeps
   // the button's accessible name to "[n]" and leaves copied text free of invisible joins.
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[\d+\])/);
-  // Repeats of the same source inside one sentence collapse to one marker: a sentence
-  // citing [1] three times read as three buttons in a row. The set resets at sentence end.
-  let citedThisSentence = new Set();
+  // Deduplicate before pairing punctuation: consuming the full stop first
+  // would hide the sentence boundary and suppress the next sentence's source.
+  const parts = [];
+  const cited = new Set();
+  for (const part of text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[\d+\])/)) {
+    const marker = part.match(/^\[(\d+)\]$/);
+    if (marker && evidence.some(e => e.n === +marker[1])) {
+      const n = +marker[1];
+      if (cited.has(n)) {
+        const previous = parts.pop().trimEnd();
+        if (previous) parts.push(previous);
+        continue;
+      }
+      cited.add(n);
+    } else if (/[.!?]["'”’)]*(?:\s|$)/.test(part)) cited.clear();
+    if (part) parts.push(part);
+  }
   for (let i = 0; i < parts.length; i++) {
     const p = parts[i]; let m;
-    if (/^[.!?]\s/.test(p) || /^[.!?]$/.test(p)) citedThisSentence = new Set();
     if ((m = p.match(/^\[(\d+)\]$/)) && evidence.some((e) => e.n === +m[1])) {
-      if (citedThisSentence.has(+m[1])) continue;
-      citedThisSentence.add(+m[1]);
       const btn = el("button", { class: "cite", title: "Show source " + m[1], onclick: (ev) => showSources(evidence, +m[1], ev.currentTarget, question) }, "[" + m[1] + "]");
       const next = parts[i + 1] || "";
       if (/^[.,;:!?)]/.test(next)) {
