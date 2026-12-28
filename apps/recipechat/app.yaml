@@ -50,6 +50,7 @@ prompt:
     quick: Answer in 2 to 3 sentences with citations.
     standard: Answer with the key ingredients, steps or numbers and citations.
     deep: Give a structured answer - dish, ingredients, method, taste profile and nutrition - with citations.
+  answer_note: The ingredient measures are in the recipe source card under Evidence; the steps above follow that source's method.
 memory: {enabled: true, recent_turns: 4}
 budget:
   daily_questions: 0
