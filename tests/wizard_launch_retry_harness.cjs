@@ -18,7 +18,7 @@ global.removeEventListener=()=>{};
 global.document={getElementById:()=>null,querySelector:qs,querySelectorAll:sel=>/build-step$|build-screen/.test(sel)?Array.from({length:6},()=>mkEl(sel)):[] ,createElement:t=>mkEl(t),createTextNode:t=>({nodeValue:String(t),textContent:String(t)}),addEventListener(){},removeEventListener(){},body:mkEl('body'),documentElement:mkEl('html'),hidden:false,visibilityState:'visible'};
 global.localStorage={getItem:()=>null,setItem(){},removeItem(){}};
 global.sessionStorage={_d:{},getItem(k){return this._d[k]||null},setItem(k,v){this._d[k]=v},removeItem(k){delete this._d[k]}};
-global.location={href:'',hash:'',reload(){},origin:''};
+global.location={href:'',hash:'',reload(){},origin:'https://demo.test',pathname:'/build.html'};
 const historyCalls=[];
 global.history={replaceState(...a){historyCalls.push(a)},pushState(){}};
 global.matchMedia=()=>({matches:false,addEventListener(){},removeEventListener(){}});
@@ -39,6 +39,9 @@ global.fetch=async(url,opts={})=>{
   // A read, not part of the mutation contract. The shared demo answers a read-only 403.
   if(scenario.startsWith('versions-readonly'))return respond(false,{error:'Shared gallery configuration is read-only. Public chat remains available.'},403);
   return respond(true,{versions:[]});
+ }
+ if(String(url).endsWith('/api/nerds')){
+  return respond(true,{workspaces:[1,2,5,7,9].map(i=>({id:'ws-'+i,url:'/w/ws-'+i+'/',running:true}))});
  }
  if(/\/w\/[^/]+\/api\/config/.test(String(url))){
   // The step-5 liveness probe. Only this harness answers it deliberately.
@@ -107,6 +110,7 @@ eval(src);
   assert.equal(launches.length,2,'second click retries the start, not the save');
   assert.equal(launches[1].body.ticket,'L2','retry uses the server re-issued ticket');
   assert.equal(calls.filter(c=>c.url.endsWith('/save')).length,1,'no second save with a consumed review ticket');
+  await new Promise(setImmediate);
   assert(qs('#yourappTitle').textContent.includes('is running'),'app shown running after retry');
   assert(sessionStorage._d.cc_build_ws.includes('ws-1'),'workspace persisted for restore');
  }
@@ -121,6 +125,7 @@ eval(src);
   const eps=calls.map(c=>c.url.split('/api/settings/build/')[1]);
   assert.deepEqual(eps,['save','review','save','launch'],'expired review ticket re-reviews once then saves and starts');
   assert.equal(calls[2].body.ticket,'R2','second save uses the fresh review ticket');
+  await new Promise(setImmediate);
   assert(qs('#yourappTitle').textContent.includes('is running'),'app shown running after recovery');
  }
  if(scenario==='back-and-return'){

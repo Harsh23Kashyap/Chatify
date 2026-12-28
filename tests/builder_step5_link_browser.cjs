@@ -4,7 +4,7 @@
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const assert = require('node:assert/strict');
 (async () => {
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const b = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
   await p.addInitScript(() => localStorage.setItem('cc_tour', '1'));
   await p.route('**/api/settings', (r) => r.request().method() === 'POST'
@@ -16,6 +16,14 @@ const assert = require('node:assert/strict');
   await p.route('**/api/settings/build/save', (r) => r.fulfill({ json: { launch_ticket: 'L1' } }));
   await p.route('**/api/settings/build/launch', (r) => r.fulfill({ json: { workspace: '/app/apps/x/nerds/nerd-fixture', title: 'Fixture starter', url: '/nerd-fixture/' } }));
   await p.route('**/nerd-fixture/api/config', (r) => r.fulfill({ json: { app: { title: 'Fixture starter' } } }));
+  const ws = { id: 'nerd-fixture', title: 'Fixture starter', url: '/nerd-fixture/', running: true, recoverable: true };
+  let rows = [ws];
+  await p.route('**/api/nerds', r => r.fulfill({ json: { workspaces: rows } }));
+  await p.route('**/api/settings/build/restart', r => {
+    assert.equal(r.request().postDataJSON().id, ws.id);
+    rows = [ws];
+    return r.fulfill({ json: { ...ws, workspace: ws.id } });
+  });
   await p.route('**/nerd-fixture/settings.html*', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>workspace builder</title><p id="ok">workspace builder</p>' }));
   await p.goto(process.env.CHATIFY_TEST_URL + '/build.html');
   await p.locator('textarea').first().fill('A helper for our internal lecture notes.');
@@ -25,6 +33,21 @@ const assert = require('node:assert/strict');
   await p.waitForFunction(() => !document.querySelector('#reviewSave').disabled);
   await p.locator('#reviewSave').click();
   await p.locator('#iterBuilder').waitFor({ state: 'visible', timeout: 15000 });
+  await p.locator('#yourappOpen').waitFor();
+  rows = [];
+  await p.locator('#yourappOpen').click();
+  await p.getByText(/Workspace expired/).waitFor();
+  assert.equal(await p.locator('#iterPrompts').getAttribute('href'), null);
+  assert(await p.locator('#iterBuilder').isDisabled());
+  rows = [{ ...ws, running: false, url: '' }];
+  await p.reload();
+  await p.getByText(/Workspace expired/).waitFor();
+  for (const width of [1280, 1024]) {
+    await p.setViewportSize({width, height: width === 1024 ? 664 : 800});
+    await p.screenshot({path: '/tmp/expired-' + width + '.png'});
+  }
+  await p.locator('#expiredRestart').click();
+  await p.locator('#yourappOpen').waitFor();
   const prompts = await p.evaluate(() => document.querySelector('#iterPrompts').getAttribute('href'));
   assert.match(String(prompts), /^\/nerd-fixture\/+settings\.html#sec-prompts$/, 'the sibling Configuration link already targets the workspace, got ' + prompts);
   const label = await p.locator('#iterBuilder').innerText();

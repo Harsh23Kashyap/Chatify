@@ -71,7 +71,9 @@ function goStep(i) {
   if (stepsNav) { stepsNav.removeAttribute("data-open"); const t = $("#buildStepsToggle"); if (t) t.setAttribute("aria-expanded", "false"); }
   window.scrollTo({ top: 0, behavior: "instant" });
   const rr = $("#buildReturnReview"); if (rr) rr.hidden = !(i === 1 && state.currentYaml);
-  if (i === 4) loadVersions();
+  if (i === 4) { paintYourApp(); loadVersions(); }
+  if (i === 4 && state.workspace && location.hash !== "#versions") history.replaceState(null, "", location.pathname + "#workspace");
+  else if (i !== 4 && location.hash === "#workspace") history.replaceState(null, "", location.pathname);
 }
 
 const stepsToggle = $("#buildStepsToggle");
@@ -611,10 +613,7 @@ $("#reviewSave").addEventListener("click", async () => {
     phase.textContent = "Starting your app…";
     try {
       const launched = await api("launch", { ticket: state.launchTicket });
-      state.workspace = launched;
-
-      try { sessionStorage.setItem("cc_build_ws", JSON.stringify({ workspace: launched.workspace, title: launched.title, url: launched.url, default_for_owner: !!launched.default_for_owner, at: Date.now() })); } catch (e) {}
-      paintYourApp();
+      rememberWorkspace(launched);
       goStep(4);
     } catch (e) {
       if (e.data && e.data.retry_ticket) {
@@ -631,6 +630,34 @@ $("#reviewSave").addEventListener("click", async () => {
 
 /* ---------- Step 5: your app ---------- */
 let yourAppProbe = 0;
+const workspaceKey = "cc_build_ws" + BASE;
+function rememberWorkspace(ws) {
+  state.workspace = ws;
+  try {
+    sessionStorage.setItem(workspaceKey, JSON.stringify({ id: ws.id, workspace: ws.workspace, title: ws.title, url: ws.url, default_for_owner: !!ws.default_for_owner }));
+  } catch (e) {}
+}
+function workspaceId(ws) {
+  return ws.id || String(ws.workspace || "").split(/[\\/]/).pop();
+}
+function workspaceLinks(ws, live) {
+  $("#iterBuilder").disabled = !live;
+  $("#checkSources").disabled = !live;
+  $("#yourappOpen").hidden = !live;
+  $("#yourappUrl").textContent = live ? ws.url : "";
+  for (const id of ["#yourappOpen", "#iterPrompts"]) {
+    const link = $(id);
+    if (live) {
+      link.href = id === "#yourappOpen" ? ws.url : ws.url.replace(/\/$/, "") + "/settings.html#sec-prompts";
+      link.removeAttribute("aria-disabled");
+      link.classList.remove("disabled");
+    } else {
+      link.removeAttribute("href");
+      link.setAttribute("aria-disabled", "true");
+      link.classList.add("disabled");
+    }
+  }
+}
 function paintYourApp() {
   const ws = state.workspace; if (!ws) return;
   paintDefault();
@@ -639,12 +666,10 @@ function paintYourApp() {
   // workspace used to read as running with a link that returned 404.
   $("#yourappTitle").textContent = title + " is starting…";
   $("#yourappSub").textContent = "Checking that this workspace is answering…";
+  workspaceLinks(ws, false);
   $("#yourappExpired").hidden = true;
-  $("#yourappOpen").removeAttribute("href");
-  $("#yourappOpen").setAttribute("aria-disabled", "true");
+  $("#expiredNote").textContent = "";
   $("#yourappOpen").replaceChildren(document.createTextNode("Open " + title + " "), el("span", null, "→"));
-  $("#yourappUrl").textContent = ws.url;
-  $("#iterPrompts").href = ws.url + "/settings.html#sec-prompts";
   $("#checkResults").replaceChildren();
   probeYourApp(ws);
 }
@@ -652,46 +677,62 @@ function paintYourApp() {
 async function probeYourApp(ws) {
   const token = ++yourAppProbe;
   const title = ws.title || "Your app";
-  let ok = false;
+  let ok = false, expired = false, row;
   try {
-    // Resolve against the page origin before fetching. A host that mounts the app under
-    // a prefix installs a base shim that prefixes root-relative fetch URLs, and a
-    // workspace URL is not under the app's prefix: it would be rewritten to a 404 and
-    // read here as a dead workspace.
-    const probePath = String(ws.url).replace(/\/$/, "") + "/api/config";
-    let probeUrl = probePath;
-    try { probeUrl = new URL(probePath, location.origin).href; } catch (e) { probeUrl = probePath; }
-    const r = await fetch(probeUrl, { credentials: "include", cache: "no-store" });
-    ok = r.ok;
+    const registry = await getJson("/api/nerds");
+    row = registry.workspaces.find(item => item.id === workspaceId(ws));
+    if (!row || !row.running || !row.url) {
+      expired = true;
+    } else {
+      if (token !== yourAppProbe || state.workspace !== ws) return false;
+      ws.url = row.url;
+      // An absolute URL avoids the gallery's parent-prefix fetch shim.
+      const probePath = ws.url.replace(/\/$/, "") + "/api/config";
+      const probeUrl = new URL(probePath, location.origin);
+      // Desktop children run on a different port without CORS. Their owner registry
+      // records them only after the server-side readiness probe succeeds.
+      ok = probeUrl.origin !== location.origin ||
+        (await fetch(probeUrl.href, { credentials: "include", cache: "no-store" })).ok;
+    }
   } catch (e) { ok = false; }
   if (token !== yourAppProbe || state.workspace !== ws) return;
+  workspaceLinks(ws, ok);
+  $("#yourappExpired").hidden = ok;
+  $("#expiredRestart").hidden = !expired || !row?.recoverable;
   if (!ok) {
-    $("#yourappTitle").textContent = title + " is not available";
-    $("#yourappSub").textContent = "This workspace is not answering right now. It may have expired, or the demo may have restarted and dropped it. Start a new draft to get a fresh one - the parent app is unchanged.";
-    $("#yourappExpired").hidden = false;
-    $("#iterBuilder").disabled = true;
-    $("#checkSources").disabled = true;
-    for (const id of ["#yourappOpen", "#iterPrompts"]) {
-      const link = $(id);
-      link.removeAttribute("href");
-      link.setAttribute("aria-disabled", "true");
-      link.classList.add("disabled");
-    }
-    return;
+    $("#yourappTitle").textContent = title + (expired ? " · Workspace expired" : " is not available");
+    $("#yourappSub").textContent = expired
+      ? "The workspace stopped or the server restarted. " + (row?.recoverable
+        ? "Restarting opens a separate copy of the saved draft, without chats or keys."
+        : "No saved copy was found for this session. Return to your drafts or start a new one.")
+      : "The server is not answering. Check again before opening the workspace.";
+    return false;
   }
-  $("#yourappExpired").hidden = true;
-  $("#iterBuilder").disabled = false;
-  $("#checkSources").disabled = false;
-  $("#yourappOpen").href = ws.url;
-  $("#yourappOpen").removeAttribute("aria-disabled");
-  $("#yourappOpen").classList.remove("disabled");
-  $("#iterPrompts").removeAttribute("aria-disabled");
-  $("#iterPrompts").classList.remove("disabled");
   $("#yourappTitle").textContent = title + " is running";
   if(ws.default_for_owner)$("#yourappSub").textContent="This is your default chat and configuration for this app while its workspace is running. Other visitors and saved data stay unchanged. Use Build to create another app or return to the parent app.";
   else $("#yourappSub").textContent="Your workspace is separate from the parent app. Opening it does not change your current default. Saved data stay unchanged.";
-  $("#iterPrompts").href = ws.url + "/settings.html#sec-prompts";
-  $("#checkResults").replaceChildren();
+  return true;
+}
+$("#expiredRecheck").addEventListener("click", paintYourApp);
+$("#expiredRestart").addEventListener("click", async () => {
+  const button = $("#expiredRestart"), ws = state.workspace;
+  if (button.disabled || !ws) return;
+  button.disabled = true;
+  $("#expiredNote").textContent = "Starting a separate workspace…";
+  try {
+    const launched = await api("restart", { id: workspaceId(ws) });
+    if (state.workspace !== ws) return;
+    rememberWorkspace(launched);
+    goStep(4);
+  } catch (e) { $("#expiredNote").textContent = e.message; }
+  finally { button.disabled = false; }
+});
+for (const id of ["#yourappOpen", "#iterPrompts", "#iterBuilder"]) {
+  $(id).addEventListener("click", async event => {
+    event.preventDefault();
+    const ws = state.workspace;
+    if (ws && await probeYourApp(ws)) location.href = id === "#iterBuilder" ? fullBuilderUrl() : $(id).href;
+  });
 }
 $("#iterSources").addEventListener("click", () => goStep(0));
 // The full builder for this draft is the workspace's own Configuration. On the
@@ -702,14 +743,6 @@ function fullBuilderUrl() {
   const ws = state.workspace;
   return (ws && ws.url ? String(ws.url).replace(/\/$/, "") : BASE) + "/settings.html?parent=1";
 }
-$("#iterBuilder").addEventListener("click", () => { location.href = fullBuilderUrl(); });
-$("#expiredRecheck").addEventListener("click", () => { if (state.workspace) paintYourApp(); });
-$("#expiredRestart").addEventListener("click", () => {
-  // Restart from the saved draft, never by reviving the dead workspace URL.
-  if (state.draftId) { openReview(); return; }
-  if (state.currentYaml) { openReview(); return; }
-  goStep(0);
-});
 $("#expiredDownload").addEventListener("click", async () => {
   const btn = $("#expiredDownload"), note = $("#expiredNote");
   btn.disabled = true; note.textContent = "Preparing the app ZIP…";
@@ -856,13 +889,23 @@ $("#publishDownload").addEventListener("click", async () => {
 });
 
 /* Owner-scoped default entry point. Never stops or removes a workspace. */
-async function paintDefault(){
-  try{const d=await getJson('/api/settings/build/default'),w=d.default;const box=$('#buildDefault');box.hidden=!w;if(w){$('#buildDefaultNotice').textContent=(w.title||'Your app')+' is your default chat and configuration for this app while its workspace is running.';$('#buildDefaultOpen').href=w.url;}}
-  catch(e){$('#buildDefault').hidden=true;}
+async function paintDefault(open = false){
+  const box = $("#buildDefault");
+  try {
+    const {default: saved} = await getJson("/api/settings/build/default");
+    const current = saved && (await getJson("/api/nerds")).workspaces.find(w => w.id === saved.id && w.running);
+    box.hidden = !current;
+    if (current) {
+      $("#buildDefaultNotice").textContent = (current.title || "Your app") + " is your default chat and configuration for this app while its workspace is running.";
+      $("#buildDefaultOpen").href = current.url;
+      if (open) location.href = current.url;
+    } else if (open && state.workspace) goStep(4);
+  } catch(e) { box.hidden = true; }
 }
+$("#buildDefaultOpen").addEventListener("click", e => { e.preventDefault(); paintDefault(true); });
 $('#buildDefaultClear').addEventListener('click',async()=>{
  const button=$('#buildDefaultClear'),note=$('#buildDefaultNotice');button.disabled=true;note.textContent='Returning to parent app...';
- try{await api('default',{action:'clear'});if(state.workspace){state.workspace.default_for_owner=false;try{sessionStorage.setItem('cc_build_ws',JSON.stringify(state.workspace))}catch(e){}}location.href=BASE+'/?parent=1';}
+ try{await api('default',{action:'clear'});if(state.workspace){state.workspace.default_for_owner=false;rememberWorkspace(state.workspace);}location.href=BASE+'/?parent=1';}
  catch(e){note.textContent=e.message;button.disabled=false;}
 });
 paintDefault();
@@ -880,10 +923,10 @@ $("#buildLostRestart").addEventListener("click", () => {
   brief.focus();
 });
 try {
-  const saved = JSON.parse(sessionStorage.getItem("cc_build_ws") || "null");
+  const saved = JSON.parse(sessionStorage.getItem(workspaceKey) || "null");
   if (saved && saved.url) {
     state.workspace = saved;
-    paintYourApp();
+    if (location.hash === "#workspace") goStep(4);
     const r = $("#buildResume"); r.hidden = false;
     r.append(document.createTextNode("Welcome back. "));
     const a = el("a", null, "Check whether your app " + (saved.title || "") + " is still running"); a.href = "#"; a.onclick = (e) => { e.preventDefault(); goStep(4); };

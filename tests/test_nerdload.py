@@ -45,6 +45,29 @@ class NerdLoadTests(unittest.TestCase):
  def test_discover_stopped(self):
   f=self.root/'nerds'/'nerd-saved';f.mkdir(parents=True);(f/'app.yaml').write_text('app: {title: Saved}')
   l=NerdLoader(self.root);self.assertEqual(l.list()[0]['title'],'Saved');self.assertFalse(l.list()[0]['running']);l.remove('nerd-saved',True)
+ def test_generated_restart_after_registry_loss_is_owner_scoped(self):
+  cfg=schema.validate({'app':{'title':'Saved launch'},'sources':[]})
+  cfg['_dir']=str(self.root)
+  draft,_=bundle(cfg)
+  owner='visitor:'+'a'*32
+  reviewed=self.loader.review('built.zip',base64.b64encode(draft).decode())
+  launched=self.loader.load(reviewed['token'],owner=owner,launch_draft=draft)
+  key=launched['id']
+  with self.assertRaisesRegex(ValueError,'already running'):self.loader.restart_generated(key,owner)
+  self.loader.stop(key,owner)
+  loader=NerdLoader(self.root);self.addCleanup(loader.close)
+  self.assertNotIn(owner,(Path(launched['workspace'])/'.launch.json').read_text())
+  for other in ('local','visitor:'+'b'*32):
+   self.assertEqual(loader.list(other),[])
+   with self.assertRaises(ValueError):loader.restart_generated(key,other)
+   with self.assertRaises(ValueError):loader.remove(key,True,other)
+  row,=loader.list(owner)
+  self.assertEqual(row['status'],'expired')
+  self.assertFalse(row['running']);self.assertTrue(row['recoverable'])
+  restarted=loader.restart_generated(key,owner)
+  self.assertNotEqual(key,restarted['id'])
+  self.assertEqual(restarted['title'],'Saved launch')
+  self.assertTrue(any(r['running'] for r in loader.list(owner)))
  def test_bounded_import_default(self):
   d=self.loader.review('demo.zip',self.encoded({'app.yaml':'sources: [{id: p, type: python, entry: plugin:search}]','plugin.py':'def search(q,k):return []'}));cfg=self.loader.pending[d['token']][1];self.assertEqual(cfg['sources'][0]['execution'],'bounded');self.assertFalse(cfg['actions']['writes'])
 
