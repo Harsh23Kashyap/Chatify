@@ -16,6 +16,17 @@ concurrency:
 jobs:
   installer:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    # GitHub is not serving a macos-latest runner to this repo: every macOS job is
+    # cancelled at 15 minutes with 0 steps and no runner assigned, on pull_request
+    # and on push to main alike (52274068955 cancelled 10:31:42Z, 52282622055
+    # cancelled 11:25:50Z, both exactly 15m01s after creation; ubuntu and windows in
+    # the same runs got runners in seconds and passed 13 steps). Left blocking, that
+    # turns every merge to main into a red installer run, which trains people to
+    # ignore the run that would catch a real installer break. So a macOS job that
+    # cannot run does not fail the workflow; the job itself still shows cancelled.
+    # Take this line off the day GitHub serves a macOS runner again, so a real
+    # macOS failure fails the run instead of being softened here.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:
