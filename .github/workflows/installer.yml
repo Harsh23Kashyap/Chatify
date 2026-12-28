@@ -1,14 +1,39 @@
 name: installer matrix
-on: [push, pull_request, workflow_dispatch]
+on:
+  # Same reason as browser-regression.yml: every push to a PR branch started a
+  # second, identical matrix. Two macOS jobs for one commit then competed for a
+  # single hosted runner, and the pull_request copy sat queued until the
+  # 20-minute job timeout cancelled it, leaving the PR check incomplete while
+  # its push twin passed. Keep push only for main so a merge is still checked on
+  # the merged tree.
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: installer-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   installer:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macos-latest never acquires a hosted runner on pull_request for this
+        # repository: five attempts over two days, every one cancelled while still
+        # queued with 0 steps run (52105211630 cancelled at 19m; 52274068955 at 15m
+        # even after the job timeout was raised to 60). The same job is served on a
+        # push: 52105187590 started 5m after creation and finished 13 steps in 89s.
+        # So the full matrix runs on every push to main, where it has always been
+        # served, and on demand; a pull request runs the two that do get runners.
+        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest","windows-latest"]') || fromJSON('["ubuntu-latest","windows-latest","macos-latest"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # The job itself takes about 90 seconds, but GitHub counts this limit from the
+    # moment the job is created, so a busy macos-latest queue used to consume the
+    # whole 20 minutes before a runner arrived and the job was cancelled without
+    # running a single step (run 52105211630: created 12:00:01, cancelled 12:19:49,
+    # 0 steps). 60 minutes still bounds a hung install and leaves room to queue.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
