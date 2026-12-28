@@ -16,28 +16,21 @@ concurrency:
 jobs:
   installer:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
-    # GitHub is not serving a macos-latest runner to this repo: every macOS job is
-    # cancelled at 15 minutes with 0 steps and no runner assigned, on pull_request
-    # and on push to main alike (52274068955 cancelled 10:31:42Z, 52282622055
-    # cancelled 11:25:50Z, both exactly 15m01s after creation; ubuntu and windows in
-    # the same runs got runners in seconds and passed 13 steps). Left blocking, that
-    # turns every merge to main into a red installer run, which trains people to
-    # ignore the run that would catch a real installer break. So a macOS job that
-    # cannot run does not fail the workflow; the job itself still shows cancelled.
-    # Take this line off the day GitHub serves a macOS runner again, so a real
-    # macOS failure fails the run instead of being softened here.
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        # macos-latest never acquires a hosted runner on pull_request for this
-        # repository: five attempts over two days, every one cancelled while still
-        # queued with 0 steps run (52105211630 cancelled at 19m; 52274068955 at 15m
-        # even after the job timeout was raised to 60). The same job is served on a
-        # push: 52105187590 started 5m after creation and finished 13 steps in 89s.
-        # So the full matrix runs on every push to main, where it has always been
-        # served, and on demand; a pull request runs the two that do get runners.
-        os: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest","windows-latest"]') || fromJSON('["ubuntu-latest","windows-latest","macos-latest"]') }}
+        # GitHub is not serving a macos-latest runner to this repo. Every macOS job
+        # is cancelled while still queued with 0 steps run: 52274068955 cancelled
+        # 10:31:42Z, 52282622055 cancelled 11:25:50Z, 52297137293 cancelled again,
+        # each exactly 15m01s after creation, while ubuntu and windows in the same
+        # runs got runners within seconds and passed 13 steps. continue-on-error does
+        # not help here, because it covers a job that fails, not one that is
+        # cancelled. So macOS is out of the automatic matrix: a pull request and a
+        # merge to main run ubuntu and windows only, and the full matrix including
+        # macOS runs on workflow_dispatch. Dispatch this workflow to find out whether
+        # macOS is back; when a macOS job actually gets a runner, put macos-latest
+        # back in the automatic matrix and delete this comment.
+        os: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["ubuntu-latest","windows-latest","macos-latest"]') || fromJSON('["ubuntu-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     # The job itself takes about 90 seconds, but GitHub counts this limit from the
     # moment the job is created, so a busy macos-latest queue used to consume the
