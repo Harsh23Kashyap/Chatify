@@ -1,5 +1,18 @@
 name: installer matrix
-on: [push, pull_request, workflow_dispatch]
+on:
+  # Same reason as browser-regression.yml: every push to a PR branch started a
+  # second, identical matrix. Two macOS jobs for one commit then competed for a
+  # single hosted runner, and the pull_request copy sat queued until the
+  # 20-minute job timeout cancelled it, leaving the PR check incomplete while
+  # its push twin passed. Keep push only for main so a merge is still checked on
+  # the merged tree.
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: installer-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   installer:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
