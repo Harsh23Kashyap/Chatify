@@ -31,6 +31,7 @@ assert.equal(got.text,'Check the source before relying on it.','the idle footer 
   const hex=s=>{const m=s.match(/\d+/g);return m?m.slice(0,3).join(','):s};
   assert.notEqual(hex(got.border),hex(got.brand),'the focus ring is not the action colour');
   assert.equal(hex(got.caret),hex(got.brand),'the caret carries the accent');
+  await p.screenshot({path:process.env.CHATIFY_TEST_OUTPUT+"/composer-"+size.width+".png"});
   assert.ok(got.chipInField,'the scope chip sits inside the field');
   if(got.chipSide) assert.ok(got.chipSide.chipX>=got.chipSide.fieldX,'the scope chip trails the field at '+size.width+': '+JSON.stringify(got.chipSide));
   // scoped

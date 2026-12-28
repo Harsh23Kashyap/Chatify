@@ -49,7 +49,7 @@ html:not(.preview) .hero.playground h1{letter-spacing:-.04em;line-height:1.12}
 html:not(.preview) .playground-question{min-height:66px!important}
 html:not(.preview) .playground-question:focus-visible{outline-offset:-3px}
 html:not(.preview) .composer .box{border:1px solid var(--line);box-shadow:0 3px 14px #173f3507}
-html:not(.preview) .composer .box:focus-within{border-color:var(--brand,#173f35);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand,#173f35) 14%,transparent),0 3px 14px #173f3507}
+html:not(.preview) .composer .box:focus-within{border-color:var(--ui-ink-soft,#8a8378);box-shadow:0 0 0 3px color-mix(in srgb,var(--ui-ink-soft,#8a8378) 14%,transparent),0 3px 14px #173f3507}
 html:not(.preview) .side .empty{font-size:13px;color:var(--mut);max-width:23ch}
 /* Transitions.dev - Panel reveal, adapted: no blur on editable text, short travel. */
 @keyframes product-panel-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
