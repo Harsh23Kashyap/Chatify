@@ -571,7 +571,25 @@ function turnView(t, prev) {
     }
   }
   const srcLabel = (e) => (S.cfg.sources.find((x) => x.id === e.source) || {}).label || e.source || "";
-  const srcs = !t.evidence.length ? null : (el("div", { class: "srcs" }, el("div", { class: "srcs-h", text: "Evidence for this answer" }), t.evidence.slice(0, 5).map((e) => el("button", { class: "s", title: plainText(e.title), onclick: (ev) => showSources(t.evidence, e.n, ev.currentTarget, t.question) }, el("span", { class: "n", text: "[" + e.n + "]" }), el("span", { class: "sx" }, el("span", { class: "st" }, plainText(e.title), el("span", { class: "go", "aria-hidden": "true" })), el("span", { class: "sm", text: [srcLabel(e), e.year || "No date", e.page ? "page " + e.page : e.section, e.attribution, e.retrieved ? "fetched " + e.retrieved : "", e.ocr ? "OCR text, check original" : "", e.content_kind === "title_only" ? "Title only; no abstract or article text" : "", e._demoted ? "loosely related" : ""].filter(Boolean).join(" \u00b7 ") }), el("span", { class: "source-excerpt", text: e.text ? excerptSentence(plainText(e.text), t.question, 240) : "Source excerpt unavailable" }))))));
+  function evidenceCard(e) {
+    const title = plainText(e.title);
+    const metadata = [e.venue || srcLabel(e), e.year || "No date", e.page ? "page " + e.page : e.section,
+      e.attribution, e.retrieved ? "fetched " + e.retrieved : "", e.ocr ? "OCR text, check original" : "",
+      e.content_kind === "title_only" ? "Title only; no abstract or article text" : "", e._demoted ? "loosely related" : ""
+    ].filter(Boolean).join(" · ");
+    const card = el("button", { class: "s", title, onclick: (ev) => showSources(t.evidence, e.n, ev.currentTarget, t.question) },
+      el("span", { class: "n", text: "[" + e.n + "]" }),
+      el("span", { class: "sx" },
+        el("span", { class: "st" }, el("span", { class: "source-title", text: title }), el("span", { class: "go", "aria-hidden": "true" })),
+        el("span", { class: "sm", text: metadata, title: metadata }),
+        el("span", { class: "source-excerpt", text: e.text ? excerptSentence(plainText(e.text), t.question, 240) : "Source excerpt unavailable" })));
+    if (!/^https?:\/\//i.test(e.url)) return card;
+    const label = "Open " + title + " in a new tab";
+    return el("div", { class: "linked-evidence" }, card,
+      el("a", { href: e.url, target: "_blank", rel: "noopener noreferrer", title: label, "aria-label": label, text: "↗" }));
+  }
+  const srcs = !t.evidence.length ? null : el("div", { class: "srcs" },
+    el("div", { class: "srcs-h", text: "Evidence for this answer" }), t.evidence.slice(0, 5).map(evidenceCard));
   nodes.push(el("div", { class: "row", "data-turn": t.id || "" }, avatar("bot"), bub));
   const meta = el("div", { class: "meta" });
   const weak = (t.ledger || []).filter((l) => !l.supported || (l.overlap !== undefined && l.overlap < 0.35));

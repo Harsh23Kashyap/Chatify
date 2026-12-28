@@ -1192,7 +1192,13 @@ html.no-sr #toolsDictate{display:none}
 .srcs button.s:hover .st .go{transform:translateX(2px)}
 .srcs button.s .sm{order:2}
 .srcs button.s .source-excerpt{order:3}
-.srcs button.s .st{order:1}
+.srcs button.s .st{order:1;display:flex;align-items:center;max-width:100%}
+.srcs button.s .st .go{flex:none;margin-left:4px;vertical-align:middle}
+.srcs .source-title,.srcs .sm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.linked-evidence{position:relative}
+.srcs .linked-evidence button.s{padding-right:40px}
+.linked-evidence>a{position:absolute;right:4px;top:4px;display:grid;place-items:center;width:32px;height:32px;color:var(--brand);text-decoration:none}
+.linked-evidence>a:is(:focus-visible,:hover){background:var(--soft);border-radius:6px}
 
 /* B4: one menu, three groups and a danger tail. A rule between groups, nothing between
    the items of a group, and Delete last in the danger colour. */
