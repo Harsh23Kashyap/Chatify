@@ -161,6 +161,7 @@ const ICON = {
   user: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0",
   up: "M12 20V8M6 12l6-6 6 6",
   menu: "M4 7h16M4 12h16M4 17h16",
+  chats: "M4 6h16v10H9l-5 4V6z",
   collapse: "M15 5l-7 7 7 7",
   close: "M6 6l12 12M18 6L6 18",
   more: "M6 12h.01M12 12h.01M18 12h.01",
@@ -1596,7 +1597,7 @@ async function init() {
   const syncSidebar = () => {
     const open = sidebarOverlay() ? $("#app").classList.contains("menu-open") : !$("#app").classList.contains("side-collapsed");
     const menu = $("#menu"), docked = !sidebarOverlay();
-    if(menu.dataset.docked !== String(docked)){menu.dataset.docked=String(docked);menu.replaceChildren(svg(docked?"collapse":"menu"));}
+    if(menu.dataset.docked !== String(docked)){menu.dataset.docked=String(docked);menu.replaceChildren(svg(docked?"collapse":"chats"));}
     $("#menu").setAttribute("aria-expanded", String(open));
     $("#menu").setAttribute("aria-label", open ? "Close chats" : "Open chats");
     $("#menu").title = open ? "Close chats" : "Open chats";
@@ -1639,7 +1640,7 @@ async function init() {
   th.addEventListener("scroll", syncLatest);
   new ResizeObserver(syncLatest).observe($(".composer"));
   jump.addEventListener("click", () => th.scrollTo({ top: th.scrollHeight, behavior: motionAllowed()?"smooth":"auto" }));
-  $("#menu").replaceChildren(svg($("#menu").dataset.docked==="true"?"collapse":"menu")); $("#upload").replaceChildren(svg("clip")); $("#exportChat").replaceChildren(svg("tray")); $("#newTopic").replaceChildren(svg("topic")); $("#newTopic").onclick = () => { S.newTopic = true; S.topic = null; toast("Next question starts a new conversation"); }; $("#send").replaceChildren(svg("send")); $("#jump").replaceChildren(svg("down"));
+  $("#menu").replaceChildren(svg($("#menu").dataset.docked==="true"?"collapse":"chats")); $("#upload").replaceChildren(svg("clip")); $("#exportChat").replaceChildren(svg("tray")); $("#newTopic").replaceChildren(svg("topic")); $("#newTopic").onclick = () => { S.newTopic = true; S.topic = null; toast("Next question starts a new conversation"); }; $("#send").replaceChildren(svg("send")); $("#jump").replaceChildren(svg("down"));
   $("#upload").addEventListener("click", uploadDialog);
   document.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key === "k") { e.preventDefault(); $("#search").focus(); } });
   $("#tempBtn").replaceChildren(svg("temp")); $("#readingBtn")?.replaceChildren(svg("reading")); $("#navToggle")?.replaceChildren(svg("menu")); $("#sideClose")?.replaceChildren(svg("close")); $("#profileBtn").replaceChildren(svg("user")); $("#prevQ").replaceChildren(svg("up")); $("#nextQ").replaceChildren(svg("down"));
