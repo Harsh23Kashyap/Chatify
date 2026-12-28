@@ -2843,7 +2843,11 @@ class Engine:
             except providers.ProviderError:
                 pass
         picked = self.pick_followups(cands, question, asked, evidence)
+        kept = len(picked)
         picked = [c for c in picked if self.suggestion_supported(c, owner, scope)]
+        # Which filter emptied the list is not visible from the outside, and an
+        # empty Related block has been read as a bug twice. Record the counts.
+        self._support_diagnostic("followups", "counts", candidates=len(cands), picked=kept, shown=len(picked))
         # No template fill from passage titles. Heading-shaped questions
         # ("What else is covered under About this site?", "How is What you
         # can do here explained?") and off-topic title questions (a Mars
