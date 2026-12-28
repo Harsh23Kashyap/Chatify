@@ -622,6 +622,43 @@ def _accepts_recent(conn):
 ABSTAIN_SENTINEL = re.compile(r"^\s*ABSTAIN\b[.:]?\s*", re.IGNORECASE)
 
 
+_LEAD_IN = re.compile(r"^(here('s| is)|in summary|to summ|below|this answer|the following|overall)\b", re.I)
+
+
+def removed_note(claims, limit=2, width=100):
+    """Name the sentences a repair removed, so the note is not a dead end.
+
+    A substantive claim is quoted so the reader can see what went. An uncited
+    lead-in ("Here is what the sources show") is counted rather than quoted: the
+    reader gains nothing from seeing it again, and quoting it would put back the
+    very line the repair took out.
+    """
+    named, lead_ins = [], 0
+    for claim in list(claims):
+        text = " ".join(str(claim).split()).rstrip(".")
+        if not text:
+            continue
+        if _LEAD_IN.match(text):
+            lead_ins += 1
+            continue
+        if len(named) >= limit:
+            continue
+        if len(text) > width:
+            text = text[:width].rstrip(" ,;:.") + "\u2026"
+        named.append("\u201c" + text + "\u201d")
+    parts = []
+    if named:
+        parts.append("; ".join(named))
+    if lead_ins:
+        parts.append("%d uncited lead-in%s" % (lead_ins, "" if lead_ins == 1 else "s"))
+    if not parts:
+        return "Note: part of the answer could not be verified against the sources and was removed."
+    remaining = len(list(claims)) - len(named) - lead_ins
+    if remaining > 0:
+        parts.append("and %d more" % remaining)
+    return ("Note: part of the answer could not be verified against the sources and was removed: "
+            + ", ".join(parts) + ".")
+
 class Engine:
     def __init__(self, cfg, store, provider=None, connectors=None):
         self.cfg, self.store = cfg, store
@@ -1987,10 +2024,13 @@ class Engine:
                 if any(row.get("bad_numbers") or row.get("invalid") for row in original_ledger):
                     return None
                 kept = []
+                dropped = []
                 for row in original_ledger:
                     cites = [c for c in row.get("cites") or [] if c not in (row.get("weak_cites") or [])]
                     if row.get("supported") and not row.get("uncited") and cites:
                         kept.append(row["claim"].strip() + "".join(" [%d]" % c for c in cites))
+                    elif (row.get("claim") or "").strip():
+                        dropped.append(row["claim"].strip())
                 if not kept or len(kept) == len(original_ledger):
                     return None
                 subset, selected = self.tidy("\n\n".join(kept), evidence)
@@ -2001,7 +2041,7 @@ class Engine:
                     return None
                 self._support_diagnostic("repair", "fallback_subset", evidence_count=len(selected))
                 return (subset, selected, ledger,
-                        "Note: part of the answer could not be verified against the sources and was removed.")
+                        removed_note(dropped))
             if reason == "recheck_rejected":
                 return None
             clean = all(row.get("supported") and not row.get("uncited") and row.get("cites")
