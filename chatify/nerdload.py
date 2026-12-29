@@ -306,6 +306,8 @@ class NerdLoader:
   try:
    row=next((r for r in self.list(owner) if r['id']==key),None)
    if row and row['running']:raise ValueError('This workspace is already running')
+   with self.lock:proc=self.workspaces.get(key,{}).get('process')
+   if proc is not None and proc.poll() is not None:self.stop(key,owner)
    draft=folder/_LAUNCH_DRAFT
    if draft.is_symlink() or not draft.is_file():raise ValueError('The saved draft is no longer available')
    data=draft.read_bytes()

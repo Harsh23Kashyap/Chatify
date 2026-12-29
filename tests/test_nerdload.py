@@ -111,6 +111,17 @@ class HostedNerdLoadTests(unittest.TestCase):
   slug=r['url'].strip('/');self.assertRegex(slug,r'^nerd-[A-Za-z0-9_-]+$');self.assertTrue(r['hosted'])
   self.assertEqual(self.registry[slug]['owner'],'visitor:'+'a'*32);self.assertIsInstance(self.registry[slug]['port'],int)
   row=self.loader.list(owner='visitor:'+'a'*32)[0];self.assertTrue(row['hosted']);self.assertEqual(row['slug'],slug)
+ def test_restart_after_child_exit_at_capacity(self):
+  from unittest.mock import patch
+  data,_=self.bundle_cfg()
+  ticket=self.loader.review('built.zip',base64.b64encode(data).decode())
+  owner='visitor:'+'a'*32
+  with patch.dict(os.environ,CHATIFY_NERD_GLOBAL_CAP='1'):
+   key=self.loader.load(ticket['token'],owner=owner,launch_draft=data)['id']
+   proc=self.loader.workspaces[key]['process']
+   proc.terminate();proc.wait(timeout=5)
+   fresh=self.loader.restart_generated(key,owner)
+   self.assertEqual(list(self.registry),[fresh['id']])
  def test_hosted_child_gets_no_host_key_env(self):
   os.environ['OPENAI_API_KEY']='sk-host-fixture-key'
   self.addCleanup(os.environ.pop,'OPENAI_API_KEY')
