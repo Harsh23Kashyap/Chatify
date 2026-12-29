@@ -1992,9 +1992,10 @@ class Engine:
         """Opt-in fixed metadata only. Never record prompts, text or provider errors."""
         if os.environ.get("CHATIFY_SUPPORT_DIAGNOSTICS") != "1":
             return
-        if stage not in {"check", "repair"} or outcome not in {"provider_error", "invalid_contract", "unsupported", "accepted", "started", "short_candidate", "no_selected_evidence", "ledger_counts", "local_ledger_rejected", "recheck_rejected", "fallback_original", "fallback_subset"}:
+        if stage not in {"check", "repair", "followups"} or outcome not in {"provider_error", "invalid_contract", "unsupported", "accepted", "started", "short_candidate", "no_selected_evidence", "ledger_counts", "local_ledger_rejected", "recheck_rejected", "fallback_original", "fallback_subset", "counts"}:
             return
-        allowed = {"evidence_count", "contract_errors", "flagged_rows", "unsupported_rows", "uncited_rows"}
+        allowed = {"evidence_count", "contract_errors", "flagged_rows", "unsupported_rows", "uncited_rows",
+                   "candidates", "picked", "shown"}
         payload = {"stage": stage, "outcome": outcome}
         payload.update({k: v for k, v in counts.items() if k in allowed and type(v) is int and v >= 0})
         try:
