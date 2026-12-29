@@ -218,6 +218,8 @@ def generated_bundle(folder, owner):
         if (state / name).is_symlink():
             raise ExportError('Workspace settings must not use symlinks.')
     cfg = schema.validate(yaml.safe_load(app.read_text(encoding='utf-8')))
+    from .launcher import pick_port
+    cfg['server']['port'] = pick_port(schema.DEFAULTS['server']['port'])
     cfg['_dir'] = str(folder)
     if cfg['storage']['path'] != 'data/chatify.db':
         raise ExportError('Workspace storage has changed. Review the configuration before exporting.')

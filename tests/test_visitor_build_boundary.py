@@ -120,7 +120,12 @@ class VisitorBuild(unittest.TestCase):
                 for path in (endpoint, '/api/settings/build/restart'):
                     self.assertNotEqual(self.call(path, body, cookie=cookie)[0], 200)
             self.assertNotEqual(self.call(endpoint, {})[0], 200)
-            self.assertEqual(self.call(endpoint, body)[0], 200)
+            status, live = self.call(endpoint, body)
+            self.assertEqual(status, 200)
+            import yaml
+            with zipfile.ZipFile(io.BytesIO(live)) as z:
+                self.assertNotEqual(yaml.safe_load(z.read('app.yaml'))['server']['port'],
+                                    nerdload.GALLERY_CHILDREN[launched['id']]['port'])
             loader.stop(launched['id'], owner)
             status, payload = self.call(endpoint, body)
             self.assertEqual(status, 200, payload[:180])
