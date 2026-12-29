@@ -153,6 +153,48 @@ def _markdown_section_chunks(text, size=900):
     return chunks(_normalize_newlines(text).strip(), size=size)
 
 
+def _heading_tokens(text):
+    """The article title a passage opens with, as a token set."""
+    m = _ARTICLE.match(text or "")
+    return set(tokens(" ".join(m.group(2).split()))) if m else set()
+
+
+_ARTICLE = re.compile(r"(?m)^[ \t]*([A-Z]?\d+(?:\.\d+)+)[ \t]+([A-Z][^\n]{2,90})$")
+
+
+def _article_chunks(text, size=900):
+    """Split a regulation at its article boundaries, so a title stays with its text.
+
+    A fixed-size split cuts C3.10.10 in half and leaves the definitional sentence in a
+    passage that no longer says what it defines, so a question about the thing the
+    article names cannot reach it (29 Dec review, Formula One front and rear wings). The
+    article number and title are repeated on every passage of that article.
+    """
+    _check_chunk_args(size, 0)
+    text = _normalize_newlines(text)
+    marks = list(_ARTICLE.finditer(text))
+    if len(marks) < 3:
+        return _markdown_section_chunks(text, size=size)
+    out = []
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+        head = "%s %s" % (m.group(1), " ".join(m.group(2).split()))
+        body = text[m.end():end].strip()
+        if not body:
+            out.append(head)
+            continue
+        out += [head + "\n" + c for c in chunks(body, size=size)]
+    # The document preamble rides with the first article rather than becoming its own
+    # short passage: a 200-character header that repeats the document title outscores
+    # real articles on length alone.
+    lead = text[:marks[0].start()].strip()
+    if lead and out:
+        out[0] = lead + "\n" + out[0]
+    elif lead:
+        out = chunks(lead, size=size)
+    return out
+
+
 _MONTHS = {m: i + 1 for i, m in enumerate(
     "january february march april may june july august september october november december".split())}
 
@@ -370,7 +412,8 @@ class LocalFiles:
             h = re.match(r"\s*#{1,3}\s+(.+)", sec)
             sec_title = h.group(1).strip() if h else title
             body = re.sub(r"^\s*#{1,3}\s+.*\n?", "", sec, count=1) if h else sec
-            passages = _markdown_section_chunks(body) if path.endswith(".md") else chunks(body)
+            passages = (_article_chunks(body) if len(_ARTICLE.findall(body)) >= 3
+                        else (_markdown_section_chunks(body) if path.endswith(".md") else chunks(body)))
             for c in passages:
                 self.docs.append({"title": sec_title, "text": c, "tok": tokens(sec_title + " " + c),
                                   "id": "%s#%s%d" % (os.path.relpath(path, root), ("page-%d-" % page) if page else "", n), "document": os.path.relpath(path, root), "version": digest, "section": sec_title, "page": page, "ocr": ocr,
@@ -397,11 +440,27 @@ class LocalFiles:
             out.add(term + suffix)
         if term.endswith("s") and len(term) > 3:
             out.add(term[:-1])
+        # A question says "adjustable wings" while the regulation titles the article
+        # "Front Wing Adjuster System". Without a shared stem the definition cannot be
+        # reached from the question's own words (29 Dec review, front and rear wings).
+        for suffix in ("able", "ible", "ers", "er", "ments", "ment", "tions", "tion", "sions", "sion", "ings", "ing", "ed", "es", "s"):
+            if term.endswith(suffix) and len(term) - len(suffix) >= 4:
+                stem = term[:-len(suffix)]
+                out.add(stem)
+                # The same stem wears other endings: "adjustable" and "adjuster" are one
+                # idea, and the regulation titles the article with the second.
+                for end in ("er", "ers", "ment", "ments", "able", "ing", "ed", "ion", "ions", "s"):
+                    out.add(stem + end)
         return out
 
     def _search(self, query, k, documents=None):
         q = tokens(query)
         qsets = [self._variants(t) for t in q]
+        # Only a rare term identifies the thing an article is named after. "Formula One"
+        # appears in half this corpus, so a heading sharing those words is not a match
+        # for a question about pit stops.
+        query_idf = [max((self.idf.get(t, 0) for t in forms), default=0) for forms in qsets]
+        strong_idf = 0.5 * max(query_idf) if query_idf else 0.0
         scored = []
         for d in self.docs:
             if documents is not None and d.get("document") not in documents: continue
@@ -416,8 +475,19 @@ class LocalFiles:
                 weight = sum(tf[t] for t in matched)
                 idf = max(self.idf.get(t, 0) for t in matched)
                 s += idf * weight * 2.2 / (weight + 1.2 * (0.25 + 0.75 * len(d["tok"]) / (self.avg or 1)))
-            if s > 0:
-                scored.append((s, d))
+            # A passage that opens with an article named after the thing the question
+            # asks about is the definition, and it outranks prose that merely repeats the
+            # question's own words. Live 29 Dec review: the FIA technical rules were
+            # reported as giving no detail about adjustable front wings, while C3.10.10
+            # and C3.11.6 define both systems.
+            head = _heading_tokens(d["text"])
+            overlap = 0
+            if head:
+                for forms, weight in zip(qsets, query_idf):
+                    if weight >= strong_idf and any(t in head for t in forms):
+                        overlap += 1
+            if s > 0 or overlap >= 2:
+                scored.append((s, d, overlap))
         if getattr(self, "semantic_model", "") and self.docs:
             if not self._semantic:
                 self._semantic = self._model(self.semantic_model, False)
@@ -426,24 +496,25 @@ class LocalFiles:
                 self._vector_revision = self.revision
             vector = self._semantic.encode([query], normalize_embeddings=True)[0]
             semantic = sorted([(sum(float(a) * float(b) for a, b in zip(v, vector)), d) for v, d in zip(self._vectors, self.docs) if documents is None or d.get("document") in documents], key=lambda x: -x[0])
-            keyword = sorted(scored, key=lambda x: -x[0])
+            keyword = sorted(scored, key=lambda x: (-x[2], -x[0]))
             # Reciprocal rank fusion: do not compare unlike lexical/vector scales.
             merged = {}
             for ranking in (keyword, semantic):
-                for rank, (_, doc) in enumerate(ranking):
+                for rank, item in enumerate(ranking):
+                    doc = item[1]
                     row = merged.setdefault(doc["id"], [0, doc]); row[0] += 1 / (60 + rank + 1)
-            scored = [tuple(v) for v in merged.values()]
-        scored.sort(key=lambda x: -x[0])
-        if documents is not None: scored = [(score, d) for score, d in scored if d.get("document") in documents]
+            scored = [(row[0], row[1], 0) for row in merged.values()]
+        scored.sort(key=lambda x: (-x[2], -x[0]))
+        if documents is not None: scored = [row for row in scored if row[1].get("document") in documents]
         if getattr(self, "rerank_model", "") and scored:
             if not self._reranker: self._reranker = self._model(self.rerank_model, True)
             candidate = scored[:min(30, max(k * 3, k))]
-            predictions = self._reranker.predict([(query, d["text"]) for _, d in candidate])
-            ranked = sorted([(float(value), d) for value, (_, d) in zip(predictions, candidate)], key=lambda x: -x[0])
-            scored = [(1.0 / (rank + 1), d) for rank, (_, d) in enumerate(ranked)]
+            predictions = self._reranker.predict([(query, row[1]["text"]) for row in candidate])
+            ranked = sorted([(float(value), row[1]) for value, row in zip(predictions, candidate)], key=lambda x: -x[0])
+            scored = [(1.0 / (rank + 1), d, 0) for rank, (_, d) in enumerate(ranked)]
         return [{**Evidence(d["title"], d["text"], d.get("attribution_url", ""), [], d.get("date", ""), "", self.id, s, d["id"],
                             attribution=d.get("attribution", ""), retrieved=d.get("retrieved", "")), "date_src": d.get("date_src", ""),
-                 **({"document": d["document"], "version": d["version"], "section": d["section"], "page": d["page"], "ocr": d["ocr"]} if "version" in d else {})} for s, d in scored[:k]]
+                 **({"document": d["document"], "version": d["version"], "section": d["section"], "page": d["page"], "ocr": d["ocr"]} if "version" in d else {})} for s, d, _ov in scored[:k]]
 
     @staticmethod
     def _model(path, rerank):
