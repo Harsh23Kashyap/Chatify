@@ -623,17 +623,35 @@ ABSTAIN_SENTINEL = re.compile(r"^\s*ABSTAIN\b[.:]?\s*", re.IGNORECASE)
 
 
 _LEAD_IN = re.compile(r"^(here('s| is)|in summary|to summ|below|this answer|the following|overall)\b", re.I)
+_DIGITS = re.compile(r"\d[\d.,]*")
 
 
-def removed_note(claims, limit=2, width=100):
+def title_or_fragment(text):
+    """True for a removed line that is a source title or a table fragment, not a claim.
+
+    A repair can drop a table header or a source title along with the prose around
+    it. Quoting that back as "what was removed" tells the reader nothing and hides
+    the claim that actually went, so it is counted instead.
+    """
+    if "|" in text:
+        return True
+    words = re.findall(r"[A-Za-z][A-Za-z'\u2019-]*", text)
+    if not words:
+        return True
+    return len(words) <= 12 and all(w[:1].isupper() for w in words)
+
+
+def removed_note(claims, limit=2, width=100, mask_numbers=False):
     """Name the sentences a repair removed, so the note is not a dead end.
 
     A substantive claim is quoted so the reader can see what went. An uncited
     lead-in ("Here is what the sources show") is counted rather than quoted: the
     reader gains nothing from seeing it again, and quoting it would put back the
-    very line the repair took out.
+    very line the repair took out. A source title or table fragment is counted for
+    the same reason, and with mask_numbers the figures in a quoted claim are
+    elided, so a note about an unverifiable number does not restate it.
     """
-    named, lead_ins = [], 0
+    named, lead_ins, fragments = [], 0, 0
     for claim in list(claims):
         text = " ".join(str(claim).split()).rstrip(".")
         if not text:
@@ -641,8 +659,13 @@ def removed_note(claims, limit=2, width=100):
         if _LEAD_IN.match(text):
             lead_ins += 1
             continue
+        if title_or_fragment(text):
+            fragments += 1
+            continue
         if len(named) >= limit:
             continue
+        if mask_numbers:
+            text = _DIGITS.sub("\u2026", text)
         if len(text) > width:
             text = text[:width].rstrip(" ,;:.") + "\u2026"
         named.append("\u201c" + text + "\u201d")
@@ -651,9 +674,11 @@ def removed_note(claims, limit=2, width=100):
         parts.append("; ".join(named))
     if lead_ins:
         parts.append("%d uncited lead-in%s" % (lead_ins, "" if lead_ins == 1 else "s"))
+    if fragments:
+        parts.append("%d table or title fragment%s" % (fragments, "" if fragments == 1 else "s"))
     if not parts:
         return "Note: part of the answer could not be verified against the sources and was removed."
-    remaining = len(list(claims)) - len(named) - lead_ins
+    remaining = len(list(claims)) - len(named) - lead_ins - fragments
     if remaining > 0:
         parts.append("and %d more" % remaining)
     return ("Note: part of the answer could not be verified against the sources and was removed: "
@@ -1486,7 +1511,11 @@ class Engine:
             keep = full or evidence  # never promise passages and show none: fall back to the full retrieval set
             new = self.fallback_answer(keep, why="The answer could not be fully checked. Here are the cited source passages instead.", question=asked)
             new, ev2 = self.tidy(new,keep)
-        return new, ev2, self.ledger(new, ev2, asked)
+            return new, ev2, self.ledger(new, ev2, asked)
+        # A sentence that carried figures went; say so, or the reader sees a hole and
+        # no reason for it. The figures stay elided so the note cannot restate them.
+        ledger_after = self.ledger(new, ev2, asked)
+        return new + "\n\n" + removed_note(bad, mask_numbers=True), ev2, ledger_after
 
     @staticmethod
     def tidy(answer, evidence):
