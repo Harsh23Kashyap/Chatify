@@ -26,12 +26,16 @@ async function checkStaticLayouts(page, root) {
 
   await page.goto(root+'/alpha/settings.html');
   const gate=page.getByRole('navigation',{name:'Available actions'}).getByRole('link');
-  const placements=await gate.evaluateAll(links=>links.map(link=>link.getBoundingClientRect().y));
-  assert.deepEqual(placements,[placements[0],placements[0],placements[0]]);
+  const centers=await gate.evaluateAll(links=>links.map(link=>{
+    const {y,height}=link.getBoundingClientRect();
+    return y+height/2;
+  }));
+  assert.equal(centers.length,3);
+  assert(Math.max(...centers)-Math.min(...centers)<1,'gate actions share a row');
   assert.equal(await page.locator('header .brand img').count(),1);
   assert.equal(await page.getByRole('link',{name:'Back to public chat'}).getAttribute('href'),'/alpha/');
 
-  await page.goto(root+'/run-locally.html');
+  await page.goto(root+'/alpha/run-locally.html');
   const steps=page.locator('.rl-step');
   assert.deepEqual(await steps.getByRole('heading').allTextContents(),
     ['1. Install uv','2. Start Chatify','3. Open Chatify']);
