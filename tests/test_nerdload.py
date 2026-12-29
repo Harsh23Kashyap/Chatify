@@ -130,9 +130,11 @@ class HostedNerdLoadTests(unittest.TestCase):
   proc=self.loader.workspaces[key]['process']
   proc.terminate();proc.wait(timeout=5)
   import socket
-  with socket.socket() as nested:
+  with socket.socket() as nested, socket.socket() as stopped:
    nested.bind(('127.0.0.1',0));nested.listen()
+   stopped.bind(('127.0.0.1',0))
    self.registry['nested']={'port':nested.getsockname()[1],'parent':key,'owner':owner}
+   self.registry['stopped']={'port':stopped.getsockname()[1],'parent':key,'owner':owner}
    fresh=self.loader.restart_generated(key,owner)
    self.assertEqual(set(self.registry),{'nested',fresh['id']})
  def test_hosted_child_gets_no_host_key_env(self):

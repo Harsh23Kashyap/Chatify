@@ -308,7 +308,9 @@ class NerdLoader:
    if row and row['running']:raise ValueError('This workspace is already running')
    with self.lock:proc=self.workspaces.get(key,{}).get('process')
    # An exited process needs only its route released. Nested routes and their files stay intact.
-   if proc is not None and proc.poll() is not None:self._unregister(key)
+   if proc is not None and proc.poll() is not None:
+    self._live_descendants(key)
+    self._unregister(key)
    draft=folder/_LAUNCH_DRAFT
    if draft.is_symlink() or not draft.is_file():raise ValueError('The saved draft is no longer available')
    data=draft.read_bytes()
@@ -316,18 +318,19 @@ class NerdLoader:
    return self.load(reviewed['token'],owner=owner,launch_draft=data)
   finally:
    with self.lock:self.restarting.remove(key)
+ def _live_descendants(self,slug):
+  alive=[]
+  if GALLERY_CHILDREN is not None and slug:
+   for s,v in list(GALLERY_CHILDREN.items()):
+    if isinstance(v,dict) and v.get('parent')==slug:
+     try:socket.create_connection(('127.0.0.1',v['port']),timeout=.5).close();alive.append(s)
+     except OSError:GALLERY_CHILDREN.pop(s,None)
+  return alive
  def stop(self,key,owner=None):
   with self.lock:item=self.workspaces.get(key)
   if not item or (owner is not None and not _owned(item,owner)):raise ValueError('Unknown imported workspace')
-  if GALLERY_CHILDREN is not None and item.get('slug'):
-   # Never orphan a nested workspace: a parent cannot stop while a registered
-   # descendant is alive. Dead registrations are forgotten on sight.
-   alive=[]
-   for s,v in list(GALLERY_CHILDREN.items()):
-    if isinstance(v,dict) and v.get('parent')==item['slug']:
-     try:socket.create_connection(('127.0.0.1',v['port']),timeout=.5).close();alive.append(s)
-     except OSError:GALLERY_CHILDREN.pop(s,None)
-   if alive:raise ValueError('This workspace has a running workspace of its own (%s). Stop it from inside the workspace first.'%', '.join(sorted(alive)))
+  alive=self._live_descendants(item.get('slug'))
+  if alive:raise ValueError('This workspace has a running workspace of its own (%s). Stop it from inside the workspace first.'%', '.join(sorted(alive)))
   proc=item['process']
   if proc and proc.poll() is None:
    proc.terminate()
