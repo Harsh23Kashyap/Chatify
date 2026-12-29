@@ -22,11 +22,12 @@ UNCITED_CLAIM = 'Carbonara was invented in the United States during the second w
 
 class StructuralFragmentTests(unittest.TestCase):
     def test_the_fragments_the_review_named_are_structure(self):
-        for text in (LEAD_IN, '|', '|---|---|', '## Method', 'Ingredients:', 'Here is what the sources say'):
+        for text in (LEAD_IN, '|', '|---|---|', '## Method', 'Ingredients:'):
             self.assertTrue(Engine.structural_fragment(text), text)
 
     def test_a_real_sentence_is_not_structure(self):
-        for text in (CITED, UNCITED_CLAIM, 'The halo is a cockpit protection system. [1]'):
+        for text in (CITED, UNCITED_CLAIM, 'The halo is a cockpit protection system. [1]',
+                     'Here are several excellent papers that guarantee success.'):
             self.assertFalse(Engine.structural_fragment(text), text)
 
     def engine(self):

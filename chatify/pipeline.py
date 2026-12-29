@@ -1741,8 +1741,10 @@ class Engine:
             return True
         if not re.search(r"[A-Za-z]{3,}", text):
             return True
-        if re.match(r"^(here (is|are)|here's|the following|below (is|are)|these are)\b", text, re.I):
-            return True
+        # A lead-in that introduces what follows ends with a colon, and the colon rule above
+        # already caught it. A full sentence that opens with "Here are" is not structure:
+        # "Here are several excellent papers that guarantee success." asserts something and
+        # stays an uncited claim (tests/test_bibliographic_inline_scope.py pins that case).
         return False
 
     @staticmethod
