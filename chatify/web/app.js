@@ -578,7 +578,12 @@ function turnView(t, prev) {
       if(copying)return;copying=true;clearTimeout(resetTimer);copy.classList.remove("done");copy.textContent="Copying...";copy.setAttribute("aria-busy","true");status.hidden=true;
       try{
         if(!navigator.clipboard)throw Error("Clipboard unavailable. Select and copy the answer instead.");
-        await navigator.clipboard.writeText(t.answer+"\n\n"+unverifiedAnswerNote);copy.textContent="Copied";copy.classList.add("done");status.textContent="Answer copied.";status.hidden=false;
+        // A pasted answer keeps its bracketed markers but loses the cards that explain
+        // them, so "[2]" identified nothing outside the chat (19 Dec review, copy spot
+        // check). Copy carries the sources with the answer.
+        const sources=(t.evidence||[]).map(e=>"["+e.n+"] "+(e.title||"")+(e.url?"\n"+e.url:"")).join("\n");
+        const copied=t.answer+(sources?"\n\nSources\n"+sources:"")+"\n\n"+unverifiedAnswerNote;
+        await navigator.clipboard.writeText(copied);copy.textContent="Copied";copy.classList.add("done");status.textContent=sources?"Answer and sources copied.":"Answer copied.";status.hidden=false;
         resetTimer=setTimeout(()=>{copy.textContent="Copy";copy.classList.remove("done");status.hidden=true},1600);
       }catch(e){copy.textContent="Copy";copy.classList.remove("done");status.textContent=e.message||"Could not copy. Select and copy the answer instead.";status.hidden=false}
       finally{copying=false;copy.removeAttribute("aria-busy")}

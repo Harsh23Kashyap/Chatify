@@ -1,5 +1,6 @@
 {
  "cases": {
+  "copy_answer_includes_sources_browser.cjs": "generic",
   "nav_hides_locked_configuration_browser.cjs": "generic",
   "answer_table_rows_after_blank_line_browser.cjs": "generic",
   "expired_page_no_dead_links_browser.cjs": "generic",
