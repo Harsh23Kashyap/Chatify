@@ -630,6 +630,7 @@ $("#reviewSave").addEventListener("click", async () => {
 
 /* ---------- Step 5: your app ---------- */
 let yourAppProbe = 0;
+let liveWorkspace = null, versionsReadOnly = false;
 const workspaceKey = "cc_build_ws" + BASE;
 function rememberWorkspace(ws) {
   state.workspace = ws;
@@ -641,6 +642,8 @@ function workspaceId(ws) {
   return ws.id || String(ws.workspace || "").split(/[\\/]/).pop();
 }
 function workspaceLinks(ws, live) {
+  liveWorkspace = live ? ws : null;
+  if (versionsReadOnly) paintWorkspaceVersions();
   $("#iterBuilder").disabled = !live;
   $("#checkSources").disabled = !live;
   $("#yourappOpen").hidden = !live;
@@ -772,7 +775,27 @@ $("#checkSources").addEventListener("click", async () => {
   finally { btn.disabled = false; busy.hidden = true; }
 });
 
+function paintWorkspaceVersions() {
+  const p = el("p", "build-note"), ws = state.workspace;
+  if (ws && ws === liveWorkspace) {
+    p.append(document.createTextNode("Versions are saved in your app's workspace. "));
+    const a = el("a", null, "Open versions in " + (ws.title || "your workspace"));
+    const url = () => ws.url.replace(/\/$/, "") + "/build.html#versions";
+    a.href = url();
+    a.onclick = async event => {
+      event.preventDefault();
+      if (await probeYourApp(ws)) location.href = url();
+    };
+    p.append(a);
+  } else {
+    p.textContent = ws ? "Versions are available while your workspace is running." :
+      "Versions are saved in a workspace when you start one. Nothing has been saved for this app yet.";
+  }
+  $("#versionList").replaceChildren(p);
+}
+
 async function loadVersions() {
+  versionsReadOnly = false;
   const list = $("#versionList"), note = $("#versionNote");
   list.replaceChildren(el("p", "build-note", "Loading versions…")); note.textContent = "";
   try {
@@ -813,18 +836,8 @@ async function loadVersions() {
     if (/read-only/i.test(msg)) {
       // On the shared demo this panel asks a read-only app for a per-workspace store,
       // so a 403 here is not a failure the reader can act on. Say where versions live.
-      const p = el("p", "build-note");
-      const ws = state.workspace;
-      if (ws && ws.url) {
-        p.append(document.createTextNode("Versions are saved in your app's workspace. Open the builder there to see and restore them: "));
-        const a = el("a", null, "Open versions in " + (ws.title || "your workspace"));
-        a.href = String(ws.url).replace(/\/$/, "") + "/build.html#versions";
-        a.target = "_blank"; a.rel = "noopener";
-        p.append(a, document.createTextNode("."));
-      } else {
-        p.textContent = "Versions are saved in a workspace when you start one. Nothing has been saved for this app yet.";
-      }
-      list.replaceChildren(p);
+      versionsReadOnly = true;
+      paintWorkspaceVersions();
       return;
     }
     list.replaceChildren(el("p", "build-note", "Could not load versions: " + msg));
