@@ -122,6 +122,19 @@ class HostedNerdLoadTests(unittest.TestCase):
    proc.terminate();proc.wait(timeout=5)
    fresh=self.loader.restart_generated(key,owner)
    self.assertEqual(list(self.registry),[fresh['id']])
+ def test_restart_preserves_nested_registration(self):
+  data,_=self.bundle_cfg()
+  ticket=self.loader.review('built.zip',base64.b64encode(data).decode())
+  owner='visitor:'+'a'*32
+  key=self.loader.load(ticket['token'],owner=owner,launch_draft=data)['id']
+  proc=self.loader.workspaces[key]['process']
+  proc.terminate();proc.wait(timeout=5)
+  import socket
+  with socket.socket() as nested:
+   nested.bind(('127.0.0.1',0));nested.listen()
+   self.registry['nested']={'port':nested.getsockname()[1],'parent':key,'owner':owner}
+   fresh=self.loader.restart_generated(key,owner)
+   self.assertEqual(set(self.registry),{'nested',fresh['id']})
  def test_hosted_child_gets_no_host_key_env(self):
   os.environ['OPENAI_API_KEY']='sk-host-fixture-key'
   self.addCleanup(os.environ.pop,'OPENAI_API_KEY')
