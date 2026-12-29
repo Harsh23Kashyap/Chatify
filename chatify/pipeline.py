@@ -1382,12 +1382,22 @@ class Engine:
 
     def weather_answer(self, question, evidence):
         from . import weather_contract
-        if evidence and all(e.get('source') == 'weatherapi-weather' for e in evidence):
+        native = bool(evidence) and all(e.get('source') == 'weatherapi-weather' for e in evidence)
+        if native:
             if any(str(e.get('id','')).startswith('weatherapi-clarify-') for e in evidence):
                 return '\n\n'.join(e['text'] + ' [%s]' % e['n'] for e in evidence) + '\n\nWeather data by WeatherAPI.com.', 'ok'
             from . import weatherapi_contract as weather_contract
         try:
-            return weather_contract.synthesize(self.provider, question, evidence, self.stage_prompt("answer", self.cfg["prompt"]["system"])), "ok"
+            policy = self.stage_prompt("answer", self.cfg["prompt"]["system"])
+            if native:
+                # The app note and footer already carry the attribution and the supported
+                # range, so the answer does not say it a third time.
+                app = self.cfg.get("app", {}) or {}
+                said_elsewhere = ("WeatherAPI.com" in str(app.get("answer_note", ""))
+                                  or "WeatherAPI.com" in str(app.get("footer", "")))
+                return weather_contract.synthesize(self.provider, question, evidence, policy,
+                                                   attribution=not said_elsewhere), "ok"
+            return weather_contract.synthesize(self.provider, question, evidence, policy), "ok"
         except providers.ProviderError:
             return "The weather answer could not be generated because the model is unavailable. No weather conclusion is shown.", "unreachable"
         except (ValueError, TypeError, KeyError):
