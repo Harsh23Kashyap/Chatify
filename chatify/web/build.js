@@ -926,15 +926,27 @@ $("#buildLostRestart").addEventListener("click", () => {
 });
 try {
   const saved = JSON.parse(sessionStorage.getItem(workspaceKey) || "null");
-  if (saved && saved.url) {
+  if (saved && workspaceId(saved)) {
     state.workspace = saved;
     if (location.hash === "#workspace") goStep(4);
     const r = $("#buildResume"); r.hidden = false;
     r.append(document.createTextNode("Welcome back. "));
-    const a = el("a", null, "Check whether your app " + (saved.title || "") + " is still running"); a.href = "#"; a.onclick = (e) => { e.preventDefault(); goStep(4); };
+    const a = el("a", null, "Check whether your app " + (saved.title || "") + " is still running"); a.href = "#"; a.onclick = (e) => { e.preventDefault(); rememberWorkspace(saved); goStep(4); };
     r.append(a, document.createTextNode(" - it is only called running once it answers."));
   }
 } catch (e) {}
+
+getJson("/api/nerds").then(({ workspaces }) => {
+  const resume = $("#buildResume");
+  for (const row of workspaces) {
+    if (!row.recoverable || (state.workspace && row.id === workspaceId(state.workspace))) continue;
+    const link = el("a", null, "Check workspace: " + row.title + " (" + row.id + ")");
+    link.href = "#workspace";
+    link.onclick = event => { event.preventDefault(); rememberWorkspace(row); goStep(4); };
+    resume.hidden = false;
+    resume.append(document.createTextNode(" "), link);
+  }
+}).catch(() => {});
 
 /* a link that promises versions lands on the versions list, not on step 1 */
 if (location.hash === "#versions") {

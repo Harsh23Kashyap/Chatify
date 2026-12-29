@@ -48,6 +48,10 @@ const assert = require('node:assert/strict');
   assert(await p.locator('#iterBuilder').isDisabled());
   assert.equal(await p.locator('#versionList a').count(), 0);
   rows = [{ ...ws, running: false, url: '' }];
+  await p.evaluate(() => sessionStorage.clear());
+  await p.goto(process.env.CHATIFY_TEST_URL + '/build.html?fresh=1');
+  await p.locator('#buildResume a').filter({ hasText: ws.title }).click();
+  await p.getByText(/Workspace expired/).waitFor();
   await p.reload();
   await p.getByText(/Workspace expired/).waitFor();
   for (const width of [1280, 1024]) {
