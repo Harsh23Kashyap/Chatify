@@ -8,9 +8,12 @@ const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=requ
  await p.addInitScript(()=>localStorage.setItem('cc_tour','1'));
  await p.route('**/api/chats*',r=>r.fulfill({json:[]}));
  await p.goto(process.env.CHATIFY_TEST_URL+'/build.html');
- const spin=p.locator('#reviewOrbit');
- await spin.waitFor({timeout:20000});
- const box=await spin.boundingBox();
+ // The review row is hidden until a build reaches review, so the case opens the row the way
+ // the review step does instead of faking a whole build. The artwork is populated at load.
+ const box=await p.evaluate(()=>{const el=document.querySelector('#reviewOrbit');
+   for(let n=el;n;n=n.parentElement)if(n.hidden)n.hidden=false;
+   const r=el.getBoundingClientRect();return {width:Math.round(r.width),height:Math.round(r.height)}});
+ assert(box.width>0&&box.height>0,'the inline spinner row has a box');
  const art=await p.evaluate(()=>{const svg=document.querySelector('#reviewOrbit svg');
    const r=n=>{const b=n.getBoundingClientRect();return {w:Math.round(b.width),h:Math.round(b.height),right:Math.round(b.right)}};
    return {svg:svg?r(svg):null}});

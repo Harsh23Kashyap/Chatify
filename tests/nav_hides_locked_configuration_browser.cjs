@@ -8,7 +8,7 @@ async function open(b,locked){
  await p.addInitScript(()=>localStorage.setItem('cc_tour','1'));
  await p.route('**/api/chats*',r=>r.fulfill({json:[]}));
  if(locked) await p.route('**/settings.html*',r=>r.fulfill({status:404,contentType:'text/html',body:'<h1>Page not found</h1>'}));
- await p.goto(process.env.CHATIFY_TEST_URL+'/');await p.locator('.hero').waitFor({timeout:15000});
+ await p.goto(process.env.CHATIFY_TEST_URL+'/');await p.locator('#siteNav').waitFor({state:'attached',timeout:15000});
  return p;
 }
 (async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});

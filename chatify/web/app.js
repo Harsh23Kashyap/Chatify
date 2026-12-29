@@ -1527,12 +1527,14 @@ async function renderStartFailure(kind) {
     msgEl,
     el("div", { class: "start-fail-acts" }, retry,
       el("a", { class: "btn-out", href: "/", text: "Home" })));
-  if (kind === "expired") {
-    // Probe before the page is shown, so a dead link never flashes up and vanishes.
+  {
+    // Probe before the page is shown, so a dead link never flashes up and vanishes. The
+    // Configuration entry is offered on any failure whose route answers: a 500 leaves the
+    // settings page alive, only a workspace that is gone takes it away too.
     const acts = main.querySelector(".start-fail-acts");
     const [settings, build] = await Promise.all([
       routeAlive("/settings.html"),
-      routeAlive("/build.html").then((ok) => ok && routeAlive("/api/settings")),
+      kind === "expired" ? routeAlive("/build.html").then((ok) => ok && routeAlive("/api/settings")) : Promise.resolve(false),
     ]);
     if (settings) acts.append(el("a", { class: "btn-out", href: "/settings.html", text: "Configuration" }));
     if (build) main.append(el("p", { class: "start-fail-rebuild" }, el("a", { href: "/build.html", text: "Rebuild from your saved draft" })));
