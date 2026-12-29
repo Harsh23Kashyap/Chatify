@@ -46,6 +46,17 @@ class DocumentVocabularyQueryTests(unittest.TestCase):
         conn = FakeDocumentConnector(['Front Wing (FW)', 'Rear Wing (RW)', 'Wing Mirror', 'Wing Endplate'])
         self.assertEqual(len(document_queries(conn, WINGS, [], limit=2)), 2)
 
+    def test_the_wings_question_asks_about_wings_not_bodywork(self):
+        # The real titles from apps/formulaone/sources. Ranking by length first let
+        # "Rear lights" and "Rear Bodywork" win, so the searches never named a wing.
+        conn = FakeDocumentConnector(['Rear lights', 'Rear Bodywork', 'Front Bodywork',
+                                      'Rear Wing (RW)', 'Front Wing (FW)', 'Rear view mirrors'])
+        self.assertEqual(document_queries(conn, WINGS, [], limit=2), ['Rear Wing (RW)', 'Front Wing (FW)'])
+
+    def test_a_plural_in_the_question_matches_a_singular_title(self):
+        conn = FakeDocumentConnector(['Rear lights', 'Rear Wing (RW)'])
+        self.assertEqual(document_queries(conn, WINGS, [], limit=1), ['Rear Wing (RW)'])
+
     def test_a_question_with_no_words_shares_nothing(self):
         conn = FakeDocumentConnector(['Front Wing (FW)'])
         self.assertEqual(document_queries(conn, '?', []), [])
