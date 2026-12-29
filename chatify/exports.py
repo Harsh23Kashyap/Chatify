@@ -219,8 +219,16 @@ def pdf_bytes(title, turn, accent="#173f35", tagline="", sources=None):
                 if len(values)!=len(headers):
                     blocks.append(_answer_pdf_line(lines[i]));i+=1;break
                 records.append(values);i+=1
-            for r in records:
-                blocks.append(('body','; '.join('%s: %s'%(h,r[n]) for n,h in enumerate(headers))))
+            if not records:
+                continue
+            # Two- and three-column tables are drawn as tables: a reader asking for a
+            # comparison expects to see one, and the review asked for it twice. Wider
+            # or wordier ones stay labelled rows, which read better on a narrow page.
+            if len(headers)<=3 and all(len(c)<=60 for r in records for c in r):
+                blocks.append(('table',{'headers':headers,'rows':records}))
+            else:
+                for r in records:
+                    blocks.append(('body','; '.join('%s: %s'%(h,r[n]) for n,h in enumerate(headers))))
             continue
         blocks.append(_answer_pdf_line(line) if line else ('space',''));i+=1
     note=source_note(turn.get('source_errors'),sources)
@@ -240,6 +248,9 @@ def pdf_bytes(title, turn, accent="#173f35", tagline="", sources=None):
     # layout: same paper, margins, pitch and palette, now real Unicode fonts.
     ink=(23,36,31);mut=(99,115,107)
     styles={'url':('',9,14,(155,56,33)),'label':('B',8,36,rgb),'title':('B',30,38,rgb),'heading':('B',20,30,rgb),'question':('B',16,24,ink),'body':('',11,17,ink),'answer_heading':('B',12,20,ink),'source':('B',10,17,rgb),'muted':('',9,14,mut)}
+    def _btext(v):
+        return v if isinstance(v,str) else ' '.join(v.get('headers',[])+[c for r in v.get('rows',[]) for c in r])
+    styles['table']=styles['body']
     def _btext(v):
         return v if isinstance(v,str) else ' '.join(v.get('headers',[])+[c for r in v.get('rows',[]) for c in r])
     pdf=_AnswerPDF(str(title)[:120],rgb,answer_note(turn))
@@ -277,6 +288,17 @@ def pdf_bytes(title, turn, accent="#173f35", tagline="", sources=None):
                 need+=bpit*max(1,_m.ceil(pdf.get_string_width(_btext(btxt) or ' ')/495))
             pdf.set_font('noto',style,size)
             if need<=pdf.page_break_trigger-50 and pdf.get_y()+need>pdf.page_break_trigger:pdf.add_page()
+        if kind=='table':
+            from fpdf.fonts import FontFace
+            head=FontFace(emphasis='BOLD',color=(255,255,255),fill_color=rgb)
+            with pdf.table(first_row_as_headings=True,text_align='LEFT',
+                           line_height=pitch*1.35,headings_style=head,
+                           borders_layout='HORIZONTAL_LINES') as t:
+                for r in [text['headers']]+text['rows']:
+                    row=t.row()
+                    for c in r:row.cell(c)
+            pdf.ln(4)
+            continue
         # Left-aligned text avoids the wide inter-word gaps justification opens
         # in narrow answer bullets (R5 PDF review 2026-10-25). RTL-dominant
         # paragraphs anchor right instead; the shaper reorders the runs.
