@@ -756,7 +756,7 @@ $("#checkSources").addEventListener("click", async () => {
   const btn = $("#checkSources"), busy = $("#checkBusy"), out = $("#checkResults");
   btn.disabled = true; busy.hidden = false; out.replaceChildren();
   try {
-    const d = await api("workspace-check", { workspace: state.workspace && state.workspace.workspace });
+    const d = await api("workspace-check", { workspace: workspaceId(state.workspace) });
     if (d.message) out.append(el("p", "build-note", d.message));
     (d.results || []).forEach(r => {
       const row = el("div", "build-checkrow");

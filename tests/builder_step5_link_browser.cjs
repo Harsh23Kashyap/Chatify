@@ -41,6 +41,15 @@ const assert = require('node:assert/strict');
   await p.locator('#yourappOpen').waitFor();
   assert(await p.locator('#expiredDownload').isVisible());
   await p.locator('#versionList a').waitFor();
+  await p.evaluate(() => sessionStorage.clear());
+  await p.goto(process.env.CHATIFY_TEST_URL + '/build.html?resume=1');
+  await p.locator('#buildResume a').filter({ hasText: ws.title }).click();
+  await p.route('**/api/settings/build/workspace-check', r => {
+    assert.equal(r.request().postDataJSON().workspace, ws.id);
+    return r.fulfill({ json: { message: 'Evidence checked' } });
+  });
+  await p.locator('#checkSources').click();
+  await p.getByText('Evidence checked').waitFor();
   rows = [];
   await p.locator('#yourappOpen').click();
   await p.getByText(/Workspace expired/).waitFor();
