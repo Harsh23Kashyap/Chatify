@@ -1037,7 +1037,8 @@ class Engine:
         def run(sid):
             out = []
             error = None
-            for qq in qs:
+            conn_queries = document_queries(self.connectors.get(sid), question, qs) if sid in self.connectors else []
+            for qq in list(qs) + conn_queries:
                 try:
                     ck = hashlib.sha1(("%s|%s|%d" % (json.dumps(next((s for s in self.cfg["sources"] if s["id"]==sid),{"id":sid}),sort_keys=True), qq.lower(), k)).encode()).hexdigest()
                     hit = None if scope or permissions.restricted(self.cfg) else self._disk_get(ck, sid)
@@ -2966,3 +2967,40 @@ class Engine:
         if summary:
             self.store.save_state(owner, "memory-" + chat, {"topic": topic, "count": len(ids),
                 "digest": self.history_digest(ids), "summary": summary})
+
+
+def document_queries(conn, question, existing=(), limit=3):
+    """Queries built from the document's own section titles, not from the question.
+
+    The rewrite and the keyword ladder both speak the asker's vocabulary. A regulatory
+    document answers in its own ("Front Wing (FW)" against "front and rear wings
+    contribute to downforce"), and a title it gave itself reaches that passage when the
+    question's words do not (29 Dec review: the regulation was never a candidate for the
+    front and rear wings table question).
+    """
+    titles = getattr(conn, "section_titles", None)
+    if not callable(titles):
+        return []
+    try:
+        names = titles()
+    except Exception:
+        return []
+    words = {w for w in re.findall(r"[a-z0-9]+", str(question or "").lower()) if len(w) > 3}
+    if not words:
+        return []
+    scored = []
+    for name in names:
+        tw = {w for w in re.findall(r"[a-z0-9]+", str(name).lower()) if len(w) > 3}
+        overlap = len(words & tw)
+        if overlap:
+            scored.append((overlap, name))
+    scored.sort(key=lambda x: (-x[0], len(x[1])))
+    out, seen = [], set()
+    for _, name in scored:
+        key = name.lower()
+        if key in seen or any(key in str(q).lower() for q in existing):
+            continue
+        seen.add(key); out.append(name)
+        if len(out) >= limit:
+            break
+    return out

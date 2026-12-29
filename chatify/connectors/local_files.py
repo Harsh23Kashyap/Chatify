@@ -421,6 +421,25 @@ class LocalFiles:
                                   "attribution": attribution, "attribution_url": attribution_url, "retrieved": retrieved})
                 n += 1
 
+    def section_titles(self, limit=400):
+        """Headings this corpus names its own sections with.
+
+        A question speaks the vocabulary of the asker ("front and rear wings
+        contribute to downforce"), a regulation speaks its own ("Front Wing Adjuster
+        System", "ARTICLE C11: BRAKE SYSTEM"). Searching with a title the document
+        gave itself reaches the passage when the question's words do not.
+        """
+        out, seen = [], set()
+        for d in self.docs:
+            for m in re.finditer(r"\b(?:C\d+\.\d+|ARTICLE\s+[A-Z]?\d+)\s+([A-Z][^\n]{3,80})", d.get("text") or ""):
+                title = " ".join(m.group(1).split())[:90]
+                title = re.sub(r"\s+(and|or|the|of|to|for|in|on|with|a|an|by|is|are|must|may|shall)\b.*$", "", title).strip(" .;:,-")
+                if title and title not in seen:
+                    seen.add(title); out.append(title)
+                    if len(out) >= limit:
+                        return out
+        return out
+
     def search(self, query, k=6, documents=None, recent=False):
         if hasattr(self, "_lock"):
             with self._lock:
