@@ -679,13 +679,17 @@ class Engine:
         pids = list(dict.fromkeys(p for x in blocks for p in (x.get("providers") or [x.get("provider")]) if p))
         return {"on": bool(blocks), "providers": pids}
 
+    @classmethod
+    def web_source(cls, providers):
+        return {"id": cls.WEB_ID, "type": "web_search", "label": "Live web", "providers": providers, "weight": 0.8}
+
     def set_web(self, on, providers=()):
         providers = [providers] if isinstance(providers, str) else list(providers or [])
         for x in [x for x in self.cfg["sources"] if x["type"] == "web_search"]:
             self.connectors.pop(x["id"], None)
         self.cfg["sources"] = [x for x in self.cfg["sources"] if x["type"] != "web_search"]
         if on and providers:
-            blk = {"id": self.WEB_ID, "type": "web_search", "label": "Live web", "providers": providers, "weight": 0.8}
+            blk = self.web_source(providers)
             self.cfg["sources"].append(blk)
             self.connectors[self.WEB_ID] = make_connector(blk, self.cfg.get("_dir", "."))
         self._cache.clear()
@@ -695,6 +699,10 @@ class Engine:
     def catalog_state(self):
         return list(dict.fromkeys(x["type"] for x in self.cfg["sources"] if x["type"] in self.CATALOG))
 
+    @classmethod
+    def catalog_source(cls, t):
+        return {"id": "cat-" + t, "type": t, "label": cls.CATALOG[t], "weight": 0.9}
+
     def set_catalog(self, types):
         types = [t for t in dict.fromkeys(types or []) if t in self.CATALOG]
         existing = [x for x in self.cfg["sources"] if x["type"] in self.CATALOG]
@@ -703,7 +711,7 @@ class Engine:
         self.cfg["sources"] = [x for x in self.cfg["sources"] if x["type"] not in self.CATALOG or x["type"] in types]
         for t in types:
             if any(x["type"] == t for x in self.cfg["sources"]):continue
-            blk = {"id": "cat-" + t, "type": t, "label": self.CATALOG[t], "weight": 0.9}
+            blk = self.catalog_source(t)
             self.cfg["sources"].append(blk)
             self.connectors[blk["id"]] = make_connector(blk, self.cfg.get("_dir", "."))
         self._cache.clear()

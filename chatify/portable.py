@@ -207,6 +207,24 @@ def bundle(cfg, theme_value=None, prompt_value=None,include_keys=False, include_
         for name, data in sorted(files.items()): z.writestr(name, data)
     return out.getvalue(), manifest
 
+def _saved_sources(sources, state):
+    """Apply the same source choices as server startup without loading connectors."""
+    from .pipeline import Engine
+    from .websearch import PROVIDERS
+    web, catalog = state / 'websource.json', state / 'catalog.json'
+    if web.is_file():
+        saved = json.loads(web.read_text())
+        providers = [p for p in (saved.get('providers') or [saved.get('provider')]) if p in PROVIDERS]
+        sources = [s for s in sources if s['type'] != 'web_search']
+        if saved.get('on') and providers:
+            sources.append(Engine.web_source(providers))
+    if catalog.is_file():
+        types = dict.fromkeys(json.loads(catalog.read_text()).get('types') or [])
+        sources = [s for s in sources if s['type'] not in Engine.CATALOG or s['type'] in types]
+        existing = {s['type'] for s in sources}
+        sources.extend(Engine.catalog_source(t) for t in types if t in Engine.CATALOG and t not in existing)
+    return sources
+
 def generated_bundle(folder, owner):
     """Export only the child workspace, never paths relative to its parent app."""
     folder = Path(folder).absolute()
@@ -214,12 +232,13 @@ def generated_bundle(folder, owner):
     state = folder / 'data'
     if folder.resolve() != folder or app.is_symlink() or state.is_symlink():
         raise ExportError('Workspace files must not use symlinks.')
-    for name in ('budget.json', 'prompts.json', 'theme.json', 'code-drafts.json'):
+    for name in ('budget.json', 'prompts.json', 'theme.json', 'code-drafts.json', 'websource.json', 'catalog.json'):
         if (state / name).is_symlink():
             raise ExportError('Workspace settings must not use symlinks.')
     cfg = schema.validate(yaml.safe_load(app.read_text(encoding='utf-8')))
     from .launcher import pick_port
     cfg['server']['port'] = pick_port(schema.DEFAULTS['server']['port'])
+    cfg['sources'] = _saved_sources(cfg['sources'], state)
     cfg['_dir'] = str(folder)
     if cfg['storage']['path'] != 'data/chatify.db':
         raise ExportError('Workspace storage has changed. Review the configuration before exporting.')

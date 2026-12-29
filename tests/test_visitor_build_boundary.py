@@ -104,6 +104,8 @@ class VisitorBuild(unittest.TestCase):
             data = root / 'data'
             (data / 'secrets.json').write_text('PRIVATE_VALUE')
             (data / 'theme.json').write_text(json.dumps({'txt_title': 'Latest look'}))
+            (data / 'catalog.json').write_text(json.dumps({'types': ['arxiv']}))
+            (data / 'websource.json').write_text(json.dumps({'on': True, 'providers': ['brave']}))
             (data / 'prompts.json').write_text(json.dumps({'text': {'answer': 'Latest prompt'}}))
             drafts = BuildDrafts(data)
             ident = drafts.put(owner, YAML)['id']
@@ -139,6 +141,9 @@ class VisitorBuild(unittest.TestCase):
         review = local.review('home.zip', base64.b64encode(payload).decode())
         self.assertEqual(review['imported_key_count'], 0)
         copy = Path(local.load(review['token'])['workspace'])
+        sources = schema.load(str(copy / 'app.yaml'))['sources']
+        self.assertEqual([s['type'] for s in sources], ['local_files', 'web_search', 'arxiv'])
+        self.assertEqual(sources[1]['providers'], ['brave'])
         self.assertEqual((copy / 'assets/source-1/guide.md').read_text(), 'Only my evidence')
         self.assertEqual(json.loads((copy / 'data/prompts.json').read_text())['text']['answer'], 'Latest prompt')
         self.assertEqual(json.loads((copy / 'data/theme.json').read_text())['txt_title'], 'Latest look')
