@@ -292,7 +292,13 @@ function renderAnswer(text, evidence, question) {
       list=null;const head=cells(line), table=el("table",{class:"answer-table"}), top=el("tr"),body=el("tbody");
       head.forEach(t=>{const th=el("th",{scope:"col"});inline(th,t,evidence,question);top.append(th)});
       table.append(el("thead",{},top),body);i++;
-      while(i+1<lines.length&&lines[i+1].includes("|")){const row=cells(lines[++i]);const tr=el("tr");head.forEach((_,n)=>{const td=el("td",{"data-label":head[n]});inline(td,row[n]||"",evidence,question);tr.append(td)});body.append(tr)}
+      // A blank line between rows is a model habit, not the end of the table: the
+      // rows after it used to escape as paragraphs with their pipes showing
+      // (19 Dec review, FitChat). Only a line of prose ends the table.
+      while(true){let n=i+1;while(n<lines.length&&!lines[n].trim())n++;
+        if(n>=lines.length||!lines[n].includes("|"))break;
+        if(/^\s*\|?\s*:?-{3,}/.test(lines[n])){i=n;continue}
+        const row=cells(lines[n]);const tr=el("tr");head.forEach((_,k)=>{const td=el("td",{"data-label":head[k]});inline(td,row[k]||"",evidence,question);tr.append(td)});body.append(tr);i=n}
       box.append(el("div",{class:"answer-table-wrap",tabindex:"0","aria-label":"Answer table"},table));continue;
     }
     const li=line.match(/^\s*([-*]|\d+[.)])\s+(.*)/),h=line.match(/^#{1,3}\s+(.*)/);
