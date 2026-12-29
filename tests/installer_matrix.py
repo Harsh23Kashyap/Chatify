@@ -13,6 +13,22 @@ def occupied_port_socket():
         except OSError:blocker.close()
     raise RuntimeError('Could not reserve an occupied test port in20000-59999')
 
+def wait_for_port(url,deadline=20.0):
+    # The launcher writes server.json just before it starts accepting, so on a slow
+    # Windows runner the first ask can arrive while the listener is not up yet and
+    # urllib raises ConnectionRefusedError(10061) (run 52411449242, and once on PR
+    # #131). Wait for the port to accept a connection before asking, bounded so a
+    # genuinely dead server still fails the scenario instead of hanging.
+    from urllib.parse import urlsplit
+    parts=urlsplit(url);host=parts.hostname or '127.0.0.1';port=parts.port or 80
+    end=time.monotonic()+deadline
+    while True:
+        try:
+            with socket.create_connection((host,port),timeout=0.5):return True
+        except OSError:
+            if time.monotonic()>=end:return False
+            time.sleep(.1)
+
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--wheel',required=True);ap.add_argument('--uv',default='uv');ap.add_argument('--repeat',type=int,default=10);args=ap.parse_args()
     counts={k:0 for k in ['fresh','already_installed','partial_receipt','broken_venv','offline_rerun','occupied_port','active_rerun','concurrent_setup']}
@@ -44,6 +60,7 @@ def main():
                         time.sleep(.1)
                     assert url and not url.endswith(':'+str(port)), 'Readiness/port failed; installer log: '+log.read_text()+'; server log: '+((state/'server.log').read_text() if (state/'server.log').exists() else 'missing');counts['occupied_port']+=1
                     print('Server ready at '+url,flush=True)
+                    assert wait_for_port(url), 'Server never accepted a connection at '+url
                     server_log=(state/'server.log').read_text()
                     if 'Timeout (' in server_log:print(server_log,flush=True)
                     assert 'Already running' in prep(['--offline']);counts['active_rerun']+=1
@@ -55,7 +72,7 @@ def main():
                             if _attempt==2:
                                 _tail=(state/'server.log').read_text()[-2000:] if (state/'server.log').exists() else 'missing'
                                 raise RuntimeError('ask failed after 3 attempts: %r; server poll=%r; server log tail:\n%s'%(_ask_err,p.poll(),_tail))
-                            time.sleep(1)
+                            time.sleep(0.5*(2**_attempt))
                     assert '[1]' in result['answer'] and len(result['evidence'])==1 and result['evidence'][0]['title']=='What is Chatify'
                     try:urllib.request.urlopen(url+'/api/settings');raise AssertionError('lock failed')
                     except urllib.error.HTTPError as e:assert e.code==404
