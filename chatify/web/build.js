@@ -247,11 +247,16 @@ const GROUP_LABEL = { config: "app settings", appearance: "design", prompt: "ans
 const PART_LABEL = { "config:app": "app identity", "config:provider": "model connection", "config:sources": "sources", "config:budget": "usage limits", "config:retrieval": "retrieval", "config:memory": "memory", "config:prompt": "answer style", "api": "API recommendations" };
 function partName(id) { if (PART_LABEL[id]) return PART_LABEL[id]; const g = id.split(":")[0]; if (id.startsWith("prompt:")) return "prompt: " + id.slice(7).replaceAll("_", " "); if (id.startsWith("appearance:")) return "design: " + id.slice(11).replaceAll("_", " "); if (id.startsWith("helper:")) return "helper: " + id.slice(7); return GROUP_LABEL[g] || id; }
 
-function orbitHtml() {
-  return '<svg viewBox="0 0 88 88" style="position:absolute;inset:0;width:88px;height:88px;transform:rotate(-90deg);animation:cc-orbit-spin 2.6s linear infinite"><circle fill="none" style="stroke:var(--ui-line)" stroke-width="2.5" cx="44" cy="44" r="38"/><circle fill="none" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="64 175" cx="44" cy="44" r="38" style="stroke:var(--ui-action);animation:cc-orbit-chase 1.5s cubic-bezier(.45,.15,.55,.85) infinite"/></svg><img src="' + BASE + '/icons/chatify.svg" alt="" style="width:46px;height:46px;border-radius:13px;animation:cc-orbit-breathe 2.2s ease-in-out infinite">';
+function orbitHtml(size) {
+  // The artwork carries its own pixel size, so it has to match the box it lands in.
+  // The inline variant is a 20px spinner beside its status text; at 88px the ring and
+  // the icon covered that text and pushed past the edge of the window (19 Dec review,
+  // build progress indicator).
+  const box = size || 88, icon = Math.round(box * 0.52), radius = Math.round(box * 0.15);
+  return '<svg viewBox="0 0 88 88" style="position:absolute;inset:0;width:' + box + 'px;height:' + box + 'px;transform:rotate(-90deg);animation:cc-orbit-spin 2.6s linear infinite"><circle fill="none" style="stroke:var(--ui-line)" stroke-width="2.5" cx="44" cy="44" r="38"/><circle fill="none" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="64 175" cx="44" cy="44" r="38" style="stroke:var(--ui-action);animation:cc-orbit-chase 1.5s cubic-bezier(.45,.15,.55,.85) infinite"/></svg><img src="' + BASE + '/icons/chatify.svg" alt="" style="width:' + icon + 'px;height:' + icon + 'px;border-radius:' + radius + 'px;animation:cc-orbit-breathe 2.2s ease-in-out infinite">';
 }
-$("#buildOrbit").innerHTML = orbitHtml();
-$("#reviewOrbit").innerHTML = orbitHtml();
+$("#buildOrbit").innerHTML = orbitHtml(88);
+$("#reviewOrbit").innerHTML = orbitHtml(20);
 
 function paintJob(d) {
   const counts = (d.parts || []).reduce((c, p) => { c[p.state] = (c[p.state] || 0) + 1; return c; }, {});
