@@ -2229,6 +2229,10 @@ class Engine:
                 else:
                     t = t[:320].rsplit(" ", 1)[0] + "..."
             label = "Title only; no abstract or article text supplied. " if e.get("content_kind") == "title_only" else ""
+            if not t.strip():
+                # A bullet whose whole body is the marker reads as a broken result
+                # (19 Dec review, source-only preview: the first result showed only "[1]").
+                t = "No passage text was supplied for this source."
             lines.append("- " + label + t + " [" + str(e.get("n")) + "]")
         if question and Engine._RECENCY.search(question) and evidence:
             # A "latest" question answered from old hits must say so: the preview
