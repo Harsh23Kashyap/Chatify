@@ -2967,25 +2967,7 @@ class Engine:
         if summary:
             self.store.save_state(owner, "memory-" + chat, {"topic": topic, "count": len(ids),
                 "digest": self.history_digest(ids), "summary": summary})
-
-
-def _stem_word(word):
-    """Plural-tolerant stem so a question's "wings" reaches a title's "Wing"."""
-    w = str(word or "").lower()
-    if len(w) > 4 and w.endswith("ies"):
-        return w[:-3] + "y"
-    if len(w) > 4 and w.endswith(("ches", "shes", "sses", "xes")):
-        return w[:-2]
-    if len(w) > 3 and w.endswith("s") and not w.endswith("ss"):
-        return w[:-1]
-    return w
-
-
-def _title_words(text):
-    return {_stem_word(w) for w in re.findall(r"[a-z0-9]+", str(text or "").lower()) if len(w) > 3}
-
-
-def document_queries(conn, question, existing=(), limit=6):
+def document_queries(conn, question, existing=(), limit=3):
     """Queries built from the document's own section titles, not from the question.
 
     The rewrite and the keyword ladder both speak the asker's vocabulary. A regulatory
@@ -3003,26 +2985,18 @@ def document_queries(conn, question, existing=(), limit=6):
         # A connector whose titles cannot be listed is searched with the ordinary
         # queries: a broken title list must never cost a source its whole search.
         return []
-    words = _title_words(question)
+    words = {w for w in re.findall(r"[a-z0-9]+", str(question or "").lower()) if len(w) > 3}
     if not words:
         return []
-    # Rank by how many of the question's own content words a title matches, then by
-    # whether the title's head word is one of them. Shortest-title-last is only a
-    # tiebreak: ranking by length first let "Rear lights" and "Rear Bodywork" beat
-    # "Rear Wing (RW)" and "Front Wing (FW)" for the front/rear wings question
-    # (29 Dec review), so the searches asked about bodywork and never about a wing.
     scored = []
     for name in names:
-        tw = _title_words(name)
+        tw = {w for w in re.findall(r"[a-z0-9]+", str(name).lower()) if len(w) > 3}
         overlap = len(words & tw)
-        if not overlap:
-            continue
-        head = re.findall(r"[a-z0-9]+", str(name).lower())
-        head_hit = 1 if head and _stem_word(head[0]) in words else 0
-        scored.append((-overlap, -head_hit, len(name), name))
-    scored.sort()
+        if overlap:
+            scored.append((overlap, name))
+    scored.sort(key=lambda x: (-x[0], len(x[1])))
     out, seen = [], set()
-    for _, _, _, name in scored:
+    for _, name in scored:
         key = name.lower()
         if key in seen or any(key in str(q).lower() for q in existing):
             continue
