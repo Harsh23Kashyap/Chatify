@@ -986,7 +986,12 @@ function drawThread(resetScroll = false) {
     w.append(heroView()); const recent = recentQuestions(); if (recent) w.append(recent);
   } else { if (PREVIEW) w.append(heroView()); S.turns.forEach((t, i) => w.append(...turnView(t, S.turns[i - 1]))); if (PREVIEW) w.append(chartCard()); }
   { const rows = [...w.querySelectorAll(".row")], same = th.dataset.chat === String(S.chat), prev = same ? +th.dataset.n || 0 : 0; rows.forEach((r, i) => { if (i >= prev) r.classList.add("fresh"); }); th.dataset.chat = String(S.chat); th.dataset.n = rows.length; }
-  th.append(w); if (S.gone) { th.classList.add("chat-gone"); const goneTarget = w.querySelector(".chat-gone-note") ? null : w; if (goneTarget) { goneTarget.prepend(chatGoneNote()); priorScroll = 0; keep = false; } } th.scrollTop = S.gone && th.querySelector(".chat-gone-note") ? 0 : (PREVIEW || !S.turns.length ? 0 : (keep ? priorScroll : th.scrollHeight));
+  th.append(w);
+  if (S.gone) {
+    th.classList.add("chat-gone");
+    if (!w.querySelector(".chat-gone-note")) w.prepend(chatGoneNote());
+  }
+  th.scrollTop = S.gone || PREVIEW || !S.turns.length ? 0 : (keep ? priorScroll : th.scrollHeight);
   $("#pills").replaceChildren(); syncLatest();
 }
 
