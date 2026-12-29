@@ -1721,6 +1721,33 @@ class Engine:
         return count == len(cites) == len(identities)
 
     @staticmethod
+    def structural_fragment(claim):
+        """True for text that carries no claim to cite.
+
+        A lead-in ("To make carbonara, you will need the following ingredients:"),
+        a list label, a Markdown heading and a table's delimiter row are structure,
+        not statements of fact. Treating them as uncited claims withheld whole
+        answers whose every real sentence was cited.
+        """
+        text = " ".join(str(claim or "").split()).strip()
+        if not text:
+            return True
+        if text.endswith(":"):
+            return True
+        if text.startswith("#"):
+            return True
+        # A Markdown table's delimiter row, or a row with no words at all.
+        if re.fullmatch(r"[\s|:\-]+", text):
+            return True
+        if not re.search(r"[A-Za-z]{3,}", text):
+            return True
+        # A lead-in that introduces what follows ends with a colon, and the colon rule above
+        # already caught it. A full sentence that opens with "Here are" is not structure:
+        # "Here are several excellent papers that guarantee success." asserts something and
+        # stays an uncited claim (tests/test_bibliographic_inline_scope.py pins that case).
+        return False
+
+    @staticmethod
     def ledger(answer, evidence, asked=""):
         # The demo label says what the passages are, so it is not a claim and must not enter
         # the ledger as an unsupported or uncited one. The quotes that follow it are claims.
@@ -1742,7 +1769,9 @@ class Engine:
         # and the Source: link belong to that same metadata citation. Do not
         # group arbitrary uncited prose or infer any study result from metadata.
         chunks, prose = [], []
-        splitter = r"\n\n(?=\#{1,6}\s)|(?<=[.!?])\s+(?!\[\d+\])|(?<=[.!?]\*\*)\s+(?!\[\d+\])|(?<=\])\s+(?=[A-Z0-9*])"
+        # A lead-in ending in a colon introduces what follows and is its own chunk; gluing it
+        # to the first item made the item cite for the intro and made structure look like a claim.
+        splitter = r"\n\n(?=\#{1,6}\s)|(?<=:)\s+(?=[A-Z0-9|*-])|(?<=[.!?])\s+(?!\[\d+\])|(?<=[.!?]\*\*)\s+(?!\[\d+\])|(?<=\])\s+(?=[A-Z0-9*])"
         for line in protected.splitlines(keepends=True):
             parts = Engine.bibliographic_parts(line, evidence)
             if parts:
@@ -1771,7 +1800,9 @@ class Engine:
                 explicit_adult = bool(re.search(r"\badults?\b", blob, re.I) or ages and all(int(age) >= 18 for age in ages))
                 population_age_added = bool(good and re.search(r"\badults?\b", claim, re.I) and not explicit_adult)
                 weak = [] if record_count else [c for c in good if len(good) > 1 and Engine.support(claim, [c], evidence) < 0.34]
-                uncited = not cites and len(re.findall(r"[A-Za-z]{3,}", claim)) >= 6 and not claim.lower().startswith(("i could not", "i couldn", "the source does not", "the sources do not", "the source doesn", "the sources don", "the documents do not", "the passages do not"))
+                uncited = (not cites and len(re.findall(r"[A-Za-z]{3,}", claim)) >= 6
+                           and not Engine.structural_fragment(claim)
+                           and not claim.lower().startswith(("i could not", "i couldn", "the source does not", "the sources do not", "the source doesn", "the sources don", "the documents do not", "the passages do not")))
                 out.append({"uncited": uncited, "weak_cites": weak, "claim": claim, "overlap": Engine.support(claim, good, evidence), "cites": good, "bad_numbers": bad,
                             "invalid": [c for c in cites if c not in valid], "supported": bool(cites) and all(c in valid for c in cites) and not bad and not vague and not animal and not population_age_added, "population_age_added": population_age_added, "vague_regain": vague, "animal_unmarked": animal})
         if out:
@@ -2014,6 +2045,9 @@ class Engine:
         # The displayed warning is deliberately short, but the repair must see every
         # local violation, including uncited introductions and closing summaries.
         original_ledger = self.ledger(answer, evidence, question)
+        # If the only thing the checks objected to was structure, the answer is not
+        # unsupported and nothing is withheld: a cited answer is not made uncited by
+        # the sentence that introduces its list.
         def fallback(reason):
             if not original_ledger:
                 return None
