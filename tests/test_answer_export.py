@@ -72,10 +72,14 @@ class Export(unittest.TestCase):
   t=self.turn();t['answer']='W'*240+' END WIDE';t['question']='W'*90
   text=_pdf_text(pdf_bytes('Chat',t))
   self.assertIn('END WIDE',text);self.assertIn('W'*40,text)
- def test_table_recomposed_as_labeled_rows(self):
+ def test_table_drawn_with_every_value_and_citation(self):
+  # A three-column table is drawn as a table (29 Dec review asked for it twice). What
+  # matters is unchanged: every header, every value and every citation marker reaches
+  # the page, and the delimiter row never does. Extraction order is by cell now.
   t=self.turn();t['answer']='| Source | Headline count | Citations |\n| --- | --- | --- |\n| Feed | 2 | [1] |'
   text=_pdf_text(pdf_bytes('Chat',t))
-  self.assertIn('Source: Feed; Headline count: 2; Citations: [1]',text);self.assertNotIn('| --- |',text)
+  for part in ('Source','Headline count','Citations','Feed','2','[1]'):self.assertIn(part,text)
+  self.assertNotIn('| --- |',text)
  def test_bibtex_missing_optional_metadata(self):
   from chatify.exports import bibtex
   self.assertIn('Minimal',bibtex([{'title':'Minimal','url':'https://example.org'}]))
@@ -87,7 +91,8 @@ class Export(unittest.TestCase):
   text=_pdf_text(pdf_bytes('Chat',t));self.assertIn('EXTRA',text);self.assertIn('Prose with',text)
  def test_escaped_pipe_table_label_retained(self):
   t=self.turn();t['answer']='| Source | Count |\n| --- | --- |\n| A\\|B | 1 |'
-  self.assertIn('Source: A|B; Count: 1',_pdf_text(pdf_bytes('Chat',t)))
+  text=_pdf_text(pdf_bytes('Chat',t))
+  self.assertIn('A|B',text);self.assertIn('1',text);self.assertNotIn('A\\|B',text)
 class PlainTextDisplay(unittest.TestCase):
  def test_markdown_and_latex_normalized_in_exports(self):
   # Live demo 2026-10-25: uploaded "##"/"**" and arXiv "$z>10$" / "MgAl$_2$O$_4$"

@@ -85,6 +85,8 @@ _EXEMPT={'\u200c','\u200d','\ufe0f','\ufeff','\u00ad'}
 def _check_representable(blocks):
     cov=_covered_chars()
     for _,value in blocks:
+        if isinstance(value,dict):
+            value=' '.join(value.get('headers',[])+[c for r in value.get('rows',[]) for c in r])
         for ch in value:
             if ch in _EXEMPT or unicodedata.combining(ch):continue
             if ord(ch) not in cov:raise ValueError('PDF font cannot represent this text. Download Markdown for full Unicode.') from None
@@ -194,17 +196,39 @@ def pdf_bytes(title, turn, accent="#173f35", tagline="", sources=None):
     blocks=[('label','ANSWER NOTE'),('title',title),('muted',tagline),('space',''),('label','YOUR QUESTION'),('question',turn['question']),('space',''),('heading','Answer')]
     # Recompose markdown tables into readable labeled rows for narrow PDF pages.
     lines=turn['answer'].split('\n');i=0
-    cells=lambda line:[x.strip().replace('\\|','|') for x in re.split(r'(?<!\\)\|',line.strip().strip('|'))]
+    cells=lambda line:[_answer_pdf_line(x.strip().replace('\\|','|'))[1] for x in re.split(r'(?<!\\)\|',line.strip().strip('|'))]
+    separator=re.compile(r'^\s*\|?\s*:?-{3,}')
     while i<len(lines):
         line=lines[i]
-        if '|' in line and i+1<len(lines) and re.match(r'^\s*\|?\s*:?-{3,}',lines[i+1]):
+        if '|' in line and i+1<len(lines) and separator.match(lines[i+1]):
             headers=cells(line);i+=2
-            while i<len(lines) and '|' in lines[i]:
-                values=cells(lines[i])
+            records=[]
+            while i<len(lines):
+                row=lines[i]
+                if not row.strip():
+                    # A blank line between rows is a model habit, not the end of the
+                    # table: look past it, and only stop when the next real line is prose.
+                    nxt=i
+                    while nxt<len(lines) and not lines[nxt].strip():nxt+=1
+                    if nxt<len(lines) and '|' in lines[nxt]:i=nxt;continue
+                    break
+                if '|' not in row:break
+                if separator.match(row):i+=1;continue   # a second delimiter row is not a record
+                values=cells(row)
                 # Malformed rows stay literal rather than dropping cells or prose.
                 if len(values)!=len(headers):
-                    blocks.append(('body',lines[i]));i+=1;break
-                blocks.append(('body','; '.join('%s: %s'%(h,values[n]) for n,h in enumerate(headers))));i+=1
+                    blocks.append(_answer_pdf_line(lines[i]));i+=1;break
+                records.append(values);i+=1
+            if not records:
+                continue
+            # Two- and three-column tables are drawn as tables: a reader asking for a
+            # comparison expects to see one, and the review asked for it twice. Wider
+            # or wordier ones stay labelled rows, which read better on a narrow page.
+            if len(headers)<=3 and all(len(c)<=60 for r in records for c in r):
+                blocks.append(('table',{'headers':headers,'rows':records}))
+            else:
+                for r in records:
+                    blocks.append(('body','; '.join('%s: %s'%(h,r[n]) for n,h in enumerate(headers))))
             continue
         blocks.append(_answer_pdf_line(line) if line else ('space',''));i+=1
     note=source_note(turn.get('source_errors'),sources)
@@ -224,6 +248,11 @@ def pdf_bytes(title, turn, accent="#173f35", tagline="", sources=None):
     # layout: same paper, margins, pitch and palette, now real Unicode fonts.
     ink=(23,36,31);mut=(99,115,107)
     styles={'url':('',9,14,(155,56,33)),'label':('B',8,36,rgb),'title':('B',30,38,rgb),'heading':('B',20,30,rgb),'question':('B',16,24,ink),'body':('',11,17,ink),'answer_heading':('B',12,20,ink),'source':('B',10,17,rgb),'muted':('',9,14,mut)}
+    def _btext(v):
+        return v if isinstance(v,str) else ' '.join(v.get('headers',[])+[c for r in v.get('rows',[]) for c in r])
+    styles['table']=styles['body']
+    def _btext(v):
+        return v if isinstance(v,str) else ' '.join(v.get('headers',[])+[c for r in v.get('rows',[]) for c in r])
     pdf=_AnswerPDF(str(title)[:120],rgb,answer_note(turn))
     pdf.add_page()
     for bi,(kind,text) in enumerate(blocks):
@@ -241,7 +270,7 @@ def pdf_bytes(title, turn, accent="#173f35", tagline="", sources=None):
                 ns,nsz,npit,_=styles[nxt[0]]
                 pdf.set_font('noto',ns,nsz)
                 import math as _m
-                need+=npit*max(1,_m.ceil(pdf.get_string_width(nxt[1] or ' ')/495))
+                need+=npit*max(1,_m.ceil(pdf.get_string_width(_btext(nxt[1]) or ' ')/495))
                 pdf.set_font('noto',style,size)
             if pdf.get_y()+need>pdf.page_break_trigger:pdf.add_page()
             y=pdf.get_y();pdf.set_draw_color(217,224,214);pdf.set_line_width(0.5);pdf.line(50,y+2,545,y+2);pdf.set_y(y+6)
@@ -256,9 +285,20 @@ def pdf_bytes(title, turn, accent="#173f35", tagline="", sources=None):
                 if bk=='space':break
                 bs,bsz,bpit,_=styles[bk]
                 pdf.set_font('noto',bs,bsz)
-                need+=bpit*max(1,_m.ceil(pdf.get_string_width(btxt or ' ')/495))
+                need+=bpit*max(1,_m.ceil(pdf.get_string_width(_btext(btxt) or ' ')/495))
             pdf.set_font('noto',style,size)
             if need<=pdf.page_break_trigger-50 and pdf.get_y()+need>pdf.page_break_trigger:pdf.add_page()
+        if kind=='table':
+            from fpdf.fonts import FontFace
+            head=FontFace(emphasis='BOLD',color=(255,255,255),fill_color=rgb)
+            with pdf.table(first_row_as_headings=True,text_align='LEFT',
+                           line_height=pitch*1.35,headings_style=head,
+                           borders_layout='HORIZONTAL_LINES') as t:
+                for r in [text['headers']]+text['rows']:
+                    row=t.row()
+                    for c in r:row.cell(c)
+            pdf.ln(4)
+            continue
         # Left-aligned text avoids the wide inter-word gaps justification opens
         # in narrow answer bullets (R5 PDF review 2026-10-25). RTL-dominant
         # paragraphs anchor right instead; the shaper reorders the runs.
