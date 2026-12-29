@@ -1,5 +1,6 @@
 {
  "cases": {
+  "budget_unsaved_note_clears_after_save_browser.cjs": "generic",
   "build_inline_orbit_fits_its_box_browser.cjs": "generic",
   "copy_answer_includes_sources_browser.cjs": "generic",
   "nav_hides_locked_configuration_browser.cjs": "generic",
