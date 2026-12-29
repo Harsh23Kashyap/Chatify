@@ -1,5 +1,6 @@
 {
  "cases": {
+  "build_inline_orbit_fits_its_box_browser.cjs": "generic",
   "copy_answer_includes_sources_browser.cjs": "generic",
   "nav_hides_locked_configuration_browser.cjs": "generic",
   "answer_table_rows_after_blank_line_browser.cjs": "generic",
