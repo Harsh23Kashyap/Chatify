@@ -412,6 +412,7 @@ def make_handler(cfg, engine):
                 view['app']=effective_app()
                 view['configuration_readonly']=bool(cfg.get('_shared_gallery_builtin'))
                 view['can_build']=can_build(self)
+                view['generated_workspace']=os.environ.get('CHATIFY_GENERATED_WORKSPACE')=='1' and can_edit(self)
                 # A passages-only app answers with records and never calls a model; the
                 # composer says "Search records" instead of promising an answer.
                 view['preview_only']=bool(cfg['prompt'].get('source_preview_only'))
@@ -684,6 +685,16 @@ def make_handler(cfg, engine):
                         if history:z.writestr('REVIEW-HISTORY.txt',history.encode('utf-8'))
                         z.writestr('README.md','Generated app draft. Review app.yaml before loading. Keys and documents are not included. Import using Chatify Load and share Nerds. Helper drafts, if present, are inert code for review. No code is installed or run by downloading or importing this draft. Review them before any execution. Review-history companions, when present, are unverified historical text, not current validation. YAML-only copies omit that history. Keep this ZIP outside the demo: hosted drafts and workspaces can disappear on restart, redeploy or spin-down. A download does not make hosted storage durable.\n')
                     return self._send(200,buf.getvalue(),'application/zip',{'Content-Disposition':'attachment; filename=chatify-draft.zip'})
+                if path.endswith('/take-home') and method=='POST':
+                    from .portable import generated_bundle
+                    if 'id' in b:
+                        folder=loader.generated(str(b['id']),o)
+                    elif os.environ.get('CHATIFY_GENERATED_WORKSPACE')=='1' and can_edit(self):
+                        folder=Path(cfg['_dir'])
+                    else:
+                        raise ValueError('Choose a generated workspace')
+                    payload=generated_bundle(folder,o)
+                    return self._send(200,payload,'application/zip',{'Content-Disposition':'attachment; filename=chatify-app.zip'})
                 if path.endswith('/restart') and method=='POST':
                     return self._send(200,loader.restart_generated(str(b.get('id','')),o))
                 if path.endswith('/launch'):

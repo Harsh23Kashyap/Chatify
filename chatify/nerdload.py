@@ -228,6 +228,7 @@ class NerdLoader:
   # the workspace Configuration. Desktop loads keep declared env keys only.
   declared_env=set() if hosted else {cfg['provider'].get('api_key_env','')}|{src.get('api_key_env','') for src in cfg['sources']}
   child_env={k:v for k,v in os.environ.items() if not re.search(r'(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)',k,re.I) or k in declared_env}
+  child_env['CHATIFY_GENERATED_WORKSPACE']='1' if launch_draft is not None else '0'
   if hosted:
    # Nested launches register through the dispatcher: hand the endpoint, this
    # workspace's registration credential (re-added after the key scrub), its

@@ -668,6 +668,7 @@ function paintYourApp() {
   $("#yourappSub").textContent = "Checking that this workspace is answering…";
   workspaceLinks(ws, false);
   $("#yourappExpired").hidden = true;
+  $("#expiredDownload").hidden = true;
   $("#expiredNote").textContent = "";
   $("#yourappOpen").replaceChildren(document.createTextNode("Open " + title + " "), el("span", null, "→"));
   $("#checkResults").replaceChildren();
@@ -699,6 +700,7 @@ async function probeYourApp(ws) {
   workspaceLinks(ws, ok);
   $("#yourappExpired").hidden = ok;
   $("#expiredRestart").hidden = !expired || !row?.recoverable;
+  $("#expiredDownload").hidden = !row?.recoverable;
   if (!ok) {
     $("#yourappTitle").textContent = title + (expired ? " · Workspace expired" : " is not available");
     $("#yourappSub").textContent = expired
@@ -743,21 +745,8 @@ function fullBuilderUrl() {
   const ws = state.workspace;
   return (ws && ws.url ? String(ws.url).replace(/\/$/, "") : BASE) + "/settings.html?parent=1";
 }
-$("#expiredDownload").addEventListener("click", async () => {
-  const btn = $("#expiredDownload"), note = $("#expiredNote");
-  btn.disabled = true; note.textContent = "Preparing the app ZIP…";
-  try {
-    const r = await fetch("/api/settings/publish/package", { method: "POST", headers: headers(), body: "{}" });
-    if (!r.ok) { const d = await r.json().catch(() => ({})); throw Error(d.error || "Download failed"); }
-    const blob = await r.blob();
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "chatify-app.zip";
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    note.textContent = "Downloaded. Keep this ZIP outside the demo; load it again to start a fresh workspace.";
-  } catch (e) { note.textContent = e.message; }
-  finally { btn.disabled = false; }
+$("#expiredDownload").addEventListener("click", () => {
+  window.downloadWorkspace($("#expiredDownload"), $("#expiredNote"), workspaceId(state.workspace));
 });
 
 $("#checkSources").addEventListener("click", async () => {

@@ -779,6 +779,12 @@ async function init() {
   const c = await api("/api/config"); window.CCLoadedApp = c; $("#lead").textContent = "Editing " + c.app.title + ". " + (c.app.tagline ? c.app.tagline.replace(/[.!?]$/, "") + ". " : "") + "Keys stay on the server that runs this app."; $("#h").textContent = c.app.title + " configuration"; document.title = c.app.title + " configuration";
   const overview = el("details", {class:"loaded-app",id:"loadedApp"}, el("summary", {text:"Loaded workspace: " + c.app.title}), el("p", {text:c.app.tagline || ""}), el("small", {text:"Sources: " + c.sources.map(x=>x.label || x.id).join(", ")}));
   $("#lead").after(overview);
+  if (c.generated_workspace) {
+    const takeHome = el("button", { type: "button", class: "go", text: "Take this app home" });
+    const note = el("p", { class: "h", role: "status", text: "Download saved settings, sources and drafts without keys or chats." });
+    takeHome.onclick = () => window.downloadWorkspace(takeHome, note);
+    overview.after(takeHome, note);
+  }
   const sourceOverview=el("div",{class:"loaded-source-overview",role:"status"});window.CCSourceOverview=sourceOverview;
   const sourceNames={local_files:"Local documents",http_json:"Custom API",pubmed:"PubMed",arxiv:"arXiv",python:"Python helper",web_search:"Web search",wikipedia:"Wikipedia",crossref:"Crossref",openalex:"OpenAlex"};
   /* Reachability is per source: say which sources were live-checked instead of repeating an untested claim beside a checked card. */

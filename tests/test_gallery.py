@@ -644,9 +644,10 @@ class GalleryNestedWorkspaceLaunch(unittest.TestCase):
         s, b = self.req("POST", "/alpha/api/nerds/remove", A, {"id": key1, "confirmed": True})
         self.assertEqual(s, 200, str(b)[:150])
         s, body = self.req("GET", w2, A, raw=True)
-        self.assertEqual(s, 404)
+        self.assertEqual(s, 410)
+        self.assertIn("Workspace expired", body)
         s, body = self.req("GET", w1, A, raw=True)
-        self.assertEqual(s, 404)
+        self.assertEqual(s, 410)
         s, lst = self.req("GET", "/alpha/api/nerds", A)
         self.assertEqual(lst["workspaces"], [])
 
@@ -738,6 +739,11 @@ class GalleryContainmentContract(GalleryWorkspaceHandoff):
             self.assertEqual(status,403,text[:300])
             self.assertIn('read-only',json.loads(text)['error'])
         self.assertEqual(snapshot(),before)
+    def test_missing_workspace_has_recovery_page(self):
+        status, body, _ = self.req("GET", "/nerd-missing/settings.html", cookie="a" * 32)
+        self.assertEqual(status, 410)
+        self.assertIn("Workspace expired", body)
+
     def test_shared_import_handoff_blocked_before_review(self):
         self.assert_denied_unchanged('nerds/review', {'name':'app.yaml','data':base64.b64encode(GUEST_YAML.encode()).decode()})
         self.assert_denied_unchanged('nerds/load', {'token':'no-ticket'})

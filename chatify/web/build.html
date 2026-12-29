@@ -63,8 +63,12 @@
 <h1 id="yourappTitle" aria-live="polite">Checking your workspace…</h1>
 <p class="build-sub" id="yourappSub">A local preview workspace, separate from this app. Play with it, check its evidence, change how it answers, and come back here to publish.</p>
 <div class="build-actions"><a id="yourappOpen" class="build-go" href="#" target="_blank" rel="noopener">Open your app <span aria-hidden="true">→</span></a><span class="build-note" id="yourappUrl"></span></div>
-<div class="build-block" id="yourappExpired" hidden role="status">
-<div class="build-actions"><button type="button" id="expiredRestart" class="build-go">Start again from saved draft</button><button type="button" id="expiredDownload" class="build-ghost">Download app ZIP</button><button type="button" id="expiredRecheck" class="build-ghost">Check again</button></div>
+<div class="build-actions" id="yourappExpired" hidden>
+<button type="button" id="expiredRestart" class="build-go">Start it again from the saved draft</button>
+<button type="button" id="expiredRecheck" class="build-ghost">Check again</button>
+</div>
+<div class="build-actions">
+<button type="button" id="expiredDownload" class="build-ghost" hidden>Take this app home · Download ZIP</button>
 <p class="build-note" id="expiredNote" role="status"></p>
 </div>
 
@@ -118,4 +122,4 @@
 <div class="build-actions"><button type="button" id="publishBack" class="build-ghost">Back to your app</button></div>
 </section>
 </main>
-<script src="/build.js" defer></script></body></html>
+<script src="/takehome.js" defer></script><script src="/build.js" defer></script></body></html>

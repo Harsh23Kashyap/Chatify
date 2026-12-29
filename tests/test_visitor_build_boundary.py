@@ -83,6 +83,61 @@ class VisitorBuild(unittest.TestCase):
                 with self.subTest(cookie=cookie, path=path):
                     self.assertEqual(self.call(path, body, cookie=cookie)[0], 403)
 
+    def test_take_home_live_and_expired_workspace(self):
+        import base64, io, zipfile
+        from pathlib import Path
+        from chatify import nerdload, portable
+        from chatify.builddrafts import BuildDrafts
+
+        owner = 'visitor:' + 'a' * 32
+        loader = self.engine.nerd_loader
+        self.addCleanup(loader.close)
+        cfg = schema.validate({'app': {'title': 'Travel guide'}, 'sources': [
+            {'id': 'notes', 'type': 'local_files', 'path': 'docs'}]})
+        cfg['_dir'] = self.tmp.name
+        draft, _ = portable.bundle(cfg, include_docs=False)
+        review = loader.review('built.zip', base64.b64encode(draft).decode())
+        with patch.object(nerdload, 'GALLERY_CHILDREN', {}):
+            launched = loader.load(review['token'], owner=owner, launch_draft=draft)
+            root = Path(launched['workspace'])
+            (root / 'assets/source-1/guide.md').write_text('Only my evidence')
+            data = root / 'data'
+            (data / 'secrets.json').write_text('PRIVATE_VALUE')
+            (data / 'theme.json').write_text(json.dumps({'txt_title': 'Latest look'}))
+            (data / 'prompts.json').write_text(json.dumps({'text': {'answer': 'Latest prompt'}}))
+            drafts = BuildDrafts(data)
+            ident = drafts.put(owner, YAML)['id']
+            drafts.put('visitor:' + 'b' * 32, YAML.replace('Visitor fixture', 'PRIVATE_VALUE'))
+            endpoint = '/api/settings/build/take-home'
+            body = {'id': launched['id']}
+            child = 'http://127.0.0.1:%d' % nerdload.GALLERY_CHILDREN[launched['id']]['port']
+            headers = {'Cookie': 'cc_visitor=' + 'a' * 32, 'Content-Type': 'application/json'}
+            with urllib.request.urlopen(urllib.request.Request(child + '/api/config', headers=headers)) as response:
+                self.assertTrue(json.load(response)['generated_workspace'])
+            with urllib.request.urlopen(urllib.request.Request(child + endpoint, data=b'{}', headers=headers)) as response:
+                self.assertTrue(zipfile.is_zipfile(io.BytesIO(response.read())))
+            for cookie in ('b' * 32, None):
+                for path in (endpoint, '/api/settings/build/restart'):
+                    self.assertNotEqual(self.call(path, body, cookie=cookie)[0], 200)
+            self.assertNotEqual(self.call(endpoint, {})[0], 200)
+            self.assertEqual(self.call(endpoint, body)[0], 200)
+            loader.stop(launched['id'], owner)
+            status, payload = self.call(endpoint, body)
+            self.assertEqual(status, 200, payload[:180])
+        with zipfile.ZipFile(io.BytesIO(payload)) as z:
+            self.assertIn('drafts/' + ident + '.yaml', z.namelist())
+            self.assertNotIn(b'PRIVATE_VALUE', b''.join(z.read(n) for n in z.namelist()))
+            self.assertIn(b'python -m chatify run app.yaml', z.read('README.txt'))
+            self.assertIn(b'Keys, accounts', z.read('README.txt'))
+        local = nerdload.NerdLoader(Path(self.tmp.name) / 'local')
+        self.addCleanup(local.close)
+        review = local.review('home.zip', base64.b64encode(payload).decode())
+        self.assertEqual(review['imported_key_count'], 0)
+        copy = Path(local.load(review['token'])['workspace'])
+        self.assertEqual((copy / 'assets/source-1/guide.md').read_text(), 'Only my evidence')
+        self.assertEqual(json.loads((copy / 'data/prompts.json').read_text())['text']['answer'], 'Latest prompt')
+        self.assertEqual(json.loads((copy / 'data/theme.json').read_text())['txt_title'], 'Latest look')
+
     def test_key_writes_are_denied_with_a_valid_session(self):
         for path, body in (('/api/provider/key', {'provider': 'openai', 'key': 'sk-not-real'}),
                            ('/api/catalog/key', {'id': 'openalex', 'key': 'not-real'}),

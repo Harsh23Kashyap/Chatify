@@ -47,7 +47,7 @@ def _safe_doc(p, root):
     return not any(x.startswith('.') or x.lower() in PRIVATE for x in parts) and not any(
         re.search(r'(secret|credential|password|token|api[_-]?key)', x, re.I) for x in parts)
 
-def bundle(cfg, theme_value=None, prompt_value=None,include_keys=False, include_docs=True, review_history=None):
+def bundle(cfg, theme_value=None, prompt_value=None,include_keys=False, include_docs=True, review_history=None, draft_owner=None):
     """Returns ZIP bytes and a manifest; only configured local evidence is copied.
 
     include_docs=False bundles every local_files source as an empty folder: on a
@@ -158,6 +158,27 @@ def bundle(cfg, theme_value=None, prompt_value=None,include_keys=False, include_
             _check_values(helper_drafts)
             clean['helper_drafts']=helper_drafts
             files['data/code-drafts.json']=json.dumps(helper_drafts).encode()
+    if draft_owner is not None:
+        from .builddrafts import BuildDrafts
+        if include_keys or not state:
+            raise ExportError('Taking a workspace home requires a key-free local snapshot.')
+        _check_values(clean)
+        drafts = BuildDrafts(state)
+        directory = drafts._dir(draft_owner)
+        if directory.resolve() != directory.absolute():
+            raise ExportError('Draft storage must not use symlinks.')
+        for record in drafts.list(draft_owner):
+            ident = record['id']
+            if drafts._path(draft_owner, ident).is_symlink():
+                raise ExportError('A saved draft is a symlink.')
+            text = drafts.get(draft_owner, ident)['yaml']
+            _check_values(yaml.safe_load(text))
+            data = text.encode()
+            used += len(data)
+            if used > MAX_BYTES:
+                raise ExportError('Saved drafts and documents exceed the export limit.')
+            files['drafts/' + ident + '.yaml'] = data
+        warnings.append('Saved builder drafts are YAML copies in drafts/ when present. Helper drafts are not installed.')
     if include_keys:
         from .keybundle import export_keys
         keys=export_keys(cfg)
@@ -177,11 +198,38 @@ def bundle(cfg, theme_value=None, prompt_value=None,include_keys=False, include_
     manifest = {'format': 'chatify-app', 'version': 1, 'required_env': sorted(envs), 'warnings': warnings,
                 'files': {k: {'bytes': len(v), 'sha256': hashlib.sha256(v).hexdigest()} for k, v in sorted(files.items())}}
     files['manifest.json'] = json.dumps(manifest, indent=2).encode()
-    files['README.txt'] = ('Chatify portable app\n\nExtract into a new empty directory.\nRun: chatify validate app.yaml\nThen: chatify run app.yaml\n\nSet these environment variables yourself: ' + (', '.join(sorted(envs)) or 'none declared') + '\n\n' + '\n'.join(warnings) + '\n').encode()
+    files['README.txt'] = ('Chatify portable app\n\nExtract into a new empty directory. With Chatify installed, run from that directory:\n'
+                           'python -m chatify validate app.yaml\npython -m chatify run app.yaml\n\n'
+                           'Or open Configuration → Load and share Nerds and review the ZIP.\n'
+                           'Set these environment variables yourself: ' + (', '.join(sorted(envs)) or 'none declared') + '\n\n' + '\n'.join(warnings) + '\n').encode()
     out = io.BytesIO()
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
         for name, data in sorted(files.items()): z.writestr(name, data)
     return out.getvalue(), manifest
+
+def generated_bundle(folder, owner):
+    """Export only the child workspace, never paths relative to its parent app."""
+    folder = Path(folder).absolute()
+    app = folder / 'app.yaml'
+    state = folder / 'data'
+    if folder.resolve() != folder or app.is_symlink() or state.is_symlink():
+        raise ExportError('Workspace files must not use symlinks.')
+    for name in ('budget.json', 'prompts.json', 'theme.json', 'code-drafts.json'):
+        if (state / name).is_symlink():
+            raise ExportError('Workspace settings must not use symlinks.')
+    cfg = schema.validate(yaml.safe_load(app.read_text(encoding='utf-8')))
+    cfg['_dir'] = str(folder)
+    if cfg['storage']['path'] != 'data/chatify.db':
+        raise ExportError('Workspace storage has changed. Review the configuration before exporting.')
+    for source in cfg['sources']:
+        if source['type'] == 'python':
+            raise ExportError('Use the reviewed export for apps with installed Python connectors.')
+        if source['type'] == 'local_files':
+            root = folder / source.get('path', 'docs')
+            if not root.resolve().is_relative_to(folder) or root.resolve() == folder:
+                raise ExportError('Local sources must stay inside this workspace.')
+    payload, _ = bundle(cfg, draft_owner=owner, review_history={})
+    return payload
 
 def export_app(path, destination):
     cfg = schema.load(str(path))

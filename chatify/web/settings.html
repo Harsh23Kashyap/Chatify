@@ -84,6 +84,7 @@
   </div>
   <div class="savebar clean" id="savebar"><span id="dirty" role="status" aria-live="polite">All changes saved</span><small class="save-scope">Auto-saves after a short pause; this button saves now.</small><button class="go blue" id="saveLook" title="Save appearance only. Prompts and budget use their own Save buttons. Helper drafts save when you write or check the code." aria-label="Save appearance">Save appearance</button><details class="floating-more"><summary aria-label="More look actions" title="More appearance actions">⋯</summary><button class="go ghost" id="resetAll">Reset all appearance</button></details></div>
 </main>
+<script src="/takehome.js"></script>
 <script src="/brand.js"></script><script src="/confirmdialog.js"></script><script src="/settings.js"></script><script src="/codeeditor.js"></script><script src="/pipeline.js" defer></script><script src="/manualprompts.js" defer></script><script src="/panels.js" defer></script>
 <button type="button" id="pvfab" aria-label="Show live preview" hidden>Preview</button>
 <script>(function(){var b=document.getElementById("pvfab");if(!b)return;b.hidden=false;b.addEventListener("click",function(){var o=document.body.classList.toggle("pvopen");b.textContent=o?"Close preview":"Preview";b.setAttribute("aria-label",o?"Close live preview":"Show live preview")})})()</script>

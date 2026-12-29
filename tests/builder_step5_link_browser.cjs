@@ -18,6 +18,10 @@ const assert = require('node:assert/strict');
   await p.route('**/nerd-fixture/api/config', (r) => r.fulfill({ json: { app: { title: 'Fixture starter' } } }));
   const ws = { id: 'nerd-fixture', title: 'Fixture starter', url: '/nerd-fixture/', running: true, recoverable: true };
   let rows = [ws];
+  await p.route('**/api/settings/build/take-home', r => {
+    assert.deepEqual(r.request().postDataJSON(), { id: ws.id });
+    return r.fulfill({ contentType: 'application/zip', body: 'fixture ZIP' });
+  });
   await p.route('**/api/nerds', r => r.fulfill({ json: { workspaces: rows } }));
   await p.route('**/api/settings/build/restart', r => {
     assert.equal(r.request().postDataJSON().id, ws.id);
@@ -34,6 +38,7 @@ const assert = require('node:assert/strict');
   await p.locator('#reviewSave').click();
   await p.locator('#iterBuilder').waitFor({ state: 'visible', timeout: 15000 });
   await p.locator('#yourappOpen').waitFor();
+  assert(await p.locator('#expiredDownload').isVisible());
   rows = [];
   await p.locator('#yourappOpen').click();
   await p.getByText(/Workspace expired/).waitFor();
@@ -43,9 +48,12 @@ const assert = require('node:assert/strict');
   await p.reload();
   await p.getByText(/Workspace expired/).waitFor();
   for (const width of [1280, 1024]) {
+    await p.locator('.cc-boot').waitFor({ state: 'hidden' });
     await p.setViewportSize({width, height: width === 1024 ? 664 : 800});
     await p.screenshot({path: '/tmp/expired-' + width + '.png'});
   }
+  const [download] = await Promise.all([p.waitForEvent('download'), p.locator('#expiredDownload').click()]);
+  assert.equal(download.suggestedFilename(), 'chatify-app.zip');
   await p.locator('#expiredRestart').click();
   await p.locator('#yourappOpen').waitFor();
   const prompts = await p.evaluate(() => document.querySelector('#iterPrompts').getAttribute('href'));
