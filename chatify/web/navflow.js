@@ -1,6 +1,19 @@
 /* Smooth page transitions between Chatify pages. Decoration only: if anything here fails,
    links keep working as plain links. */
 (function () {
+  // A link to a page this deployment disables is a dead end on every screen, not just
+  // the error page that started this (19 Dec review, item 17). The hosted demo runs
+  // locked, where /settings.html answers 404, so the Configuration entry and the model
+  // badge are removed once the route says it is not there. Unlocked installs are
+  // untouched: a 200 or a redirect keeps both.
+  try {
+    if (window.fetch) fetch("/settings.html", { method: "GET", redirect: "manual", cache: "no-store" }).then(function (r) {
+      if (!r.status || r.status < 400) return;
+      document.querySelectorAll('a[href="/settings.html"], a[href^="/settings.html#"]').forEach(function (a) { a.remove(); });
+      var pre = document.querySelector('link[rel="prefetch"][href="/settings.html"]');
+      if (pre) pre.remove();
+    }).catch(function () {});
+  } catch (_) {}
   try {
     var motionMedia = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
     var root = document.documentElement;
