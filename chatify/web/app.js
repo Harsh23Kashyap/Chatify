@@ -1494,7 +1494,19 @@ async function loadConfig() {
   if (!r.ok) throw startFailure(r.status >= 500 ? "server" : "other");
   try { return await r.json(); } catch (_) { throw startFailure("server"); }
 }
-function renderStartFailure(kind) {
+// A recovery link is worse than no link when the route it points at is disabled in
+// this deployment. The hosted demo runs locked, where /settings.html answers 404 and
+// every /api/settings/... call the builder makes is locked too, so "Configuration" and
+// "Rebuild from your saved draft" were both dead ends on a stopped workspace (19 Dec
+// review, item 17). Ask the routes themselves rather than a flag: this page exists
+// because /api/config already 404'd, so it cannot read a flag from there.
+async function routeAlive(href) {
+  try {
+    const r = await fetch(href, { method: "GET", redirect: "manual", cache: "no-store" });
+    return r.status === 0 || r.status < 400;   // 0 is an opaque redirect: the route exists
+  } catch (_) { return true; }                  // cannot tell: keep the link rather than hide a working route
+}
+async function renderStartFailure(kind) {
   const [title, msg, code] = START_FAIL[kind] || START_FAIL.other;
   const boot = document.getElementById("cc-boot");
   const name = (boot && boot.querySelector(".cc-boot-name") || {}).textContent || "Chatify";
@@ -1502,15 +1514,26 @@ function renderStartFailure(kind) {
   document.body.classList.add("start-failed");
   const retry = el("button", { type: "button", class: "btn-dark txt", id: "startRetry", text: "Retry" });
   retry.addEventListener("click", () => location.reload());
+  const msgEl = el("p", { class: "start-fail-msg", text: msg });
   const main = el("main", { class: "start-fail", role: "alert" },
     el("a", { class: "start-fail-brand", href: "/" }, el("img", { src: "/icons/chatify.svg", alt: "" }), el("span", { text: name })),
     el("p", { class: "start-fail-code", text: code }),
     el("h1", { class: "start-fail-title", text: title }),
-    el("p", { class: "start-fail-msg", text: msg }),
+    msgEl,
     el("div", { class: "start-fail-acts" }, retry,
-      el("a", { class: "btn-out", href: "/", text: "Home" }),
-      el("a", { class: "btn-out", href: "/settings.html", text: "Configuration" })));
-  if (kind === "expired") main.append(el("p", { class: "start-fail-rebuild" }, el("a", { href: "/build.html", text: "Rebuild from your saved draft" })));
+      el("a", { class: "btn-out", href: "/", text: "Home" })));
+  if (kind === "expired") {
+    // Probe before the page is shown, so a dead link never flashes up and vanishes.
+    const acts = main.querySelector(".start-fail-acts");
+    const [settings, build] = await Promise.all([
+      routeAlive("/settings.html"),
+      routeAlive("/build.html").then((ok) => ok && routeAlive("/api/settings")),
+    ]);
+    if (settings) acts.append(el("a", { class: "btn-out", href: "/settings.html", text: "Configuration" }));
+    if (build) main.append(el("p", { class: "start-fail-rebuild" }, el("a", { href: "/build.html", text: "Rebuild from your saved draft" })));
+    // Without the builder link the page must not promise a builder the reader cannot reach.
+    else msgEl.textContent = "It was stopped, restarted, or never started on this address. Retry starts it again.";
+  }
   document.body.append(main);
   document.title = title;
   retry.focus();
