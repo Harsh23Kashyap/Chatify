@@ -2998,8 +2998,10 @@ def document_queries(conn, question, existing=(), limit=6):
     if not callable(titles):
         return []
     try:
-        names = titles()
+        names = [n for n in list(titles()) if isinstance(n, str)]
     except Exception:
+        # A connector whose titles cannot be listed is searched with the ordinary
+        # queries: a broken title list must never cost a source its whole search.
         return []
     words = _title_words(question)
     if not words:
