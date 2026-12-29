@@ -324,7 +324,8 @@ class NerdLoader:
    for s,v in list(GALLERY_CHILDREN.items()):
     if isinstance(v,dict) and v.get('parent')==slug:
      try:socket.create_connection(('127.0.0.1',v['port']),timeout=.5).close();alive.append(s)
-     except OSError:GALLERY_CHILDREN.pop(s,None)
+     except ConnectionRefusedError:GALLERY_CHILDREN.pop(s,None)
+     except OSError:alive.append(s)
   return alive
  def stop(self,key,owner=None):
   with self.lock:item=self.workspaces.get(key)

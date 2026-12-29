@@ -123,6 +123,7 @@ class HostedNerdLoadTests(unittest.TestCase):
    fresh=self.loader.restart_generated(key,owner)
    self.assertEqual(list(self.registry),[fresh['id']])
  def test_restart_preserves_nested_registration(self):
+  from unittest.mock import patch
   data,_=self.bundle_cfg()
   ticket=self.loader.review('built.zip',base64.b64encode(data).decode())
   owner='visitor:'+'a'*32
@@ -135,7 +136,12 @@ class HostedNerdLoadTests(unittest.TestCase):
    stopped.bind(('127.0.0.1',0))
    self.registry['nested']={'port':nested.getsockname()[1],'parent':key,'owner':owner}
    self.registry['stopped']={'port':stopped.getsockname()[1],'parent':key,'owner':owner}
-   fresh=self.loader.restart_generated(key,owner)
+   connect=socket.create_connection
+   def probe(addr,*args,**kw):
+    if addr[1]==nested.getsockname()[1]:raise TimeoutError('slow workspace')
+    return connect(addr,*args,**kw)
+   with patch.object(socket,'create_connection',side_effect=probe):
+    fresh=self.loader.restart_generated(key,owner)
    self.assertEqual(set(self.registry),{'nested',fresh['id']})
  def test_hosted_child_gets_no_host_key_env(self):
   os.environ['OPENAI_API_KEY']='sk-host-fixture-key'
