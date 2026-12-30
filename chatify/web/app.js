@@ -176,7 +176,12 @@ function avatar(kind) {
   const e = TV(kind === "bot" ? "emoji_bot" : "emoji_you"), a = S.cfg.app;
   return el("div", { class: "av " + kind + (e ? " emo" : "") },e?CCEmoji.node(e,TV((kind==="bot"?"emoji_bot":"emoji_you")+"_animated"),"",["calm","none"].includes(TV("motion"))):svg(kind==="bot"?"bot":"user"));
 }
+function requestId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+}
+const mutations = new Set(["/api/regenerate", "/api/branch", "/api/delete-turn", "/api/restore-turn"]);
 async function api(path, body) {
+  if (body && mutations.has(path) && !body.request_id) body = { ...body, request_id: requestId() };
   const h = { "Content-Type": "application/json" };
   if (S.token) h.Authorization = "Bearer " + S.token;
   const r = await fetch(path, body === undefined ? { headers: h } : { method: "POST", headers: h, body: JSON.stringify(body) });
@@ -607,9 +612,16 @@ function turnView(t, prev) {
     nodes.push(el("div", { class: "fu-label", text: t.model_status === "abstained" ? "What the sources do cover" : "Related" }), f);
   }
   if (savedTurn) meta.append(el("button", { "data-more": "1", "data-group": "transform", class: "chip", onclick: () => branchQuestion(t) }, "Edit + branch"));
-  if (savedTurn) meta.append(el("button", { "data-more": "1", "data-group": "danger", class: "chip del", title: "Delete this answer", onclick: async () => {
-    await api("/api/delete-turn", { turn: t.id }); S.turns = S.turns.filter((x) => x.id !== t.id); drawThread();
-    toast("Answer deleted.", "Undo", async () => { await api("/api/restore-turn", { turn: t.id }); S.turns = await api(S.view === "topic" && S.topic ? "/api/topic-turns?topic=" + S.topic : "/api/turns?chat=" + S.chat); drawThread(); }); } }, "Delete"));
+  if (savedTurn) meta.append(el("button", { "data-more": "1", "data-group": "danger", class: "chip del", title: "Delete this answer", onclick: async (event) => {
+    const button = event.currentTarget;
+    if (button.disabled) return;
+    button.disabled = true;
+    button.dataset.requestId ||= requestId();
+    try { await api("/api/delete-turn", { turn: t.id, request_id: button.dataset.requestId }); }
+    catch (e) { button.disabled = false; toast(e.message); return; }
+    S.turns = S.turns.filter((x) => x.id !== t.id); drawThread();
+    const undo = { turn: t.id, request_id: requestId() };
+    toast("Answer deleted.", "Undo", async () => { await api("/api/restore-turn", undo); S.turns = await api(S.view === "topic" && S.topic ? "/api/topic-turns?topic=" + S.topic : "/api/turns?chat=" + S.chat); drawThread(); }); } }, "Delete"));
   const more = [...meta.querySelectorAll("[data-more]")];
   if (more.length) { const d = el("details", { class: "more" }, el("summary", { class: "chip" }, usable ? "More" : "Details")); const box = el("div", { class: "more-box" }); keepMenuItemInView(box);
    // B4: one menu, three named groups and a danger tail. The groups stay flat - a rule on
@@ -1188,6 +1200,13 @@ async function openTopic(id, title) {
 async function newChat() { if (!(await confirmTemporaryExit())) return; S.view = "chat"; setTemp(false); loadSuggestions(); S.gone = false; S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; S.scope = null; if (S.sources) S.sources.clear(); if (typeof scopeChip === "function") scopeChip(); document.querySelectorAll?.(".pills .pill").forEach((p) => { p.style.opacity = 1; }); $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("menu-open"); resetSources(); drawThread(); loadList(); $("#q").focus(); }
 
 let aborter = null;
+let retrySend = null;
+function sendClick(event) {
+  // Send becomes Stop after the first click of a double-click.
+  if (event.detail > 1) return;
+  if (S.busy) aborter?.abort();
+  else send();
+}
 async function stream(body, onEvent) {
   aborter = new AbortController();
   const h = { "Content-Type": "application/json" };
@@ -1231,8 +1250,14 @@ async function send() {
   const th = $("#thread"); $("#jump").dataset.reply = ""; resetSources(); th.scrollTop = th.scrollHeight; syncLatest();
   let text = "", result = null, err = null, limitMsg = null;
   const previewOnce = !!S.previewOnce; S.previewOnce = false;
+  const payload = { preview_only: previewOnce, scope: S.scope, chat: S.temp ? null : S.chat, question: q, style: $("#style").value, topic: S.topic, new_topic: S.newTopic, sources: S.sources.size ? [...S.sources] : null, temporary: S.temp, history: S.temp ? S.turns.slice(-200).map((t) => ({ question: t.question, answer: t.answer })) : undefined, use_profile: S.useProfile && !S.temp };
+  const signature = JSON.stringify({ ...payload, preview_only: undefined });
+  const intent = retrySend?.signature === signature && (!previewOnce || retrySend.preview)
+    ? retrySend : { signature, id: requestId(), preview: previewOnce };
+  payload.preview_only = intent.preview;
+  retrySend = null;
   try {
-    await stream({ preview_only: previewOnce, scope: S.scope, chat: S.temp ? null : S.chat, question: q, style: $("#style").value, topic: S.topic, new_topic: S.newTopic, sources: S.sources.size ? [...S.sources] : null, temporary: S.temp, history: S.temp ? S.turns.slice(-200).map((t) => ({ question: t.question, answer: t.answer })) : undefined, use_profile: S.useProfile && !S.temp }, (ev) => {
+    await stream({ ...payload, request_id: intent.id }, (ev) => {
       if (ev.type === "progress") { status.textContent = ev.data.label; const tt = $("#thinkTxt"); if (tt) tt.textContent = ev.data.label; }
       else if (ev.type === "token") {
         const thinking = $("#think");
@@ -1253,6 +1278,7 @@ async function send() {
     });
   } catch (e) { err = e.name === "AbortError" ? "Stopped" : (e instanceof TypeError ? "Could not reach the app. Is it still running?" : e.message); }
   if (!result && !err) err = text ? "The answer was cut short" : "No answer came back";
+  if (!result && err !== "Stopped" && !$("#q").value) retrySend = intent;
   if (result) {
     if (!S.temp) { S.chat = result.chat; S.topic = result.topic; S.newTopic = false; }
     S.turns.push(result);
@@ -1628,7 +1654,9 @@ async function init() {
     if (!r.ok) { const failure = await r.json().catch(() => ({})); return toast(typeof failure.error === "string" ? failure.error : "Download failed"); }
     const a = el("a", { href: URL.createObjectURL(await r.blob()), download: "chat.md" }); a.click();
   });
-  $("#q").addEventListener("input", rdy); rdy(); $("#send").addEventListener("click", () => (S.busy ? aborter && aborter.abort() : send())); $("#newChat").addEventListener("click", newChat);
+  $("#q").addEventListener("input", () => { retrySend = null; rdy(); }); rdy();
+  $("#send").addEventListener("click", sendClick);
+  $("#newChat").addEventListener("click", newChat);
   const sidebarOverlay = () => matchMedia("(max-width:860px)").matches || document.documentElement.dataset.sidebar === "hidden";
   const syncSidebar = () => {
     const open = sidebarOverlay() ? $("#app").classList.contains("menu-open") : !$("#app").classList.contains("side-collapsed");

@@ -18,9 +18,12 @@ class BuilderLaunch(unittest.TestCase):
       with urllib.request.urlopen(req) as r:return json.load(r)
      except urllib.error.HTTPError as e:raise AssertionError(e.read().decode())
     reviewed=post('/api/settings/build/review',{'yaml':yaml.safe_dump(raw),'sections':['app','sources']})
-    saved=post('/api/settings/build/save',{'ticket':reviewed['ticket'],'confirmed':True})
-    req=urllib.request.Request(url+'/api/settings/build/launch',data=json.dumps({'ticket':saved['launch_ticket']}).encode(),headers={'Content-Type':'application/json'})
-    with urllib.request.urlopen(req) as r:result=json.load(r)
+    save={'ticket':reviewed['ticket'],'confirmed':True,'request_id':reviewed['ticket']}
+    saved=post('/api/settings/build/save',save)
+    self.assertEqual(saved,post('/api/settings/build/save',save))
+    launch={'ticket':saved['launch_ticket'],'request_id':saved['launch_ticket']}
+    result=post('/api/settings/build/launch',launch)
+    self.assertEqual(result,post('/api/settings/build/launch',launch))
     with urllib.request.urlopen(result['url']+'/api/config') as r:child=json.load(r)
     self.assertTrue(result['default_for_owner']);self.assertEqual(child['app']['title'],'Saved launch fixture');self.assertTrue((Path(result['workspace'])/'assets'/'source-1'/'guide.md').exists())
     with urllib.request.urlopen(url+'/api/health') as r:self.assertTrue(json.load(r)['ok'])

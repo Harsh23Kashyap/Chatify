@@ -1,6 +1,7 @@
 """Small threaded HTTP server: static UI plus a JSON API. Standard library only."""
 import uuid, hmac, json, mimetypes, os, re, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from concurrent.futures import TimeoutError as FutureTimeout
 from socketserver import TCPServer
 from urllib.parse import urlparse, parse_qs
 import base64
@@ -96,7 +97,8 @@ def workspace_check(loader,wid,owner=None):
     return {'ok':all(r.get('ok') for r in results),'results':results,'workspace':ws['title'],'notice':'Source connections were checked with one request each; answers and model behavior were not tested.'}
 
 def make_handler(cfg, engine):
-    from . import permissions
+    from . import permissions, replay
+    replies = replay.ReplayCache()
     store = engine.store
     from .actions import Actions
     actions=Actions(cfg,store)
@@ -247,18 +249,27 @@ def make_handler(cfg, engine):
 
     class H(BaseHTTPRequestHandler):
         server_version = "Chatify"
+        _intent = None
+
+        def _finish_intent(self, result):
+            if self._intent is not None:
+                replies.finish(self._intent, result)
+                self._intent = None
 
         def log_message(self, *a):
             pass
 
         def _send(self, code, body, ctype="application/json", extra=None):
             data = body if isinstance(body, bytes) else json.dumps(body).encode()
+            # Publish before writing: the client may lose the response after commit.
+            if code == 200 or (isinstance(body, dict) and body.get("retry_ticket")):
+                self._finish_intent((code, data, ctype))
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Request-Id", uuid.uuid4().hex[:12])
-            self.send_header("Cache-Control", "no-store" if ctype == "application/json" else "no-cache")
+            self.send_header("Cache-Control", "no-store" if ctype in ("application/json", "application/x-ndjson") else "no-cache")
             for k, v in SECURITY_HEADERS.items():
                 self.send_header(k, v)
             for k, v in (extra or {}).items():
@@ -449,6 +460,23 @@ def make_handler(cfg, engine):
             if path == "/api/actions" and method == "GET": return self._send(200,actions.catalog())
             o = self._owner()
             b = self._body() if method == "POST" else {}
+            if method == "POST" and path in replay.ROUTES and "request_id" in b:
+                if path.startswith("/api/settings/build/") and not can_build(self):
+                    raise PermissionError("Builder access required")
+                rid = b["request_id"]
+                if not isinstance(rid, str) or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", rid):
+                    raise ValueError("Invalid request ID")
+                key = (o, path, rid)
+                reply, first = replies.reserve(key, b)
+                if not first:
+                    try:
+                        result = reply.result(timeout=180)
+                    except FutureTimeout:
+                        return self._send(409, {"error": "Request still in progress"})
+                    if result is None:
+                        return self._send(409, {"error": "Request interrupted. Try again."})
+                    return self._send(*result)
+                self._intent = key
             if path.startswith('/api/workspace/'):
                 if not can_edit(self): raise PermissionError('Only the app owner can manage this workspace')
                 return self._send(200,management.handle(o,path,method,b,qs))
@@ -1071,8 +1099,14 @@ def make_handler(cfg, engine):
                 for k, v in SECURITY_HEADERS.items():
                     self.send_header(k, v)
                 self.end_headers()
+                transcript = bytearray()
                 def emit(kind, data):
-                    self.wfile.write((json.dumps({"type": kind, "data": data}) + "\n").encode()); self.wfile.flush()
+                    line = (json.dumps({"type": kind, "data": data}) + "\n").encode()
+                    if self._intent is not None:
+                        transcript.extend(line)
+                        if kind == "done":
+                            self._finish_intent((200, bytes(transcript), "application/x-ndjson"))
+                    self.wfile.write(line); self.wfile.flush()
                 try:
                     emit(*first)
                     try:
@@ -1256,6 +1290,8 @@ def make_handler(cfg, engine):
                 self._guard_connected(method)
             except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                 self.close_connection = True
+            finally:
+                self._finish_intent(None)
 
         def _guard_connected(self, method):
             try:
