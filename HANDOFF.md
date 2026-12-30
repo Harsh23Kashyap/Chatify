@@ -158,3 +158,9 @@ shasum -a 256 chatify/web/app.js chatify/web/style.css
 3. Recheck `/api/health`, then hash hosted `/chatify/app.js` and `/chatify/style.css`. Confirm both match the source hashes from commit `df71aff4`.
 4. Resolve the Node Playwright module in a temporary or existing supported environment. Run the six browser cases listed above, then run the browser suites relevant to the changed source-scope, history-search, export, and navigation areas.
 5. Report exact deployment and browser-test evidence. Do not claim the live SpaceChat response was verified and do not retry the paid provider prompt without new authorization.
+
+## Builder and configuration redesign
+
+The current main revision includes the follow-up UI and UX redesign. The guided builder now shows model readiness early, offers an offline starter, suggests documents for handbook briefs, and retains source choices through reload. Review lets users try sample prompts and open the same saved draft in the full editor. Keep edits and return to review saves the draft and reopens it in guided review. Manual settings has a compact mobile section picker, visible unsaved changes, and a discard action. Gallery cards can prefill a new brief, and the preview checklist separates workspace availability, source checks, and trying a question.
+
+Before upstream integration, the full Python run reported 2,344 tests with 4 skipped. A focused run reported 41 passes. Chrome and WebKit passed the offline starter, source persistence, interactive sample, draft edit and reload, mobile navigation, and discard flow. Focused browser regressions also passed for settings search, save reliability, preview launch recovery, and review rendering. Verify the deployed revision and repeat the workflow against Render. Use an isolated starter for offline checks. A paid live-model request requires separate authorization.
