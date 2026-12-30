@@ -52,6 +52,23 @@ Finish the Chatify demo review end to end. The three December 19 and December 29
 - **Test status:** full Python suite passed, 2,344 tests, 4 skipped. Additional post-integration CJS browser cases remain unverified because of the missing Playwright module.
 - **Active test processes:** None known. The full Python suite exited successfully.
 
+## Browser regression locally
+
+CI installs what the suite needs (playwright-core, axe-core, Chrome, python 3.12.15, node 22.23.3, and a writable /downloads) in `.github/workflows/browser-regression.yml`, and sets `PLAYWRIGHT_MODULE=/tmp/cc-ui-tools/node_modules/playwright-core` for its steps. A local checkout has none of that in `node_modules`, so the suite fails with "Cannot find module 'playwright'" until it is pointed at an existing install:
+
+```bash
+export PLAYWRIGHT_MODULE=/path/to/node_modules/playwright-core   # playwright-core, not playwright
+export CHATIFY_DOWNLOADS_DIR=/tmp/chatify-downloads              # the suite writes downloads here
+mkdir -p "$CHATIFY_DOWNLOADS_DIR"
+python3 tests/ci/browser_suite.py --case copy_answer_includes_sources_browser.cjs
+```
+
+Verified on 30 December with node 22.24.0, python 3.10.12 and playwright-core from `/tmp/cc-ui-tools`.
+
+Two things worth knowing about this job. It is the only automated guard for the post-integration browser cases: the Python suite does not run them. And a queued run can be superseded before it reaches a new case - on 8d110369 the browser regression was still queued when the next commit landed and it was cancelled, so two cases that were failing in that tree were never reported by CI. When a new case lands, run it locally as well as waiting for CI.
+
+Cases that only make sense on an unlocked workspace (the budget note, the locked-navigation case) cannot be pointed at the public demo, which serves a read-only configuration: use the suite's fixture server.
+
 ## What worked
 
 - The repository’s virtual environment includes required Python dependencies, including PDF export support.
