@@ -586,7 +586,7 @@ async function openReview() {
   if (apis) look.append(el("p", "build-rv-muted", "The build also recommends " + apis + " API" + (apis > 1 ? "s" : "") + " for later - review them in the full builder; nothing is connected."));
   body.append(look);
 
-  if (plan.notice) $("#reviewNotice").textContent = plan.notice;
+  $("#reviewNotice").textContent = plan.notice || "Guided setup takes you through sources, a starter draft, and review. The full builder opens this same saved draft so you can edit more settings; your source and app choices carry over. You can return here to save and try it when you are ready.";
   $("#reviewSave").disabled = false;
 }
 $("#reviewBack").addEventListener("click", () => goStep(1));
@@ -618,7 +618,7 @@ $("#reviewSave").addEventListener("click", async () => {
       const launched = await api("launch", { ticket: state.launchTicket });
       state.workspace = launched;
 
-      try { sessionStorage.setItem("cc_build_ws", JSON.stringify({ workspace: launched.workspace, title: launched.title, url: launched.url, default_for_owner: !!launched.default_for_owner, at: Date.now() })); } catch (e) {}
+      try { sessionStorage.setItem("cc_build_ws", JSON.stringify({ workspace: launched.workspace, title: launched.title, url: launched.url, draft_id: state.draftId || "", default_for_owner: !!launched.default_for_owner, at: Date.now() })); } catch (e) {}
       paintYourApp();
       goStep(4);
     } catch (e) {
@@ -645,6 +645,11 @@ function paintYourApp() {
   $("#yourappTitle").textContent = title + " is starting…";
   $("#yourappSub").textContent = "Checking that this workspace is answering…";
   $("#yourappExpired").hidden = true;
+  $("#expiredDownload").hidden = !state.draftId;
+  $("#expiredRestart").textContent = state.draftId ? "Review and restart from saved draft" : "Start a new draft";
+  $("#expiredExplanation").textContent = state.draftId
+    ? "The server no longer has this workspace, so its links would only return “not found”. Your saved draft on this server is the way back: review it and start a fresh workspace, or download its YAML configuration as a backup. The old workspace and its chats are not guaranteed to have survived."
+    : "The server no longer has this workspace, so its links would only return “not found”. No saved draft is linked to this session. Start a new draft, or open Saved drafts in the full builder to look for an earlier configuration. The old workspace and its chats are not guaranteed to have survived.";
   $("#yourappOpen").removeAttribute("href");
   $("#yourappOpen").setAttribute("aria-disabled", "true");
   $("#yourappOpen").replaceChildren(document.createTextNode("Open " + title + " "), el("span", null, "→"));
@@ -709,25 +714,42 @@ function fullBuilderUrl() {
 }
 $("#iterBuilder").addEventListener("click", () => { location.href = fullBuilderUrl(); });
 $("#expiredRecheck").addEventListener("click", () => { if (state.workspace) paintYourApp(); });
-$("#expiredRestart").addEventListener("click", () => {
-  // Restart from the saved draft, never by reviving the dead workspace URL.
-  if (state.draftId) { openReview(); return; }
-  if (state.currentYaml) { openReview(); return; }
-  goStep(0);
+$("#expiredRestart").addEventListener("click", async () => {
+  // Restore the owner-scoped saved draft after a page reload, never by reviving
+  // the dead workspace URL or silently substituting a blank new draft.
+  const btn = $("#expiredRestart"), note = $("#expiredNote");
+  btn.disabled = true;
+  try {
+    if (state.draftId) {
+      const draft = await getJson("/api/settings/build/draft?id=" + encodeURIComponent(state.draftId));
+      if (!draft.yaml || typeof draft.yaml !== "string") throw Error("The saved draft did not contain an app configuration.");
+      state.currentYaml = draft.yaml;
+      state.currentSections = Array.isArray(draft.sections) ? draft.sections : [];
+      state.draftId = draft.id || state.draftId;
+      await openReview();
+      return;
+    }
+    if (state.currentYaml) { await openReview(); return; }
+    goStep(0);
+    brief.focus();
+  } catch (e) {
+    note.textContent = "Could not open the saved draft. " + (e.message || "Check the saved drafts in the full builder.");
+  } finally { btn.disabled = false; }
 });
 $("#expiredDownload").addEventListener("click", async () => {
   const btn = $("#expiredDownload"), note = $("#expiredNote");
-  btn.disabled = true; note.textContent = "Preparing the app ZIP…";
+  btn.disabled = true; note.textContent = "Preparing the saved draft…";
   try {
-    const r = await fetch("/api/settings/publish/package", { method: "POST", headers: headers(), body: "{}" });
-    if (!r.ok) { const d = await r.json().catch(() => ({})); throw Error(d.error || "Download failed"); }
-    const blob = await r.blob();
+    if (!state.draftId) throw Error("No saved draft is linked to this workspace. Start a new draft or open Saved drafts in the full builder.");
+    const draft = await getJson("/api/settings/build/draft?id=" + encodeURIComponent(state.draftId));
+    if (!draft.yaml || typeof draft.yaml !== "string") throw Error("The saved draft did not contain an app configuration.");
+    const blob = new Blob([draft.yaml], {type:"application/yaml;charset=utf-8"});
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "chatify-app.zip";
+    a.download = (String(draft.title || "chatify-draft").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"") || "chatify-draft") + ".yaml";
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    note.textContent = "Downloaded. Keep this ZIP outside the demo; load it again to start a fresh workspace.";
+    note.textContent = "Downloaded the saved app configuration. Keep it outside the demo as a backup.";
   } catch (e) { note.textContent = e.message; }
   finally { btn.disabled = false; }
 });
@@ -888,6 +910,7 @@ try {
   const saved = JSON.parse(sessionStorage.getItem("cc_build_ws") || "null");
   if (saved && saved.url) {
     state.workspace = saved;
+    state.draftId = typeof saved.draft_id === "string" ? saved.draft_id : (typeof saved.draftId === "string" ? saved.draftId : "");
     paintYourApp();
     const r = $("#buildResume"); r.hidden = false;
     r.append(document.createTextNode("Welcome back. "));

@@ -2,9 +2,10 @@
 """Make a private local SQLite state snapshot. Stop app writes for multi-file consistency."""
 import argparse, json, os, shutil, sqlite3, sys
 from pathlib import Path
+from chatify.path_safety import canonical_local_root
 
 def backup(state, destination):
-    root=Path(state).absolute();out=Path(destination).absolute()
+    root=canonical_local_root(state);out=canonical_local_root(destination)
     if not root.is_dir() or root.is_symlink() or root.resolve()!=root:raise ValueError('State must be an existing non-symlink directory')
     if root==out or root in out.parents:raise ValueError('Snapshot destination must be outside the state folder')
     if out.exists():raise ValueError('Snapshot destination already exists')

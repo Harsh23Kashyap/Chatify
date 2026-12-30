@@ -70,10 +70,19 @@ def workspace_check(loader,wid,owner=None):
     if not ws:raise ValueError('Unknown workspace. Launch it again from the Review step.')
     if not ws['running']:raise ValueError('This workspace is not running anymore. Launch it again from the Review step.')
     base=_workspace_base(ws)
+    # A spawned public workspace authorizes the visitor who launched it. The
+    # parent already resolved this ID within loader.list(owner=owner), so pass
+    # that same session identity over loopback for its private preflight calls.
+    child_headers={}
+    visitor_id=str(owner or '').removeprefix('visitor:')
+    if ws['url'].startswith('/') and re.fullmatch(r'[0-9a-f]{32}',visitor_id):
+        child_headers['Cookie']='cc_visitor='+visitor_id
     def call(path,payload=None,timeout=30):
         if payload is None:
-            with urllib.request.urlopen(base+path,timeout=timeout) as r:return json.loads(r.read())
-        req=urllib.request.Request(base+path,data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
+            req=urllib.request.Request(base+path,headers=child_headers)
+            with urllib.request.urlopen(req,timeout=timeout) as r:return json.loads(r.read())
+        headers={'Content-Type':'application/json',**child_headers}
+        req=urllib.request.Request(base+path,data=json.dumps(payload).encode(),headers=headers)
         try:
             with urllib.request.urlopen(req,timeout=timeout) as r:return json.loads(r.read())
         except urllib.error.HTTPError as e:
@@ -1107,7 +1116,9 @@ def make_handler(cfg, engine):
                 # place it under that answer, not at the thread end.
                 try: store.save_state(o, "variant-of-" + r["id"], t["id"])
                 except Exception: pass
-                return self._send(200, r)
+                response = dict(r)
+                response["variant_of"] = t["id"]
+                return self._send(200, response)
             if path == "/api/branch" and method == "POST":
                 target=store.turn(o,str(b.get("turn") or ""))
                 if any(permissions.view(cfg,o,t)['answer'] != t['answer'] for t in store.turns(o,target['chat'])):

@@ -540,6 +540,7 @@ input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:rgba
 input[type=range]::-moz-range-progress{height:4px;background:var(--cfg-accent,#173f35)}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;margin-top:-10px}
 details.helper{border:1px solid rgba(23,63,53,.12);border-radius:14px;padding:0;margin-bottom:12px}
+@media(max-width:760px){details.helper .helper-saved-status{min-height:2.8em}}
 details.helper>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:14px 44px 14px 16px;position:relative;min-height:48px}
 details.helper>summary::-webkit-details-marker{display:none}
 details.helper>summary::after{content:"";position:absolute;right:16px;top:20px;width:14px;height:14px;background:#597066;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat;transition:transform .2s}
