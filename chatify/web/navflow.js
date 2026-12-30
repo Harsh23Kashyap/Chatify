@@ -14,6 +14,34 @@
       if (pre) pre.remove();
     }).catch(function () {});
   } catch (_) {}
+  // The same rule for the builder (19 Dec review, item 17). The stopped-workspace page
+  // offers "Rebuild from your saved draft"; where /build.html is not served that link is
+  // the second dead end on the one page that exists to recover.
+  try {
+    if (window.fetch) fetch("/api/settings", { method: "GET", redirect: "manual", cache: "no-store" }).then(function (r) {
+      if (!r.status || r.status < 400) return;
+      window.CC_BUILD_LOCKED = true;
+      var dropRebuild = function () {
+        document.querySelectorAll('a[href="/build.html"], a[href^="/build.html#"]').forEach(function (a) {
+          var p = a.closest && a.closest(".start-fail-rebuild");
+          if (p) p.remove(); else a.remove();
+        });
+        // The wording promised a saved draft in a builder this deployment cannot open.
+        var msg = document.querySelector(".start-fail-msg");
+        if (msg && /saved draft|builder/.test(msg.textContent)) {
+          msg.textContent = "It was stopped, restarted, or never started on this address. Nothing was lost.";
+        }
+      };
+      dropRebuild();
+      // The stopped-workspace page is built after this probe answers, so watch for the
+      // link arriving rather than assuming it was already in the document.
+      try {
+        new MutationObserver(dropRebuild).observe(document.documentElement, { childList: true, subtree: true });
+      } catch (_) {}
+      var pre = document.querySelector('link[rel="prefetch"][href="/build.html"]');
+      if (pre) pre.remove();
+    }).catch(function () {});
+  } catch (_) {}
   try {
     var motionMedia = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
     var root = document.documentElement;
