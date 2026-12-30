@@ -33,11 +33,11 @@
         }
       };
       dropRebuild();
-      // The stopped-workspace page is built after this probe answers, so watch for the
-      // link arriving rather than assuming it was already in the document.
-      try {
-        new MutationObserver(dropRebuild).observe(document.documentElement, { childList: true, subtree: true });
-      } catch (_) {}
+      // The stopped-workspace page is built after this probe answers, so check again a
+      // few times as it renders. Deliberate one-shot timers rather than a
+      // MutationObserver: a document-wide observer fires on every render of every page
+      // and cost the source-scope cases their focus timing in CI (30 Dec).
+      [0, 120, 400, 900].forEach(function (ms) { setTimeout(dropRebuild, ms); });
       var pre = document.querySelector('link[rel="prefetch"][href="/build.html"]');
       if (pre) pre.remove();
     }).catch(function () {});
