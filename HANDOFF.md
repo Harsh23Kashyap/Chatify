@@ -3,7 +3,7 @@
 
 ## Goal
 
-Finish the Chatify demo review end to end. The three December 19 and December 29 review PDFs were read, their findings were implemented and tested, and the fixes are on GitHub `main`. The remaining work is to authenticate to GitHub/Render, deploy latest `main` commit `fb504d48` to the existing `chatify-demo` Render service, verify the deployed build, and close the post-integration browser-test coverage gap if Playwright can be made available.
+Finish the Chatify demo review end to end. The three December 19 and December 29 review PDFs were read, their findings were implemented and tested, and the fixes are on GitHub `main`. The remaining work is to authenticate to GitHub/Render, deploy the current `origin/main` revision to the existing `chatify-demo` Render service, verify the deployed build, and close the post-integration browser-test coverage gap if Playwright can be made available.
 
 ## Current state
 
@@ -12,7 +12,7 @@ Finish the Chatify demo review end to end. The three December 19 and December 29
 - **Done:** Integrated the 10 commits that were on `origin/main` before publishing the review fixes. Their document-title retrieval, article-aware chunks, PDF row handling, and weather attribution changes are retained.
 - **Done:** Full Python suite passed after integration with 2,344 tests and 4 skipped. The command was `PYTHONWARNINGS=ignore PYTHONPATH=tests .venv/bin/python -m unittest discover -s tests -q`.
 - **Done:** Focused tests passed for answer exports, PDF table rows, structural fragments, citation contradictions, fallback previews, article-aware chunks, document vocabulary queries, literal history search, and browser-suite orchestration.
-- **Done:** Three source/test commits were pushed first, followed by this handoff document. `main` is now at `fb504d48` and was verified equal with `origin/main`.
+- **Done:** Three source/test commits were pushed first, followed by this handoff document. `main` was verified equal with `origin/main`. Deploy the current `origin/main` revision so the handoff documentation is included.
 - **In progress:** Render has not deployed the pushed commit. The public health endpoint returned HTTP 200, but served `app.js` and `style.css` hashes did not match the worktree.
 - **Blocked:** Safari is on GitHub’s two-factor page. The GitHub Mobile approval request was sent, and it still awaited approval at the last check. The agent cannot approve it on the user’s behalf. Do not ask for or accept a password or one-time code in chat.
 - **Unverified:** The six extra post-integration browser cases could not start because Node could not resolve `playwright`. The earlier 581-script Chromium matrix passed before the remote integration.
@@ -45,7 +45,7 @@ Finish the Chatify demo review end to end. The three December 19 and December 29
 
 - **Branch:** `main`
 - **Remote:** `origin` at `https://github.com/Harsh23Kashyap/Chatify.git`
-- **Latest main commit:** `fb504d48 docs: add Chatify deployment handoff`. Review code and tests are at `df71aff4`.
+- **Review source/test commit:** `df71aff4 test: cover demo review regressions end to end`. The handoff has follow-up documentation-only commits. Deploy the current `origin/main` revision.
 - **Remote relationship:** `main` matched `origin/main` after push and fetch.
 - **Uncommitted changes:** only local untracked `.claude/` and `AGENTS.md`. Keep them out of commits.
 - **Build status:** Python compilation, JSON validation, JS syntax checks, and `git diff --check` passed.
@@ -115,7 +115,7 @@ shasum -a 256 chatify/web/app.js chatify/web/style.css
 ## External links
 
 - [GitHub repository](https://github.com/Harsh23Kashyap/Chatify) — `main` contains the three review commits.
-- [Render dashboard](https://dashboard.render.com) — authenticate, open `chatify-demo`, deploy latest `main` commit `fb504d48`, and verify deployment completion.
+- [Render dashboard](https://dashboard.render.com) — authenticate, open `chatify-demo`, deploy the current `origin/main` revision, and verify deployment completion.
 - [Public Chatify demo](https://chatify-demo-779c.onrender.com/) — current public deployment, which was observed to serve stale assets before Render deployment.
 - [Health endpoint](https://chatify-demo-779c.onrender.com/api/health) — returned HTTP 200 before the pending deploy.
 
@@ -133,7 +133,7 @@ shasum -a 256 chatify/web/app.js chatify/web/style.css
 ## Next steps
 
 1. Confirm GitHub Mobile approval is complete in the open Safari session. Verify the browser has returned from `github.com/sessions/two-factor/mobile` to the Render dashboard.
-2. In Render, select the existing `chatify-demo` service and manually deploy the latest `main` commit `fb504d48`. Confirm the Render deploy status reaches a successful terminal state.
+2. In Render, select the existing `chatify-demo` service and manually deploy the current `origin/main` revision. Confirm the Render deploy status reaches a successful terminal state.
 3. Recheck `/api/health`, then hash hosted `/chatify/app.js` and `/chatify/style.css`. Confirm both match the source hashes from commit `df71aff4`.
 4. Resolve the Node Playwright module in a temporary or existing supported environment. Run the six browser cases listed above, then run the browser suites relevant to the changed source-scope, history-search, export, and navigation areas.
 5. Report exact deployment and browser-test evidence. Do not claim the live SpaceChat response was verified and do not retry the paid provider prompt without new authorization.
