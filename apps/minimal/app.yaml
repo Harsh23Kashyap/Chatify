@@ -2,6 +2,9 @@ schema_version: 1
 actions:
   allow: null
   writes: true
+agent:
+  enabled: false
+  max_subquestions: 3
 budget:
   daily_questions: 0
   user_daily_questions: 0
@@ -73,6 +76,7 @@ prompt:
       not invent background, caveats or open questions to fill space. Cite each factual
       claim with [n].
   answer_note: ''
+  verify_support: false
   source_preview_only: false
   revise: false
   no_evidence: I could not find evidence for that in the configured sources.
