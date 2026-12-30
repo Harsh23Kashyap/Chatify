@@ -42,7 +42,7 @@ class RetrievalPlus(unittest.TestCase):
         import shutil,io
         if not shutil.which('tesseract') or not shutil.which('pdftoppm'):self.skipTest('OCR binaries absent')
         image=Image.new('RGB',(1400,600),'white');draw=ImageDraw.Draw(image)
-        font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',42)
+        font=ImageFont.truetype(str(Path(pdfread.__file__).resolve().parent/'web'/'fonts'/'NotoSans-Regular.ttf'),42)
         draw.text((60,100),'Apples contain dietary fiber and vitamins.',font=font,fill='black')
         buf=io.BytesIO();image.save(buf,format='PDF');data=buf.getvalue()
         result=pdfread.pages(data,ocr=True);self.assertEqual(result[0]['page'],1);self.assertTrue(result[0]['ocr']);self.assertIn('Apples',result[0]['text'])

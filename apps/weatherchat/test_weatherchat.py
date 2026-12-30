@@ -69,6 +69,9 @@ class PlaceExtractionTests(unittest.TestCase):
     def test_multiword_place(self):
         self.assertIn('New York', w._candidates('How is the weather in New York this weekend?'))
 
+    def test_table_request_does_not_turn_formatting_into_a_place(self):
+        self.assertEqual(w._candidates('Give the forecast high and low temperatures for Bangalore today and tomorrow in a table, citing each row.'), ['Bangalore'])
+
     def test_preposition_only_noise_rejected(self):
         self.assertEqual(w._candidates('is it hot in there?'), [])
 
@@ -300,8 +303,10 @@ class ConfigTests(unittest.TestCase):
                     check(raw[key], value)
         for f in Path(__file__).parent.glob('app*.yaml'):
             raw = yaml.safe_load(f.read_text())
-            validate(raw)
-            check(raw, DEFAULTS)
+            merged = validate(raw)
+            check(merged, DEFAULTS)
+            if f.name == 'app.yaml':
+                self.assertIn('Do not repeat the WeatherAPI attribution', merged['prompt']['system'])
 
 
 @unittest.skipUnless(os.environ.get('WEATHERCHAT_LIVE'), 'live Open-Meteo smoke test opt-in')

@@ -88,9 +88,9 @@ a:focus-visible{outline:2px solid #2f7d5b;outline-offset:3px;border-radius:6px}
 .chips li{animation:g-up .34s cubic-bezier(.22,1,.36,1) both}
 .chips li:nth-child(1){animation-delay:.24s}.chips li:nth-child(2){animation-delay:.31s}.chips li:nth-child(3){animation-delay:.38s}
 .g-card,.g-info{animation:g-up .38s cubic-bezier(.22,1,.36,1) both}
-.g-card:nth-child(1){animation-delay:.20s}.g-card:nth-child(2){animation-delay:.26s}.g-card:nth-child(3){animation-delay:.32s}.g-card:nth-child(4){animation-delay:.38s}.g-card:nth-child(5){animation-delay:.44s}.g-card:nth-child(6){animation-delay:.50s}.g-card:nth-child(7){animation-delay:.56s}.grid>*:nth-child(8){animation-delay:.62s}.grid>*:nth-child(n+9){animation-delay:.68s}
+.g-card-wrap:nth-child(1) .g-card{animation-delay:.20s}.g-card-wrap:nth-child(2) .g-card{animation-delay:.26s}.g-card-wrap:nth-child(3) .g-card{animation-delay:.32s}.g-card-wrap:nth-child(4) .g-card{animation-delay:.38s}.g-card-wrap:nth-child(5) .g-card{animation-delay:.44s}.g-card-wrap:nth-child(6) .g-card{animation-delay:.50s}.g-card-wrap:nth-child(7) .g-card{animation-delay:.56s}.g-card-wrap:nth-child(8) .g-card{animation-delay:.62s}.g-card-wrap:nth-child(n+9) .g-card{animation-delay:.68s}
 .g-ico{animation:g-pop .34s cubic-bezier(.34,1.56,.64,1) both}
-.g-card:nth-child(1) .g-ico{animation-delay:.30s}.g-card:nth-child(2) .g-ico{animation-delay:.36s}.g-card:nth-child(3) .g-ico{animation-delay:.42s}.g-card:nth-child(4) .g-ico{animation-delay:.48s}.g-card:nth-child(5) .g-ico{animation-delay:.54s}.g-card:nth-child(6) .g-ico{animation-delay:.60s}.g-card:nth-child(7) .g-ico{animation-delay:.66s}
+.g-card-wrap:nth-child(1) .g-card .g-ico{animation-delay:.30s}.g-card-wrap:nth-child(2) .g-card .g-ico{animation-delay:.36s}.g-card-wrap:nth-child(3) .g-card .g-ico{animation-delay:.42s}.g-card-wrap:nth-child(4) .g-card .g-ico{animation-delay:.48s}.g-card-wrap:nth-child(5) .g-card .g-ico{animation-delay:.54s}.g-card-wrap:nth-child(6) .g-card .g-ico{animation-delay:.60s}.g-card-wrap:nth-child(7) .g-card .g-ico{animation-delay:.66s}
 .g-card .draw{stroke-dasharray:30;stroke-dashoffset:30;animation:g-draw .9s .8s cubic-bezier(.22,1,.36,1) forwards}
 .g-card:hover .bob{animation:g-bob 1.6s ease-in-out infinite}
 .g-card:hover .sway{transform-box:fill-box;transform-origin:bottom left;animation:g-sway 1.4s ease-in-out infinite}
@@ -131,6 +131,22 @@ a:focus-visible{outline:2px solid #2f7d5b;outline-offset:3px;border-radius:6px}
 .sec span{flex-basis:100%;order:3}
 .sec::after{display:none}
 }
+
+.g-card-wrap { display: flex; flex-direction: column; min-width: 0; }
+.g-card-wrap .g-card { flex: 1; }
+.g-starter {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 8px;
+  margin: 4px 10px 0;
+  font-size: .86rem;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.g-starter:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 </style><link rel="stylesheet" href="/loading.css"><script src="/loading.js" defer></script><link rel="stylesheet" href="/designsystem.css"></head><body class="gallery-page"><div id="cc-boot" class="cc-boot" aria-hidden="true"><div><span class="cc-orbit" aria-hidden="true"><svg viewBox="0 0 88 88"><circle class="cc-orbit-track" cx="44" cy="44" r="38"/><circle class="cc-orbit-head" cx="44" cy="44" r="38"/></svg><img src="/icons/chatify.svg" alt=""></span><div class="cc-boot-name">Chatify</div><div class="cc-boot-text">Loading…</div></div></div><div class="bg" aria-hidden="true"></div><div class="wrap">
 <header class="top"><a class="brand" href="/"><img src="/icons/chatify.svg" alt="">Chatify</a></header>
 <main>

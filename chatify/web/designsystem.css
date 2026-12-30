@@ -876,3 +876,85 @@ html:is([data-motion=none],[data-motion=calm]) body.chatify-info :is(.feature-ar
    so the row reads as four groups rather than one crowded line. */
 html body .toolbar .nav-status{margin-left:16px;gap:16px}
 @media(max-width:480px){html body .toolbar .nav-status{margin-left:0;gap:8px}}
+
+/* Creation and manual editing share the same workspace identity and controls. */
+.cfg-build-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 4px;
+}
+.cfg-model-readiness {
+  color: var(--ui-ink-muted, var(--ui-ink));
+  font-size: .85rem;
+  margin: 0;
+}
+.cfg-model-readiness:empty { display: none; }
+.cfg-build-entry .cfg-starter-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ui-action);
+  text-underline-offset: 3px;
+}
+#sec-model #answerDirty { font-weight: 600; }
+#sec-model .answer-discard { margin-inline-start: 6px; min-height: 44px; }
+body.settings-tabs[data-settings-section="model"]:has(#seg [data-p="mock"][aria-checked="true"]) #pvcloud {
+  display: none;
+}
+@media (max-width: 760px) {
+  html body.settings-tabs.cfgtop-manual:has(#cfgtop) #h {
+    margin: 0 0 5px !important;
+    font-size: clamp(21px, 6vw, 27px) !important;
+    line-height: 1.15;
+  }
+  html body.settings-tabs.cfgtop-manual:has(#cfgtop) #lead {
+    margin: 5px 0 7px !important;
+    font-size: .82rem;
+    line-height: 1.35;
+  }
+  html body.settings-tabs.cfgtop-manual:has(#cfgtop) :is(.modebar, #cfgtop.cfg-path-choice) {
+    margin-block: 4px !important;
+    gap: 6px !important;
+  }
+  html body.settings-tabs.cfgtop-manual:has(#cfgtop) #modehelp { display: none; }
+  html body.settings-tabs.cfgtop-manual:has(#cfgtop) .settings-utilities { padding: 2px 0 !important; margin: 0 !important; }
+  html body.settings-tabs.cfgtop-manual:has(#cfgtop) #settingsNavTop .category-tabs > button {
+    padding: 5px 9px !important;
+    min-height: 44px !important;
+    gap: 6px !important;
+  }
+  html body.settings-tabs.cfgtop-manual:has(#cfgtop) :is(.tab-copy small, .section-card-copy small) { display: none !important; }
+  html body.settings-tabs.cfgtop-manual:has(#cfgtop) #menu .nav-group a {
+    padding: 5px 9px !important;
+    min-height: 44px !important;
+    gap: 6px !important;
+  }
+  html body.settings-tabs.cfgtop-manual:has(#cfgtop) .layout { row-gap: 6px !important; }
+}
+
+@media (max-width: 480px) and (pointer: coarse) {
+  html body.settings-tabs.cfgtop-manual:has(#cfgtop) #settingsNavTop {
+    display: none !important;
+  }
+  html body.settings-tabs.cfgtop-manual:has(#cfgtop) #menu .section-tabs {
+    display: none !important;
+  }
+  html body.settings-tabs.cfgtop-manual:has(#cfgtop) #menu .mobile-section-label {
+    display: block !important;
+    margin-bottom: 4px;
+  }
+  html body.settings-tabs.cfgtop-manual:has(#cfgtop) #modehelp {
+    position: absolute;
+    visibility: hidden;
+  }
+  html body.settings-tabs.cfgtop-manual:has(#cfgtop) #menu #mobileSection {
+    display: block !important;
+    appearance: auto !important;
+    border: 1px solid var(--ui-control);
+    width: 100%;
+    min-height: 44px;
+    font-size: 1rem;
+  }
+}

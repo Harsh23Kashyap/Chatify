@@ -2,7 +2,7 @@
 import uuid, hmac, json, mimetypes, os, re, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from socketserver import TCPServer
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, urlencode
 import base64
 from pathlib import Path
 from . import websearch, schema, providers, fetch, pdfread, secrets, hardware, theme as themes, generators, prompts as promptmod, nerdload as nerdloadmod
@@ -70,10 +70,19 @@ def workspace_check(loader,wid,owner=None):
     if not ws:raise ValueError('Unknown workspace. Launch it again from the Review step.')
     if not ws['running']:raise ValueError('This workspace is not running anymore. Launch it again from the Review step.')
     base=_workspace_base(ws)
+    # A spawned public workspace authorizes the visitor who launched it. The
+    # parent already resolved this ID within loader.list(owner=owner), so pass
+    # that same session identity over loopback for its private preflight calls.
+    child_headers={}
+    visitor_id=str(owner or '').removeprefix('visitor:')
+    if ws['url'].startswith('/') and re.fullmatch(r'[0-9a-f]{32}',visitor_id):
+        child_headers['Cookie']='cc_visitor='+visitor_id
     def call(path,payload=None,timeout=30):
         if payload is None:
-            with urllib.request.urlopen(base+path,timeout=timeout) as r:return json.loads(r.read())
-        req=urllib.request.Request(base+path,data=json.dumps(payload).encode(),headers={'Content-Type':'application/json'})
+            req=urllib.request.Request(base+path,headers=child_headers)
+            with urllib.request.urlopen(req,timeout=timeout) as r:return json.loads(r.read())
+        headers={'Content-Type':'application/json',**child_headers}
+        req=urllib.request.Request(base+path,data=json.dumps(payload).encode(),headers=headers)
         try:
             with urllib.request.urlopen(req,timeout=timeout) as r:return json.loads(r.read())
         except urllib.error.HTTPError as e:
@@ -1107,7 +1116,9 @@ def make_handler(cfg, engine):
                 # place it under that answer, not at the thread end.
                 try: store.save_state(o, "variant-of-" + r["id"], t["id"])
                 except Exception: pass
-                return self._send(200, r)
+                response = dict(r)
+                response["variant_of"] = t["id"]
+                return self._send(200, response)
             if path == "/api/branch" and method == "POST":
                 target=store.turn(o,str(b.get("turn") or ""))
                 if any(permissions.view(cfg,o,t)['answer'] != t['answer'] for t in store.turns(o,target['chat'])):
@@ -1444,16 +1455,19 @@ def serve_gallery(path, host=None, port=None):
             featured = next((c for c in cards if c.get("featured")), None)
             others = [c for c in cards if c is not featured]
             cards_html = "".join(
-                '<a class="g-card" href="%s" aria-label="Open %s" style="--card-accent:%s">'
+                '<div class="g-card-wrap"><a class="g-card" href="%s" aria-label="Open %s" style="--card-accent:%s">'
                 '<span class="g-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">%s</svg></span>'
                 '<span class="g-name">%s</span><span class="g-tags">%s</span>'
                 '<span class="g-tag">%s</span><span class="g-open">Open %s'
-                '<span class="g-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></span></a>'
+                '<span class="g-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></span></a>%s</div>'
                 % (_esc(c.get("open") or c.get("url") or ("/" + c["slug"] + "/")),
                    _esc(c["title"]), _esc(c["accent"]),
                    gallerymod.ICONS.get(c["icon"]) or gallerymod.ICONS["spark"],
                    _esc(c["title"]), " · ".join(_esc(t) for t in c["tags"]),
-                   _esc(c["tagline"]), _esc(c["title"]))
+                   _esc(c["tagline"]), _esc(c["title"]),
+                   "" if c.get("url") else '<a class="g-starter" href="%s" aria-label="%s">Use as a starting point</a>' % (
+                       _esc("/" + c["slug"] + "/build.html?" + urlencode({"inspiration": c["title"], "purpose": c["tagline"]})),
+                       _esc("Use " + c["title"] + " as a starting point")))
                 for c in others)
             featured_html = ""
             if featured:

@@ -24,6 +24,35 @@ def _request(url):
             return ET.fromstring(response.read())
 
 
+# Function words carry no topic. arXiv ANDs every term, so keeping them made a
+# natural question ("Which of the papers above use multi-agent frameworks?")
+# require every one of those words in one paper, which returns nothing.
+STOPWORDS = frozenset("""
+a an the of in on at to for from by with about into over after before between
+and or but not is are was were be been being am do does did done can could should
+would may might must will shall have has had this that these those there here
+which what how why when where who whom whose it its they them their we us our you
+your i me my he she his her than then so such as if while also more most other
+some any each both few many much very just only own same too
+above below use uses used using show shows shown list listed return returns returned
+find tell say says explain explains mean means results records latest current today
+""".split())
+
+
+def content_terms(query):
+    """The query's topic words, in order, without function words or single characters."""
+    out = []
+    for term in re.findall(r'"[^"\n]+"|[\w-]+', query or ""):
+        bare = term.strip('"').lower()
+        if term.startswith('"'):
+            out.append(term)
+        elif len(bare) < 2 or bare in STOPWORDS:
+            continue
+        else:
+            out.append(term)
+    return out
+
+
 class Arxiv:
     def __init__(self, block):
         self.id, self.label, self.b = block["id"], block["label"], block
@@ -36,7 +65,7 @@ class Arxiv:
         if re.search(r'\b[a-z_]+:|\b(?:AND|OR|ANDNOT)\b', query):
             expression = query
         else:
-            terms = re.findall(r'"[^"\n]+"|[\w-]+', query)
+            terms = content_terms(query)
             expression = " AND ".join("all:" + term for term in terms) or "all:" + query
         q = urllib.parse.quote(expression)
         if self.b.get("category"):

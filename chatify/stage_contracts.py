@@ -5,7 +5,12 @@ def errors(stage, text, evidence_ids=()):
  if not isinstance(text,str):return ['Output must be text']
  t=text.strip();ids=set(evidence_ids)
  if stage=='question_check':return [] if t=='VALID' or re.fullmatch(r'INVALID: [^\n]+',t) else ['Use VALID or INVALID: reason']
- if stage=='faithfulness':return [] if t=='OK' or re.fullmatch(r'UNSUPPORTED: [^\n]+',t) else ['Use OK or UNSUPPORTED: specific claims']
+ if stage=='faithfulness':
+  if t=='OK':return []
+  match=re.fullmatch(r'UNSUPPORTED: ([^\n]+)',t)
+  # A delimiter or Markdown decoration alone is not a useful claim. Models
+  # occasionally return a table pipe here, which was then shown verbatim.
+  return [] if match and re.search(r'[\w]',match.group(1),re.UNICODE) else ['Use OK or UNSUPPORTED: specific claims']
  if stage=='relevance':
   if t=='NONE':return []
   if not re.fullmatch(r'[1-9][0-9]*(?:\s*,\s*[1-9][0-9]*)*',t):return ['Use passage numbers separated by commas, or NONE']

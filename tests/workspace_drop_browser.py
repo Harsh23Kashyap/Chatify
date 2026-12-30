@@ -14,7 +14,7 @@ try:
   try:urllib.request.urlopen(url+'/api/health').close();break
   except OSError:time.sleep(.1)
  with sync_playwright() as pw:
-  b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']);p=b.new_page(viewport={'width':1440,'height':1000});errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.goto(url);p.evaluate('localStorage.setItem("cc_cfg_tour_v1","1");localStorage.setItem("cc_tour","1")');p.goto(url+'/settings.html');p.wait_for_selector('#nerdDrop',state='attached');p.wait_for_selector('#workspacePanel',state='attached');p.keyboard.press('Escape')
+  b=pw.chromium.launch(executable_path=os.environ.get('CHROME_EXECUTABLE','/usr/bin/google-chrome'),args=['--no-sandbox']);p=b.new_page(viewport={'width':1440,'height':1000});errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.goto(url);p.evaluate('localStorage.setItem("cc_cfg_tour_v1","1");localStorage.setItem("cc_tour","1")');p.goto(url+'/settings.html');p.wait_for_selector('#nerdDrop',state='attached');p.wait_for_selector('#workspacePanel',state='attached');p.keyboard.press('Escape')
   def drop(data,name):
 
    if not p.locator('body').evaluate('(e)=>e.classList.contains("cfgtop-manual")'):p.locator('#cfgtop [data-t=manual]').click()

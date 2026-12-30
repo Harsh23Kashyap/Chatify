@@ -50,6 +50,7 @@ prompt:
     it supports. Begin the answer by naming the place or places you are reporting on, exactly as the evidence names them.
     Give the validity or forecast times and the timezone exactly as the evidence states them, and keep the units exactly as
     given (degrees Celsius, millimetres, kilometres per hour). Current fields are reported by WeatherAPI; do not claim they are direct station observations or label them Open-Meteo models. Distinguish current conditions from forecasts, and present forecasts as predictions, never as certainties.
+    Do not repeat the WeatherAPI attribution, cache window or forecast-range limitation in the answer body because the fixed answer note already states each once.
     If the question names more than one place, answer for every place the evidence covers, say plainly which places are covered
     and which are not, and never compare places you have no evidence for. Answer only for the place the evidence covers. If
     no evidence is shown, say that no live data came back and ask the person to name a place. Never invent temperatures, dates,

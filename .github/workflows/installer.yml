@@ -1,14 +1,43 @@
 name: installer matrix
-on: [push, pull_request, workflow_dispatch]
+on:
+  # Same reason as browser-regression.yml: every push to a PR branch started a
+  # second, identical matrix. Two macOS jobs for one commit then competed for a
+  # single hosted runner, and the pull_request copy sat queued until the
+  # 20-minute job timeout cancelled it, leaving the PR check incomplete while
+  # its push twin passed. Keep push only for main so a merge is still checked on
+  # the merged tree.
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: installer-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   installer:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # GitHub is not serving a macos-latest runner to this repo. Every macOS job
+        # is cancelled while still queued with 0 steps run: 52274068955 cancelled
+        # 10:31:42Z, 52282622055 cancelled 11:25:50Z, 52297137293 cancelled again,
+        # each exactly 15m01s after creation, while ubuntu and windows in the same
+        # runs got runners within seconds and passed 13 steps. continue-on-error does
+        # not help here, because it covers a job that fails, not one that is
+        # cancelled. So macOS is out of the automatic matrix: a pull request and a
+        # merge to main run ubuntu and windows only, and the full matrix including
+        # macOS runs on workflow_dispatch. Dispatch this workflow to find out whether
+        # macOS is back; when a macOS job actually gets a runner, put macos-latest
+        # back in the automatic matrix and delete this comment.
+        os: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["ubuntu-latest","windows-latest","macos-latest"]') || fromJSON('["ubuntu-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # The job itself takes about 90 seconds, but GitHub counts this limit from the
+    # moment the job is created, so a busy macos-latest queue used to consume the
+    # whole 20 minutes before a runner arrived and the job was cancelled without
+    # running a single step (run 52105211630: created 12:00:01, cancelled 12:19:49,
+    # 0 steps). 60 minutes still bounds a hung install and leaves room to queue.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

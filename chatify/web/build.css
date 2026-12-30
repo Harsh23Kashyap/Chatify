@@ -236,3 +236,54 @@ html body .common-nav .active::after{content:"";position:absolute;left:12px;righ
 .build-rv-stage{margin:0 0 10px}
 .build-rv-stage .build-rv-row{margin-top:0}
 .build-rv-stage-help{margin:1px 0 0;max-width:60ch}
+
+/* Guided setup keeps choices and the next action together. */
+.build-mode-status {
+  width: fit-content;
+  margin: 12px 0 0;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--mut);
+  font-size: .86rem;
+}
+.build-screen h1 em { white-space: normal; }
+.build-screen h1:focus-visible { outline: 2px solid var(--build-action); outline-offset: 5px; }
+.build-cat { min-height: 44px; }
+.build-cat[data-source="local_files"] { border-style: solid; background: var(--paper); }
+#buildSources.starter-first #buildStart,
+#buildSources.starter-first #buildSkipNote { display: none; }
+#buildSources.starter-first #buildStarter {
+  background: var(--build-action);
+  color: var(--build-on-action);
+  border-color: var(--build-action);
+}
+.build-sample-chat { grid-column: 1 / -1; margin: 0; padding: clamp(16px, 3vw, 24px); }
+.build-sample-chat[data-mode="dark"] { color: #f4ece5; background: var(--sample-bg, #1f1b18); }
+.build-sample-questions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.build-sample-questions button { min-height: 44px; max-width: 100%; text-align: left; }
+.build-sample-questions button[aria-pressed="true"] {
+  background: var(--paper);
+  border-color: var(--build-action);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.build-sample-chat .build-look-q { overflow-wrap: anywhere; }
+.build-sample-evidence summary { color: inherit; cursor: pointer; min-height: 44px; align-content: center; }
+.build-preview-checklist {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-block: 22px;
+}
+.build-preview-checklist > div {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+.build-preview-checklist span { color: var(--mut); font-size: .9rem; }
+@media (max-width: 640px) {
+  .build-preview-checklist { grid-template-columns: 1fr; gap: 4px; }
+}

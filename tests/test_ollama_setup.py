@@ -4,6 +4,7 @@ from chatify.ollama_setup import OllamaSetup,detect,download,OfficialRedirect
 class OllamaSetupTests(unittest.TestCase):
  def data(self,state='not_detected'):
   return {'state':state,'system':'Linux','arch':'x86_64','supported':True,'disk_free_gb':10,'source':'https://ollama.com/install.sh','_binary':None}
+ @patch('chatify.ollama_setup.platform.system',return_value='Linux')
  @patch('chatify.ollama_setup.hardware.installed',return_value=None)
  @patch('chatify.ollama_setup.shutil.which',return_value=None)
  def test_missing_is_not_connection_only(self,*m):self.assertEqual(detect()['state'],'not_detected')
@@ -35,7 +36,8 @@ class OllamaSetupTests(unittest.TestCase):
   with self.assertRaises(ValueError):download('https://evil.example/a',tempfile.gettempdir())
  def test_redirect_denied(self):
   with self.assertRaises(ValueError):OfficialRedirect().redirect_request(None,None,302,'',{},'https://evil.example/a')
- def test_one_time_ticket_and_no_real_install(self):
+ @patch('chatify.ollama_setup.platform.system',return_value='Linux')
+ def test_one_time_ticket_and_no_real_install(self,*_):
   with patch('chatify.ollama_setup.detect',return_value=self.data()),patch('chatify.ollama_setup.threading.Thread') as th:
    s=OllamaSetup();p=s.prepare('install');r=s.execute(p['ticket'],True);self.assertEqual(s.job(r['id'])['state'],'downloading');th.return_value.start.assert_called_once()
    with self.assertRaises(ValueError):s.execute(p['ticket'],True)
