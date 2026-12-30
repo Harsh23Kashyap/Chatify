@@ -8,7 +8,7 @@ const ANSWER='I could not verify an answer from the retrieved sources.\n\nNote: 
 const DONE={id:'a7-turn',chat:'a7-chat',topic:'a7-topic',question:'How much nitrogen should I apply?',standalone:'How much nitrogen should I apply?',
  answer:ANSWER,evidence:[{n:1,title:'Tomato trial',source:'uploads',url:'https://example.org/trial',year:'2026',text:'Fruit yield increased with fertilization at F2 and F3 doses.'}],
  ledger:[],seconds:22.9,model_status:'invalid_answer',followups:[],response_kind:'answer',answer_verified:false,
- withheld:{reason:'recheck_rejected',claim:CLAIM}};
+ withheld:{reason:'recheck_rejected',claim:CLAIM,citations:[1],invalid_citations:[9]}};
 (async()=>{
  const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
  try{
@@ -40,6 +40,7 @@ const DONE={id:'a7-turn',chat:'a7-chat',topic:'a7-topic',question:'How much nitr
   assert.match(ctx,/withheld in 22\.9s/,'Context must read "withheld in Ns": '+ctx);
   assert.match(ctx,/sources still did not support/i);
   assert.match(ctx,/950 kg of nitrogen/);
+  assert.match(ctx,/Citations for this claim: \[1\]\. Unknown citations: \[9\]/);
   await p.keyboard.press('Escape').catch(()=>{});
   console.log('withheld reason ok',JSON.stringify({head:s.head,why:s.why,claim:s.claim,chips:s.chips.slice(0,4)}));
  } finally { await b.close(); }

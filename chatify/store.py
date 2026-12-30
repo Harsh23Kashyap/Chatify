@@ -95,6 +95,13 @@ class Store:
             except Exception:
                 pass  # column already present
 
+        if self._my:
+            # Older MySQL schemas used VARCHAR(190), shorter than one failed claim.
+            with self.c() as c:
+                columns = c.execute("SHOW COLUMNS FROM turns LIKE 'withheld'").fetchall()
+                if columns and columns[0]["Type"].lower().startswith("varchar"):
+                    c.execute("ALTER TABLE turns MODIFY withheld LONGTEXT")
+
     @staticmethod
     def _unwritable(e):
         m = str(e).lower()
@@ -293,7 +300,7 @@ class Store:
                 if old not in topics:
                     topics[old] = str(uuid.uuid4())
                     c.execute("INSERT INTO topics(id,owner,title,summary,created) VALUES(?,?,?,'',?)", (topics[old], owner, r["question"][:120], now))
-                c.execute("INSERT INTO turns(id,chat,topic,question,standalone,answer,evidence,ledger,style,source_errors,model_status,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)", (str(uuid.uuid4()), chat, topics[old], r["question"], r["standalone"], r["answer"], json.dumps(r["evidence"]), json.dumps(r["ledger"]), r["style"], r["source_errors"] if isinstance(r.get("source_errors"), str) else json.dumps(r.get("source_errors") or {}), r.get("model_status"), now + i * .001))
+                c.execute("INSERT INTO turns(id,chat,topic,question,standalone,answer,evidence,ledger,style,source_errors,model_status,withheld,created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (str(uuid.uuid4()), chat, topics[old], r["question"], r["standalone"], r["answer"], json.dumps(r["evidence"]), json.dumps(r["ledger"]), r["style"], r["source_errors"] if isinstance(r.get("source_errors"), str) else json.dumps(r.get("source_errors") or {}), r.get("model_status"), json.dumps(r["withheld"]) if r["withheld"] else None, now + i * .001))
             c.execute("INSERT INTO states VALUES(?,?,?,?)", (owner, "branch-" + chat, json.dumps({"chat": original["id"], "turn": turn}), now))
             c.commit()
         except Exception:
@@ -364,9 +371,22 @@ class Store:
         return {r["turn"]: r["rating"] for r in self.q(
             "SELECT f.turn, f.rating FROM feedback f JOIN turns t ON t.id=f.turn WHERE f.owner=? AND t.chat=?", (owner, chat))}
 
+    def verdict_counts(self, owner=None):
+        """Visible withheld turns in this app's store; visitor stats use only their own chats."""
+        reason = "json_extract(t.withheld, '$.reason')"
+        if self._my:
+            reason = "JSON_UNQUOTE(" + reason + ")"
+        sql = ("SELECT " + reason + " AS reason, COUNT(*) AS n FROM turns t JOIN chats c ON c.id=t.chat "
+               "WHERE c.deleted IS NULL AND t.style NOT LIKE 'deleted:%' AND t.withheld IS NOT NULL")
+        if owner is not None:
+            sql += " AND c.owner=?"
+        rows = self.q(sql + " GROUP BY reason", (owner,) if owner is not None else ())
+        return {r["reason"]: r["n"] for r in rows if r["reason"]}
+
     def stats(self, owner):
         one = lambda sql: (self.q(sql, (owner,), one=True) or {"n": 0})["n"]
-        return {"chats": one("SELECT COUNT(*) n FROM chats WHERE owner=? AND deleted IS NULL"),
+        return {"verdict_counts": self.verdict_counts(owner),
+                "chats": one("SELECT COUNT(*) n FROM chats WHERE owner=? AND deleted IS NULL"),
                 "turns": one("SELECT COUNT(*) n FROM turns t JOIN chats c ON c.id=t.chat WHERE c.owner=? AND t.style NOT LIKE 'deleted:%'"),
                 "uploads": one("SELECT COUNT(*) n FROM uploads WHERE owner=?"),
                 "helpful": one("SELECT COUNT(*) n FROM feedback WHERE owner=? AND rating>0"),

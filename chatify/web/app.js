@@ -1342,6 +1342,7 @@ const WITHHELD_WHY = {
   no_selected_evidence: "no cited source passage survived the check",
   local_ledger_rejected: "the repaired answer still had sentences without a usable citation",
   recheck_rejected: "the sources still did not support the answer",
+  weather_contract: "the weather answer did not match the retrieved forecast",
   no_citations: "the answer did not cite any retrieved sources"
 };
 function withheldNote(w) {
@@ -1349,6 +1350,13 @@ function withheldNote(w) {
   box.append(el("p", { class: "withheld-why", text: "Why: " + (WITHHELD_WHY[w.reason] || "the answer did not pass the source check") + "." }));
   if (w.claim) box.append(el("p", { class: "withheld-claim", text: "The sentence that failed the check: " + w.claim }));
   return box;
+}
+function withheldCitations(record) {
+  if (!Array.isArray(record?.citations)) return [];
+  const labels = numbers => numbers.map(n => "[" + n + "]").join(" ");
+  let text = "Citations for this claim: " + (labels(record.citations) || "none");
+  if (record.invalid_citations?.length) text += ". Unknown citations: " + labels(record.invalid_citations);
+  return record.claim || record.invalid_citations?.length ? [el("p", { text })] : [];
 }
 function contextDialog(t) {
   // A withheld, uncovered or unfinished answer was not answered, so the context
@@ -1370,6 +1378,7 @@ function contextDialog(t) {
     el("p", { text: "Understood as: " + (t.standalone || t.question) }),
     el("p", { text: outcome }),
     ...(t.withheld && t.withheld.claim ? [el("p", { class: "withheld-claim", text: "The sentence that failed the check: " + t.withheld.claim })] : []),
+    ...withheldCitations(t.withheld),
     el("div", { class: "modal-act" }, el("button", { class: "btn-out", onclick: () => m.remove() }, "Close"))));
   mountModal(m);
 }

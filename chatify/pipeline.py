@@ -2027,6 +2027,23 @@ class Engine:
         self._support_diagnostic("check", "accepted", evidence_count=len(evidence))
         return ""
 
+    @staticmethod
+    def _withhold_record(reason, rows, note=""):
+        """Keep one failed ledger row, using the same numbering as the turn."""
+        claims = [row for row in rows if row.get("claim")]
+        failed = next((row for row in claims if not row.get("supported") or row.get("uncited")), None)
+        if not failed:
+            # A semantic check can reject the whole answer without locating a
+            # sentence. Don't label an unrelated opening sentence as unsupported.
+            failed = next((row for row in claims if row["claim"].casefold() in note.casefold()), None)
+            if not failed and len(claims) == 1:
+                failed = claims[0]
+        row = failed or {}
+        claim = re.split(r"(?<=[.!?])\s+|\n", row.get("claim", "").strip(), maxsplit=1)[0]
+        return {"reason": reason, "claim": " ".join(claim.split())[:300],
+                "citations": list(dict.fromkeys(row.get("cites", []))),
+                "invalid_citations": list(dict.fromkeys(row.get("invalid", [])))}
+
     def repair_support(self, answer, evidence, question, note, context="", style="standard", local_flags_only=False, record=None):
         """One bounded repair for an actual unsupported verdict; withhold on failure.
 
@@ -2113,22 +2130,8 @@ class Engine:
                 logging.getLogger("chatify.support").warning("answer_withheld %s", json.dumps({"stage": "repair", "outcome": reason, "evidence_count": len(evidence)}, sort_keys=True))
             except Exception:
                 pass
-            # The reader is told which check failed and the one sentence that failed it.
-            # The whole rejected draft is never shown; a single claim makes the failure
-            # legible without handing back unverified text.
-            claim = ""
-            for row in flagged:
-                claim = " ".join(str(row or "").split())
-                if claim:
-                    break
-            if not claim:
-                # Nothing was flagged sentence by sentence (the failure came from the
-                # contract or the transport), so name the first sentence of the draft
-                # that was withheld. One sentence, never the whole rejected answer.
-                sentences = re.split(r"(?<=[.!?])\s+", " ".join(str(answer or "").split()))
-                claim = sentences[0] if sentences else ""
             if record is not None:
-                record.update({"reason": reason, "claim": claim[:300]})
+                record.update(self._withhold_record(reason, original_ledger, note))
             return ("I could not verify an answer from the retrieved sources.", evidence, [],
                     "Note: an unsupported answer was withheld because its repair could not be verified against the sources.")
         flagged = [row["claim"] for row in original_ledger if not row.get("supported") or row.get("uncited")]
@@ -2425,6 +2428,7 @@ class Engine:
                 if relevant_anchor:evidence=relevant_anchor
         yield "meta", {"standalone": standalone, "evidence": evidence, "source_errors": errors}
         yield "progress", {"stage": "answer", "label": "Writing from sources" if evidence else "No matching evidence; preparing a reply"}
+        withheld = {}
         if blocked:
             answer = blocked
             yield "token", answer
@@ -2455,6 +2459,8 @@ class Engine:
         elif self.cfg.get("app", {}).get("id") == "weatherchat" and all((e.get("source") == "open-meteo-weather" and not str(e.get("id", "")).startswith("open-meteo-clarify-")) or e.get("source") == "weatherapi-weather" for e in evidence):
             weather_contract_used = True
             answer, model_status = self.weather_answer(standalone, evidence)
+            if model_status == "invalid_answer":
+                withheld = self._withhold_record("weather_contract", [])
             degraded = True  # Already contract-checked; no generic rewrite or second model call.
             yield "token", answer
         elif self.headline_chart(q,evidence):
@@ -2525,13 +2531,7 @@ class Engine:
                 evidence = []
             elif not evidence and locals().get("buffered_answer"):
                 model_status = "invalid_answer"
-                # The reader is told what happened by the heading and the note under it, so
-                # the reason travels as data (reason=no_citations) instead of as a sentence
-                # inside the answer, where it read as part of the answer itself.
-                # The reader is told what happened by the heading and the note under it, so
-                # the reason travels as data (reason=no_citations) instead of as a sentence
-                # inside the answer, where it read as part of the answer itself.
-                citation_withheld = {"reason": "no_citations"}
+                withheld = self._withhold_record("no_citations", self.ledger(answer, [], standalone))
                 answer = ("I could not verify an answer from the retrieved sources.\n\n"
                           "Note: the model answer was withheld because it did not cite any retrieved sources.")
                 ledger = []
@@ -2552,7 +2552,6 @@ class Engine:
         support_context = self.support_context(q, standalone, history, summary, locals().get("profile", ""))
         local_flags_only = False
         support_note = self.check_support(answer, evidence, context=support_context) if evidence and not locals().get("degraded") and not blocked and not preview_only else ""
-        withheld = locals().get("citation_withheld") or {}
         if not support_note and evidence and self.cfg["provider"]["type"] != "mock" and not locals().get("degraded") and not blocked and not preview_only:
             final_flags = [row["claim"] for row in ledger if not row.get("supported") or row.get("uncited")]
             if final_flags:
@@ -2659,6 +2658,7 @@ class Engine:
             if anchored:
                 relevant_anchor=self.filter_relevant(standalone,anchored,force=True,strict=True,snippet=3000)
                 if relevant_anchor:evidence=relevant_anchor
+        withheld = {}
         if blocked:
             answer,ledger=blocked,[]
         elif not evidence:
@@ -2674,6 +2674,8 @@ class Engine:
         elif self.cfg.get("app", {}).get("id") == "weatherchat" and all((e.get("source") == "open-meteo-weather" and not str(e.get("id", "")).startswith("open-meteo-clarify-")) or e.get("source") == "weatherapi-weather" for e in evidence):
             weather_contract_used = True
             answer, model_status = self.weather_answer(standalone, evidence)
+            if model_status == "invalid_answer":
+                withheld = self._withhold_record("weather_contract", [])
             degraded = True  # Already contract-checked; no generic rewrite or second model call.
             ledger = self.ledger(answer, evidence, standalone)
         elif self.headline_chart(q,evidence):
@@ -2730,6 +2732,7 @@ class Engine:
                     evidence = []
                 elif not evidence and locals().get("normal_generated_answer"):
                     model_status = "invalid_answer"
+                    withheld = self._withhold_record("no_citations", self.ledger(answer, [], standalone))
                     answer = ("I could not verify an answer from the retrieved sources.\n\n"
                               "Note: the model answer was withheld because it did not cite any retrieved sources.")
                     ledger = []
@@ -2748,7 +2751,6 @@ class Engine:
         support_context = self.support_context(q, standalone, history, summary, locals().get("profile", ""))
         local_flags_only = False
         support_note = self.check_support(answer, evidence, context=support_context) if evidence and not locals().get("degraded") and not blocked and not preview_only else ""
-        withheld = locals().get("citation_withheld") or {}
         if not support_note and evidence and self.cfg["provider"]["type"] != "mock" and not locals().get("degraded") and not blocked and not preview_only:
             final_flags = [row["claim"] for row in ledger if not row.get("supported") or row.get("uncited")]
             if final_flags:

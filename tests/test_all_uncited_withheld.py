@@ -23,6 +23,11 @@ class NoCitations(NoKeyGate):
      e=self.engine(output)
      with patch.object(e,'_fix',side_effect=AssertionError('No repair/model call after no citations')),patch.object(e,'check_support',side_effect=AssertionError('No semantic support claim for withheld text')):r,tokens=self.run_answer(e,stream)
      self.assertIn('model answer was withheld',r['answer']);self.assertEqual(r['model_status'],'invalid_answer');self.assertEqual(tokens,r['answer']);self.assertEqual(r['evidence'],[]);self.assertEqual(r['ledger'],[]);self.assertFalse(r['answer_verified']);self.assertEqual(e.store.turn('u',r['id'])['answer'],r['answer']);# One silent retry with identical instructions is allowed; nothing more.
+     self.assertEqual(r['withheld']['reason'],'no_citations')
+     self.assertEqual(r['withheld']['citations'],[])
+     self.assertEqual(e.store.turn('u',r['id'])['withheld'],r['withheld'])
+     if '[999]' in output:self.assertEqual(r['withheld']['invalid_citations'],[999])
+     if output.startswith('Earthquakes'):self.assertEqual(r['withheld']['claim'],'Earthquakes are safe everywhere today.')
      total=e.provider.stream.call_count+e.provider.complete.call_count
      self.assertEqual(total,2,'exactly one silent retry, never a third attempt')
      for calls in (e.provider.stream.call_args_list,e.provider.complete.call_args_list):
