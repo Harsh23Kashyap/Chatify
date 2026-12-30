@@ -8,6 +8,7 @@ const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=requ
     {name:'withheld',turn:{id:'fb-3',chat:'fixture',question:'What is the capital of France?',answer:'',evidence:[],ledger:[],followups:[],model_status:'invalid_answer',withheld:{reason:'recheck_rejected',claim:'Lyon is the capital.'}}},
     {name:'model stopped',turn:{id:'fb-2',chat:'fixture',question:'What is the capital of France?',answer:'',evidence:[],ledger:[],followups:[],model_status:'failed',response_kind:'error',answer_verified:false}},
   ];
+  shapes.push({name:'withheld for one document',turn:{...shapes[1].turn,id:'fb-4',scope:{source:'uploads',document:'france.md'}}});
   for(const size of [{width:1024,height:664},{width:1280,height:900}]){
     for(const shape of shapes){
       const p=await b.newPage({viewport:size});
@@ -42,6 +43,12 @@ const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=requ
         await p.locator('.nf-tips button').click();
         await p.locator('.scope-dialog').waitFor();
         assert.equal(await p.locator('#q').inputValue(),shape.turn.question);
+      }
+      if(shape.name==='withheld for one document'){
+        const rephrase=p.getByRole('button',{name:'Rephrase this question'});
+        await rephrase.click();
+        assert.equal(await p.locator('#q').inputValue(),shape.turn.question);
+        assert.equal(await p.locator('#q').evaluate(e=>e===document.activeElement),true);
       }
       if(shape.name==='model stopped'){
         assert.equal(await p.locator('.nf-h').innerText(),"Answer didn't finish");

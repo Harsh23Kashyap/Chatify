@@ -558,9 +558,15 @@ function turnView(t, prev) {
         ? "The answer was withheld because the check could not run: the model was unavailable."
         : "The answer was withheld because it did not pass the source check.");
       bub.append(withheldNote(t.withheld));
-      only(tip("Choose a narrower scope to retry", () => {
-        if (prepareRetry() === true) scopeDialog();
-      }));
+      if (t.scope?.document) {
+        only(tip("Rephrase this question", () => {
+          if (prepareRetry() === true) $("#q").focus();
+        }));
+      } else {
+        only(tip("Choose a narrower scope to retry", () => {
+          if (prepareRetry() === true) scopeDialog();
+        }));
+      }
     } else if (failedStatus) {
       // One sentence per failure, and none of them claims a cause that did not happen.
       cause(t.model_status === "unreachable"
