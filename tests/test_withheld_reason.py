@@ -90,6 +90,11 @@ class WithheldReason(unittest.TestCase):
         self.assertEqual(record['claim'], 'Unsupported sentence.')
         self.assertEqual(record['invalid_citations'], [999])
 
+    def test_preserve_abbreviations_inside_ledger_sentence(self):
+        rows = Engine.ledger('An example e.g. this false claim. [999] Other text.', [])
+        record = Engine._withhold_record('no_citations', rows)
+        self.assertEqual(record['claim'], 'An example e.g. this false claim.')
+
     def test_a_usable_answer_carries_no_withhold_record(self):
         e = self.engine()
         chat = e.store.new_chat('u')

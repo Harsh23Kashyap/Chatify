@@ -2039,7 +2039,7 @@ class Engine:
             if not failed and len(claims) == 1:
                 failed = claims[0]
         row = failed or {}
-        claim = re.split(r"(?<=[.!?])\s+|\n", row.get("claim", "").strip(), maxsplit=1)[0]
+        claim = row.get("claim", "").strip().partition("\n")[0]
         return {"reason": reason, "claim": " ".join(claim.split())[:300],
                 "citations": list(dict.fromkeys(row.get("cites", []))),
                 "invalid_citations": list(dict.fromkeys(row.get("invalid", [])))}
