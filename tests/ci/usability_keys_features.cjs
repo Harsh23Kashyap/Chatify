@@ -23,16 +23,16 @@ const{chromium}=require(process.env.PLAYWRIGHT_MODULE),assert=require('node:asse
   assert.equal(await p.locator('#buildModelKey').inputValue(),'FAKE-OFFLINE-REPLACEMENT');assert.equal(posts.length,2);
   owner=false;await p.reload();await p.locator('#buildBrief').fill('Research about public health');await p.locator('#buildToSources').click();await p.waitForFunction(()=>document.querySelector('#buildProviderNote').textContent.includes('Only the app owner'));
   assert.equal(await p.locator('#buildModelKeySetup').isHidden(),true);assert.equal(await p.locator('#buildSourceKeySetup input').count(),0);assert.equal(calls.length,0);
-  await p.goto(process.env.CHATIFY_TEST_URL+'/about.html');await p.locator('#featureMore').click();
+  await p.goto(process.env.CHATIFY_TEST_URL+'/about.html');await p.locator('#feature-goal-customize').click();await p.locator('#featureMore').click();
   await p.locator('#feature-tab-motion').click();await p.waitForFunction(()=>document.querySelector('.feature-copy h3')?.textContent==='Motion and emoji');
   assert.equal(await p.locator('.feature-next-step a').getAttribute('href'),'/settings.html#sec-motion');assert.match(await p.locator('.feature-next-step').innerText(),/Full.*Subtle.*Calm\/None.*reduced motion/);
   await p.locator('.feature-next-step').scrollIntoViewIfNeeded();await p.screenshot({path:'/downloads/chatify-feature-motion-guide-20261103.png'});
   const link=await p.locator('.feature-next-step a').getAttribute('href');
   await p.goto(process.env.CHATIFY_TEST_URL+link);await p.waitForFunction(()=>document.body.dataset.settingsSection==='motion');
   await p.locator('#sec-motion').waitFor({state:'visible'});
-  await p.goto(process.env.CHATIFY_TEST_URL+'/about.html');await p.locator('#featureMore').click();
+  await p.goto(process.env.CHATIFY_TEST_URL+'/about.html');
   const guideLinks=[];
-  for(const tab of await p.locator('#featureTabs [role=tab]').all()){
+  for await(const tabs of require('./about-groups.cjs')(p)) for(const tab of await tabs.all()){
    await tab.click();await p.waitForFunction(()=>!document.querySelector('[aria-busy=true]'));
    assert.ok((await p.locator('.feature-next-step p').innerText()).length>30);
    const target=await p.locator('.feature-next-step a').getAttribute('href');assert.equal(await p.locator('.feature-copy a').getAttribute('href'),target);guideLinks.push(target);
@@ -46,7 +46,7 @@ const{chromium}=require(process.env.PLAYWRIGHT_MODULE),assert=require('node:asse
   await p.addInitScript(()=>window.CC_APP_BASE='/chatify');
   await p.goto(process.env.CHATIFY_TEST_URL+'/about.html');
   assert.equal(await p.locator('.feature-next-step a').getAttribute('href'),'/chatify/');assert.equal(await p.locator('.feature-copy a').getAttribute('href'),'/chatify/');
-  await p.locator('#featureMore').click();await p.locator('#feature-tab-motion').click();
+  await p.locator('#feature-goal-customize').click();await p.locator('#featureMore').click();await p.locator('#feature-tab-motion').click();
   await p.waitForFunction(()=>document.querySelector('.feature-next-step a')?.getAttribute('href')==='/chatify/settings.html#sec-motion');
   assert.equal(await p.locator('.feature-copy a').getAttribute('href'),'/chatify/settings.html#sec-motion');
   console.log(JSON.stringify({inlineKey:'saved and error preserved',providerBound:'openai',ownerGate:'passed',automaticProviderOrBuildCalls:calls.length,featureMotionRoute:'real control opened'}));
