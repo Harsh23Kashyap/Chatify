@@ -66,10 +66,10 @@ details>summary{transition:color var(--m-hover)}details[open]>*:not(summary){ani
 /* subtle: <=4px, short */
 html[data-motion=subtle]{--m-dist:3px}
 /* Subtle shortens entrances only. Looping assets keep a calm cadence. */
-html[data-motion=subtle] .fresh,html[data-motion=subtle] .tile,html[data-motion=subtle] .toast{animation-duration:.12s!important;animation-delay:0s!important}
-html[data-motion=subtle] .bar .pulse,html[data-motion=subtle] .av,html[data-motion=subtle] .brand-icon{animation:none!important}
-html[data-motion=none] *,html[data-motion=none] *::before,html[data-motion=none] *::after{animation:none!important;transition:none!important}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+html[data-motion=subtle] .fresh,html[data-motion=subtle] .tile,html[data-motion=subtle] .toast{animation-duration:.12s;animation-delay:0s}
+html[data-motion=subtle] .bar .pulse,html[data-motion=subtle] .av,html[data-motion=subtle] .brand-icon{animation:none}
+html[data-motion=none] *,html[data-motion=none] *::before,html[data-motion=none] *::after{animation:none;transition:none}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none;transition-duration:.01ms;scroll-behavior:auto}}
 
 /* pass 4 fixes: full-width source rows on phones, edge fade on the settings nav */
 @media(max-width:640px){.srcs,.srcs button.s{width:100%;max-width:none}.srcs button.s{box-sizing:border-box}
@@ -78,17 +78,17 @@ html[data-motion=none] *,html[data-motion=none] *::before,html[data-motion=none]
 @media(max-width:640px){.menu.end{-webkit-mask-image:none;mask-image:none}}
 /* wider reading measure on desktop, smaller side padding */
 @media(min-width:861px){
-.thread{padding-left:max(24px,calc((100% - var(--chat-max,980px))/2))!important;padding-right:max(24px,calc((100% - var(--chat-max,980px))/2))!important}
+.thread{padding-left:max(24px,calc((100% - var(--chat-max,980px))/2));padding-right:max(24px,calc((100% - var(--chat-max,980px))/2))}
 .wrap,.thread>*{max-width:none}
 .pills,.box,.cmeta{max-width:var(--chat-max,980px)}
-.composer{padding-left:24px!important;padding-right:24px!important}
+.composer{padding-left:24px;padding-right:24px}
 .bubble.bb{max-width:100%}
 }
-@media(min-width:861px){.thread,.composer{max-width:none!important;margin-left:0!important;margin-right:0!important;width:auto!important}}
-.nf-ill{display:block;width:36px;height:36px;margin:2px 0 6px;color:var(--mut);opacity:1}.fresh .nf-ill{animation:none;transform:none}.nf-lens{fill:color-mix(in srgb,var(--paper) 70%,transparent)}
+@media(min-width:861px){.thread,.composer{max-width:none;margin-left:0;margin-right:0;width:auto}}
+.nf-ill{display:block;width:36px;height:36px;margin:2px 0 6px;color:var(--mut);opacity:1}.fresh .nf-ill{animation:none;transform:none}.nf-lens{fill:color-mix(in srgb,var(--ui-surface) 70%,transparent)}
 .fresh .nf-ill .nf-lens{animation:none;transform:none}.nf-ill .nf-lens{transform-box:fill-box}
 .nf-h{font-family:var(--serif);font-size:calc(15px*var(--fs,1));font-weight:600;color:var(--mut)}
-.think .dot{animation:m-dot .9s var(--ease) infinite!important}.think .dot:nth-child(2){animation-delay:.12s!important}.think .dot:nth-child(3){animation-delay:.24s!important}
+.think .dot{animation:m-dot .9s var(--ease) infinite}.think .dot:nth-child(2){animation-delay:.12s}.think .dot:nth-child(3){animation-delay:.24s}
 .tk{animation:m-in .06s linear both}.a#live{white-space:pre-wrap}
 @media(max-width:760px){.tk{animation-duration:.04s}}
 /* R26 Gemini items that checked out: slightly stronger header icons, chevron on the Details row */
@@ -139,7 +139,7 @@ details[open]::details-content{block-size:auto}
 }
 
 /* sliding segment indicator */
-.seg.slide>button[aria-checked=true],.seg.slide>button[aria-checked=true][data-p]{background:none!important;box-shadow:none!important}
+.seg.slide>button[aria-checked=true],.seg.slide>button[aria-checked=true][data-p]{background:none;box-shadow:none}
 .seg-ind{position:absolute;left:0;top:0;border-radius:calc(var(--r,14px) - 2px);background:var(--cfg-accent,#173f35);box-shadow:0 2px 8px rgba(0,0,0,.14);pointer-events:none;z-index:0;opacity:0}
 .seg-ind.on{opacity:1}
 .seg-ind.go{transition:transform .22s var(--ease,cubic-bezier(.22,1,.36,1)),width .22s var(--ease,cubic-bezier(.22,1,.36,1)),height .22s var(--ease,cubic-bezier(.22,1,.36,1))}
@@ -162,7 +162,7 @@ input[type=range]::-moz-range-thumb{transition:transform var(--m-hover) var(--ea
 
 /* phone drawer: scrim fades with the drawer; the drawer itself moves, not the page */
 @media(max-width:860px){
-  .app::after{content:"";position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:24;transition:opacity .28s var(--ease)}
+  .app::after{content:"";position:fixed;inset:0;background:#151411;opacity:0;pointer-events:none;z-index:24;transition:opacity .28s var(--ease)}
   .app.menu-open::after{opacity:.35}
   .side{transition:transform .28s var(--ease)}
 }
@@ -173,7 +173,7 @@ input[type=range]::-moz-range-thumb{transition:transform var(--m-hover) var(--ea
 .typeprev{animation:none}
 
 /* hidden-sidebar layout uses the same drawer and scrim as the phone */
-html[data-sidebar=hidden] .app::after{content:"";position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:24;transition:opacity .28s var(--ease)}
+html[data-sidebar=hidden] .app::after{content:"";position:fixed;inset:0;background:#151411;opacity:0;pointer-events:none;z-index:24;transition:opacity .28s var(--ease)}
 html[data-sidebar=hidden] .app.menu-open::after{opacity:.35}
 html[data-sidebar=hidden] .side{transition:transform .28s var(--ease)}
 /* a no-evidence answer dims once a new question is sent; picking a motion level shows it on the preview */
@@ -238,8 +238,8 @@ html[data-sidebar=hidden] .side{transition:transform .28s var(--ease)}
 @keyframes answer-arrive{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 /* The preview is an iframe: interpolate inside it, not on the outer frame. */
 html.preview body,html.preview .app,html.preview .main,html.preview .bar,html.preview .side,html.preview .box,html.preview .q,html.preview .srcs button.s{transition:background-color 220ms ease-out,color 220ms ease-out,border-color 220ms ease-out,border-radius 240ms ease-out,padding 280ms ease-out,gap 280ms ease-out}
-html[data-motion=none] *,html[data-motion=none] *::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+html[data-motion=none] *,html[data-motion=none] *::before{animation:none;transition:none;scroll-behavior:auto}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none;transition:none;scroll-behavior:auto}}
 /* Short feedback transitions. No perpetual app-wide movement. */
 button,a.go,a[role=tab],.preset,.editor-choice,.emoji-tile{transition:background-color .16s ease,color .16s ease,border-color .16s ease,box-shadow .16s ease,transform .14s ease}
 button:not(:disabled):active{transform:translateY(1px)}
@@ -250,71 +250,71 @@ details>summary{transition:color .16s ease,background-color .16s ease}
 .testres:not(:empty),.msg:not(:empty),.builder-field-error:not(:empty){animation:cc-feedback-arrive .18s ease-out}
 @keyframes cc-panel-arrive{from{opacity:.75;transform:translateY(3px)}to{opacity:1;transform:none}}
 @keyframes cc-feedback-arrive{from{opacity:.5}to{opacity:1}}
-@media(prefers-reduced-motion:reduce){button,a.go,a[role=tab],.preset,.editor-choice,.emoji-tile,input[type=checkbox],details>summary,.cs-opt{transition:none!important;transform:none!important}.settings-active-panel,.testres,.msg,.builder-field-error{animation:none!important}}
+@media(prefers-reduced-motion:reduce){button,a.go,a[role=tab],.preset,.editor-choice,.emoji-tile,input[type=checkbox],details>summary,.cs-opt{transition:none;transform:none}.settings-active-panel,.testres,.msg,.builder-field-error{animation:none}}
 
 /* Passive state never breathes or shakes; local edits keep text and geometry immediate. */
-.msg.err,.testres.bad{animation:m-in .16s ease-out!important}.savebar span.dirty::before{animation:none!important}.rv,.rv.in{transform:none!important;transition:none!important}.preview *{transition-property:background-color,color,border-color!important}.toast{animation-duration:.16s!important}@keyframes m-toast-in{from{opacity:0;transform:translateX(-50%) translateY(4px)}to{opacity:1;transform:translateX(-50%)}}@media(prefers-reduced-motion:reduce){.msg.err,.testres.bad,.toast{animation:none!important}}
+.msg.err,.testres.bad{animation:m-in .16s ease-out}.savebar span.dirty::before{animation:none}.rv,.rv.in{transform:none;transition:none}.preview *{transition-property:background-color,color,border-color}.toast{animation-duration:.16s}@keyframes m-toast-in{from{opacity:0;transform:translateX(-50%) translateY(4px)}to{opacity:1;transform:translateX(-50%)}}@media(prefers-reduced-motion:reduce){.msg.err,.testres.bad,.toast{animation:none}}
 
 /* A filled input is a state, not an event that needs a bounce. */
-.send.ready{animation:none!important}
+.send.ready{animation:none}
 /* Toolbar actions share quiet state feedback without shifting their hit area. */
-.icon{transition:background-color 160ms ease-out,color 160ms ease-out,box-shadow 160ms ease-out!important}
-.icon:active:not(:disabled){transform:none!important;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
-@media(prefers-reduced-motion:reduce){.icon{transition:none!important}}
+.icon{transition:background-color 160ms ease-out,color 160ms ease-out,box-shadow 160ms ease-out}
+.icon:active:not(:disabled){transform:none;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+@media(prefers-reduced-motion:reduce){.icon{transition:none}}
 /* One short entrance per hero group. Do not animate the same heading twice. */
-.hero>*{animation:m-in 160ms ease-out both;animation-delay:0s!important}
-.hero :is(h1,p,.ex button){animation:none!important}
-@media(prefers-reduced-motion:reduce){.hero>*{animation:none!important}}html[data-motion=none] .hero>*{animation:none!important}
+.hero>*{animation:m-in 160ms ease-out both;animation-delay:0s}
+.hero :is(h1,p,.ex button){animation:none}
+@media(prefers-reduced-motion:reduce){.hero>*{animation:none}}html[data-motion=none] .hero>*{animation:none}
 /* Section changes reveal one group, never a cascade of fields. */
 @keyframes cc-settings-group-in{from{opacity:.7}to{opacity:1}}
 html body.settings-tabs .settings-active-panel,
 html body.settings-tabs.mode-swap .settings-active-panel{
- animation:cc-settings-group-in 140ms cubic-bezier(.2,.8,.2,1) both!important;
- animation-delay:0s!important;
+ animation:cc-settings-group-in 140ms cubic-bezier(.2,.8,.2,1) both;
+ animation-delay:0s;
 }
 html body.settings-tabs #menu a{
- transition:background-color 160ms cubic-bezier(.2,.8,.2,1),color 160ms cubic-bezier(.2,.8,.2,1),border-color 160ms cubic-bezier(.2,.8,.2,1)!important;
- transform:none!important;
+ transition:background-color 160ms cubic-bezier(.2,.8,.2,1),color 160ms cubic-bezier(.2,.8,.2,1),border-color 160ms cubic-bezier(.2,.8,.2,1);
+ transform:none;
 }
-html[data-motion=subtle] body.settings-tabs .settings-active-panel{animation-duration:120ms!important}
+html[data-motion=subtle] body.settings-tabs .settings-active-panel{animation-duration:120ms}
 html[data-motion=none] body.settings-tabs .settings-active-panel,
-html[data-motion=none] body.settings-tabs.mode-swap .settings-active-panel{animation:none!important}
-html[data-motion=none] body.settings-tabs #menu a{transition:none!important}
+html[data-motion=none] body.settings-tabs.mode-swap .settings-active-panel{animation:none}
+html[data-motion=none] body.settings-tabs #menu a{transition:none}
 @media(prefers-reduced-motion:reduce){
  html body.settings-tabs .settings-active-panel,
- html body.settings-tabs.mode-swap .settings-active-panel{animation:none!important}
- html body.settings-tabs #menu a{transition:none!important}
+ html body.settings-tabs.mode-swap .settings-active-panel{animation:none}
+ html body.settings-tabs #menu a{transition:none}
 }
 /* Settings accordions use the same quiet disclosure cue as helper panels. */
 html body.settings-tabs details>summary{list-style:none}
 html body.settings-tabs details>summary::-webkit-details-marker{display:none}
 html body.settings-tabs details>summary::before{
- content:''!important;display:inline-block;width:6px;height:6px;margin-right:8px;
+ content:'';display:inline-block;width:6px;height:6px;margin-right:8px;
  border-top:0;border-left:0;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;
- transform:rotate(-45deg);transition:transform 160ms ease-out!important;
+ transform:rotate(-45deg);transition:transform 160ms ease-out;
 }
 html body.settings-tabs details[open]>summary::before{transform:rotate(45deg)}
-html body.settings-tabs details[open]>*:not(summary){animation:m-in 160ms ease-out both!important;transform:none!important}
-html[data-motion=none] body.settings-tabs details>summary::before{transition:none!important}
-html[data-motion=none] body.settings-tabs details[open]>*:not(summary){animation:none!important}
+html body.settings-tabs details[open]>*:not(summary){animation:m-in 160ms ease-out both;transform:none}
+html[data-motion=none] body.settings-tabs details>summary::before{transition:none}
+html[data-motion=none] body.settings-tabs details[open]>*:not(summary){animation:none}
 @media(prefers-reduced-motion:reduce){
- html body.settings-tabs details>summary::before{transition:none!important}
- html body.settings-tabs details[open]>*:not(summary){animation:none!important}
+ html body.settings-tabs details>summary::before{transition:none}
+ html body.settings-tabs details[open]>*:not(summary){animation:none}
 }
 /* Empty history is one useful message, not an animated illustration. */
-.side .list .empty{animation:m-in 140ms ease-out both!important;transform:none!important}
-html[data-motion=none] .side .list .empty{animation:none!important}
-@media(prefers-reduced-motion:reduce){.side .list .empty{animation:none!important}}
+.side .list .empty{animation:m-in 140ms ease-out both;transform:none}
+html[data-motion=none] .side .list .empty{animation:none}
+@media(prefers-reduced-motion:reduce){.side .list .empty{animation:none}}
 /* Drawer motion belongs to the sidebar, never the conversation surface. */
 @media(prefers-reduced-motion:no-preference) and (max-width:860px){
  html:not([data-motion=none]) .app .side{transition:transform 220ms cubic-bezier(.2,.8,.2,1),background-color 180ms ease,color 180ms ease,border-color 180ms ease}
  html:not([data-motion=none]) .app::after{transition:opacity 220ms cubic-bezier(.2,.8,.2,1)}
- html[data-motion=subtle] .app .side,html[data-motion=subtle] .app::after{transition-duration:160ms!important}
+ html[data-motion=subtle] .app .side,html[data-motion=subtle] .app::after{transition-duration:160ms}
 }
 @media(prefers-reduced-motion:no-preference){
  html[data-sidebar=hidden]:not([data-motion=none]) .app .side{transition:transform 220ms cubic-bezier(.2,.8,.2,1),background-color 180ms ease,color 180ms ease,border-color 180ms ease}
  html[data-sidebar=hidden]:not([data-motion=none]) .app::after{transition:opacity 220ms cubic-bezier(.2,.8,.2,1)}
- html[data-sidebar=hidden][data-motion=subtle] .app .side,html[data-sidebar=hidden][data-motion=subtle] .app::after{transition-duration:160ms!important}
+ html[data-sidebar=hidden][data-motion=subtle] .app .side,html[data-sidebar=hidden][data-motion=subtle] .app::after{transition-duration:160ms}
 }
 /* History hover changes the surface, not the row's click target. */
 .side .list .item{transition:background-color 140ms cubic-bezier(.2,.8,.2,1),color 140ms cubic-bezier(.2,.8,.2,1)}
@@ -326,55 +326,55 @@ html .side .list .item:hover,html[data-lift=on] .side .list .item:hover{transfor
 .side .list .item .acts{position:absolute;right:10px;top:50%;translate:0 -50%;display:flex;flex:none;gap:4px;opacity:0;visibility:hidden;pointer-events:none;transition:opacity 140ms ease-out,visibility 140ms}
 .side .list .item:hover .acts,.side .list .item:focus-within .acts{opacity:1;visibility:visible;pointer-events:auto}
 .side .list .item:hover .t,.side .list .item:focus-within .t{max-width:100%}
-@media(hover:hover) and (pointer:fine){.side .list .item .acts button{min-width:32px!important;min-height:32px!important}.side .list .item:hover .t,.side .list .item:focus-within .t{max-width:100%}}
+@media(hover:hover) and (pointer:fine){.side .list .item .acts button{min-width:32px;min-height:32px}.side .list .item:hover .t,.side .list .item:focus-within .t{max-width:100%}}
 .side .list .item .tm,.side .list .item.on .tm{display:block;position:absolute;right:14px;pointer-events:none}
 .side .list .item:hover .tm,.side .list .item:focus-within .tm{visibility:hidden}
 @media(hover:none){.side .list .item.on,.side .list .item:focus-within{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:4px;row-gap:2px}.side .list .item.on .acts,.side .list .item:focus-within .acts{position:static;translate:none;opacity:1;visibility:visible;pointer-events:auto;grid-column:1/-1;grid-row:2;justify-content:flex-end}}
 /* Focus and readiness change only the composer control the user is using. */
-html:not([data-motion=none]) .composer .box{transition:box-shadow 160ms ease-out,border-color 160ms ease-out,background-color 160ms ease-out!important}
-html:not([data-motion=none]) .composer #send{transition:opacity 160ms ease-out,background-color 160ms ease-out,color 160ms ease-out,transform 120ms ease-out!important}
-@media(prefers-reduced-motion:reduce){html:not([data-motion=none]) .composer .box,html:not([data-motion=none]) .composer #send{transition:none!important}}
+html:not([data-motion=none]) .composer .box{transition:box-shadow 160ms ease-out,border-color 160ms ease-out,background-color 160ms ease-out}
+html:not([data-motion=none]) .composer #send{transition:opacity 160ms ease-out,background-color 160ms ease-out,color 160ms ease-out,transform 120ms ease-out}
+@media(prefers-reduced-motion:reduce){html:not([data-motion=none]) .composer .box,html:not([data-motion=none]) .composer #send{transition:none}}
 /* Send has a small press response, with no hover growth or bounce. */
 html .composer #send:hover{transform:none}
 html .composer #send:not(:disabled):active{transform:scale(.98)}
 @media(prefers-reduced-motion:reduce){html .composer #send:not(:disabled):active{transform:none}}
 html[data-motion=none] .composer #send:not(:disabled):active{transform:none}
 /* New chat responds to the press before clearing the conversation. */
-html .side #newChat{transition:transform 120ms ease-out,background-color 140ms ease-out,border-color 140ms ease-out!important}
+html .side #newChat{transition:transform 120ms ease-out,background-color 140ms ease-out,border-color 140ms ease-out}
 html .side #newChat:hover{transform:none}
 html .side #newChat:active{transform:scale(.98)}
-html[data-motion=none] .side #newChat{transition:none!important}
+html[data-motion=none] .side #newChat{transition:none}
 html[data-motion=none] .side #newChat:active{transform:none}
-@media(prefers-reduced-motion:reduce){html .side #newChat{transition:none!important}html .side #newChat:active{transform:none}}
+@media(prefers-reduced-motion:reduce){html .side #newChat{transition:none}html .side #newChat:active{transform:none}}
 /* Suggestion feedback stays on the card and its directional arrow. */
-html .hero .playground-question{transition:background-color 140ms ease-out,border-color 140ms ease-out,transform 120ms ease-out!important}
+html .hero .playground-question{transition:background-color 140ms ease-out,border-color 140ms ease-out,transform 120ms ease-out}
 html .hero .playground-question:hover{transform:none}
-html .hero .playground-question>b{color:var(--mut);transition:color 140ms ease-out,transform 140ms ease-out!important}
+html .hero .playground-question>b{color:var(--mut);transition:color 140ms ease-out,transform 140ms ease-out}
 html .hero .playground-question:hover>b{color:var(--brand);transform:translate(2px,-2px)}
 html .hero .playground-question:active:not(:disabled){transform:scale(.98)}
-html[data-motion=none] .hero .playground-question,html[data-motion=none] .hero .playground-question>b{transition:none!important}
+html[data-motion=none] .hero .playground-question,html[data-motion=none] .hero .playground-question>b{transition:none}
 html[data-motion=none] .hero .playground-question:active:not(:disabled),html[data-motion=none] .hero .playground-question:hover>b{transform:none}
-@media(prefers-reduced-motion:reduce){html .hero .playground-question,html .hero .playground-question>b{transition:none!important}html .hero .playground-question:active:not(:disabled),html .hero .playground-question:hover>b{transform:none}}
+@media(prefers-reduced-motion:reduce){html .hero .playground-question,html .hero .playground-question>b{transition:none}html .hero .playground-question:active:not(:disabled),html .hero .playground-question:hover>b{transform:none}}
 
 /* A received estimate change gets one short graph fade, never fake counting. */
-.memory-graph.local-estimate-changed{animation:m-in 160ms ease-out both!important}
-html[data-motion=none] .memory-graph.local-estimate-changed{animation:none!important}
-@media(prefers-reduced-motion:reduce){.memory-graph.local-estimate-changed{animation:none!important}}
+.memory-graph.local-estimate-changed{animation:m-in 160ms ease-out both}
+html[data-motion=none] .memory-graph.local-estimate-changed{animation:none}
+@media(prefers-reduced-motion:reduce){.memory-graph.local-estimate-changed{animation:none}}
 /* Connection availability changes the existing badge, not the preview card. */
-html .pvm-badge{transition:background-color 160ms ease-out,color 160ms ease-out!important}
-html[data-motion=none] .pvm-badge{transition:none!important}
-@media(prefers-reduced-motion:reduce){html .pvm-badge{transition:none!important}}
+html .pvm-badge{transition:background-color 160ms ease-out,color 160ms ease-out}
+html[data-motion=none] .pvm-badge{transition:none}
+@media(prefers-reduced-motion:reduce){html .pvm-badge{transition:none}}
 
 /* Connector disclosures use the same leading cue, not a second trailing arrow. */
-html body.settings-tabs details.helper>summary::after{content:none!important}
-html body.settings-tabs details.helper>summary{display:grid!important;grid-template-columns:14px minmax(0,1fr)!important;gap:6px 8px!important}
+html body.settings-tabs details.helper>summary::after{content:none}
+html body.settings-tabs details.helper>summary{display:grid;grid-template-columns:14px minmax(0,1fr);gap:6px 8px}
 html body.settings-tabs details.helper>summary::before{grid-column:1;grid-row:1;align-self:center}
 html body.settings-tabs details.helper>summary>b{grid-column:2;grid-row:1}
 html body.settings-tabs details.helper>summary>small{grid-column:2;grid-row:2}
 /* Chat inspection disclosures use the same leading cue as Settings. */
 html body details.more>summary,html body details.similar-history>summary{list-style:none}
 html body details.more>summary::-webkit-details-marker,html body details.similar-history>summary::-webkit-details-marker{display:none}
-html body details.more>summary::after{content:none!important}
+html body details.more>summary::after{content:none}
 html body details.more>summary::before,html body details.similar-history>summary::before{
  content:'';display:inline-block;width:6px;height:6px;margin-right:8px;
  border-top:0;border-left:0;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;
@@ -382,11 +382,11 @@ html body details.more>summary::before,html body details.similar-history>summary
 }
 html body details.more[open]>summary::before,html body details.similar-history[open]>summary::before{transform:rotate(45deg)}
 html body details.more[open]>*:not(summary),html body details.similar-history[open]>*:not(summary){animation:m-in 160ms ease-out both;transform:none}
-html body details.more::details-content,html body details.similar-history::details-content{block-size:auto!important;overflow:visible!important;transition:none!important}
-html body details.more:not([open])::details-content,html body details.similar-history:not([open])::details-content{content-visibility:hidden!important}
+html body details.more::details-content,html body details.similar-history::details-content{block-size:auto;overflow:visible;transition:none}
+html body details.more:not([open])::details-content,html body details.similar-history:not([open])::details-content{content-visibility:hidden}
 /* Override older section-specific glyph geometry, not only its content. */
-html body.settings-tabs details>summary::before{width:6px!important;height:6px!important;flex:none!important;transform:rotate(-45deg)!important}
-html body.settings-tabs details[open]>summary::before{transform:rotate(45deg)!important}
+html body.settings-tabs details>summary::before{width:6px;height:6px;flex:none;transform:rotate(-45deg)}
+html body.settings-tabs details[open]>summary::before{transform:rotate(45deg)}
 
 /* An empty saved-draft library is one quiet state, not a card cascade. */
 .builder-library-empty{animation:m-in 140ms ease-out both;transform:none}
@@ -394,29 +394,29 @@ html[data-motion=none] .builder-library-empty{animation:none}
 @media(prefers-reduced-motion:reduce){.builder-library-empty{animation:none}}
 /* A mode change reveals advanced controls as one group, never per field. */
 @keyframes cc-settings-mode-in{from{opacity:.7;transform:translateY(2px)}to{opacity:1;transform:none}}
-html body.settings-tabs.mode-swap .settings-active-panel{animation-name:cc-settings-mode-in!important}
-html[data-motion=none] body.settings-tabs.mode-swap .settings-active-panel{animation:none!important}
-@media(prefers-reduced-motion:reduce){html body.settings-tabs.mode-swap .settings-active-panel{animation:none!important}}
-html body.settings-tabs.mode-swap .settings-active-panel :is(input,textarea,select,label,.field){animation:none!important}
+html body.settings-tabs.mode-swap .settings-active-panel{animation-name:cc-settings-mode-in}
+html[data-motion=none] body.settings-tabs.mode-swap .settings-active-panel{animation:none}
+@media(prefers-reduced-motion:reduce){html body.settings-tabs.mode-swap .settings-active-panel{animation:none}}
+html body.settings-tabs.mode-swap .settings-active-panel :is(input,textarea,select,label,.field){animation:none}
 
 /* Empty action results appear without moving headings or hiding controls. */
 .action-empty,.scope-empty{animation:m-in 140ms ease-out both;transform:none}
-html[data-motion=none] .action-empty,html[data-motion=calm] .action-empty,html[data-motion=none] .scope-empty,html[data-motion=calm] .scope-empty{animation:none!important}
-@media(prefers-reduced-motion:reduce){.action-empty,.scope-empty{animation:none!important}}
+html[data-motion=none] .action-empty,html[data-motion=calm] .action-empty,html[data-motion=none] .scope-empty,html[data-motion=calm] .scope-empty{animation:none}
+@media(prefers-reduced-motion:reduce){.action-empty,.scope-empty{animation:none}}
 #dirty:not(.dirty)::before{animation:none}
 /* A completed automatic save gets the same short opacity confirmation as Save. */
-.msg.save-confirmed{animation:saved-check-in 160ms ease-out!important}
-html[data-motion=none] .msg.save-confirmed{animation:none!important}
-@media(prefers-reduced-motion:reduce){.msg.save-confirmed{animation:none!important}}
-html[data-motion=none] .msg.err{animation:none!important}
+.msg.save-confirmed{animation:saved-check-in 160ms ease-out}
+html[data-motion=none] .msg.save-confirmed{animation:none}
+@media(prefers-reduced-motion:reduce){.msg.save-confirmed{animation:none}}
+html[data-motion=none] .msg.err{animation:none}
 /* Important safety rules in a layer outrank component-level important effects. */
 @layer cc-motion-safety {
- html[data-motion=none],html[data-motion=none] *,html[data-motion=none] *::before,html[data-motion=none] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
- @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+ html[data-motion=none],html[data-motion=none] *,html[data-motion=none] *::before,html[data-motion=none] *::after{animation:none;transition:none;scroll-behavior:auto}
+ @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none;transition:none;scroll-behavior:auto}}
 }
 /* Suggested questions arrive once with a short reading-order fade, never a scroll cascade. */
 @media(prefers-reduced-motion:no-preference){
-html:not([data-motion=none]) .hero>div:has(>.playground-questions){animation:none!important}
+html:not([data-motion=none]) .hero>div:has(>.playground-questions){animation:none}
 html:not([data-motion=none]) .playground-questions>.playground-question{animation:m-in 140ms ease-out both;animation-delay:calc(min(var(--question-order,0),7)*28ms)}
 html[data-motion=subtle] .playground-questions>.playground-question{animation-duration:120ms;animation-delay:0s}
 }
@@ -428,12 +428,12 @@ html:not([data-sidebar=hidden]) #menu[data-docked=true][aria-expanded=false]>svg
 html[data-sidebar=right] #menu[data-docked=true][aria-expanded=true]>svg{transform:rotate(180deg)}
 html[data-sidebar=right] #menu[data-docked=true][aria-expanded=false]>svg{transform:rotate(0deg)}
 }
-@media(prefers-reduced-motion:reduce){#menu[data-docked=true]>svg{transition:none!important}}
-html[data-motion=none] #menu[data-docked=true]>svg{transition:none!important}
+@media(prefers-reduced-motion:reduce){#menu[data-docked=true]>svg{transition:none}}
+html[data-motion=none] #menu[data-docked=true]>svg{transition:none}
 /* Secondary sidebar copy leaves before the dock closes and returns once there is room to read it. */
 @media(min-width:861px) and (prefers-reduced-motion:no-preference){
-html:not([data-sidebar=hidden]):not([data-motion=none]) .side{transition:visibility 0s 0s!important;overflow:hidden}
-html:not([data-sidebar=hidden]):not([data-motion=none]) .app.side-collapsed .side{transition:visibility 0s 120ms!important}
+html:not([data-sidebar=hidden]):not([data-motion=none]) .side{transition:visibility 0s 0s;overflow:hidden}
+html:not([data-sidebar=hidden]):not([data-motion=none]) .app.side-collapsed .side{transition:visibility 0s 120ms}
 html:not([data-sidebar=hidden]):not([data-motion=none]) .side :is(.note,.tm){opacity:1;transition:opacity 120ms ease-out 180ms}
 html:not([data-sidebar=hidden]):not([data-motion=none]) .app.side-collapsed .side :is(.note,.tm){opacity:0;transition:opacity 100ms ease-in 0ms}
 html[data-motion=subtle]:not([data-sidebar=hidden]) .side :is(.note,.tm){transition-delay:60ms}
@@ -442,28 +442,28 @@ html[data-motion=subtle]:not([data-sidebar=hidden]) .app.side-collapsed .side :i
 
 /* Local workspace lists use one quiet empty message. */
 .workspace-empty{animation:m-in 140ms ease-out both;transform:none}
-html[data-motion=none] .workspace-empty,html[data-motion=calm] .workspace-empty{animation:none!important}
-@media(prefers-reduced-motion:reduce){.workspace-empty{animation:none!important}}
+html[data-motion=none] .workspace-empty,html[data-motion=calm] .workspace-empty{animation:none}
+@media(prefers-reduced-motion:reduce){.workspace-empty{animation:none}}
 /* Answer support content arrives as readable groups, not a cascade of controls. */
 .fresh :is(.srcs,.nf-tips,.meta.fu){animation:m-in 160ms ease-out both;transform:none}
-.fresh :is(.srcs button.s,.nf-tips>*,.meta.fu .chip){animation:none!important;animation-delay:0s!important}
+.fresh :is(.srcs button.s,.nf-tips>*,.meta.fu .chip){animation:none;animation-delay:0s}
 html[data-motion=subtle] .fresh :is(.srcs,.nf-tips,.meta.fu){animation-duration:120ms}
-html[data-motion=none] .fresh :is(.srcs,.nf-tips,.meta.fu),html[data-motion=calm] .fresh :is(.srcs,.nf-tips,.meta.fu){animation:none!important}
-@media(prefers-reduced-motion:reduce){.fresh :is(.srcs,.nf-tips,.meta.fu){animation:none!important}}
+html[data-motion=none] .fresh :is(.srcs,.nf-tips,.meta.fu),html[data-motion=calm] .fresh :is(.srcs,.nf-tips,.meta.fu){animation:none}
+@media(prefers-reduced-motion:reduce){.fresh :is(.srcs,.nf-tips,.meta.fu){animation:none}}
 .meta.fu{animation:m-in 160ms ease-out both;transform:none}
-.meta.fu .chip{animation:none!important;animation-delay:0s!important}
+.meta.fu .chip{animation:none;animation-delay:0s}
 html[data-motion=subtle] .meta.fu{animation-duration:120ms}
-html[data-motion=none] .meta.fu,html[data-motion=calm] .meta.fu{animation:none!important}
-@media(prefers-reduced-motion:reduce){.meta.fu{animation:none!important}}
+html[data-motion=none] .meta.fu,html[data-motion=calm] .meta.fu{animation:none}
+@media(prefers-reduced-motion:reduce){.meta.fu{animation:none}}
 
 .local-empty{animation:m-in 140ms ease-out both;transform:none}
-html[data-motion=none] .local-empty,html[data-motion=calm] .local-empty{animation:none!important}
-@media(prefers-reduced-motion:reduce){.local-empty{animation:none!important}}
+html[data-motion=none] .local-empty,html[data-motion=calm] .local-empty{animation:none}
+@media(prefers-reduced-motion:reduce){.local-empty{animation:none}}
 
 /* No-evidence feedback arrives once, without moving its heading or illustration. */
 .fresh.row:has(.bubble.none){animation:m-in 140ms ease-out both;transform:none}
-html[data-motion=none] .fresh.row:has(.bubble.none),html[data-motion=calm] .fresh.row:has(.bubble.none){animation:none!important}
-@media(prefers-reduced-motion:reduce){.fresh.row:has(.bubble.none){animation:none!important}}
+html[data-motion=none] .fresh.row:has(.bubble.none),html[data-motion=calm] .fresh.row:has(.bubble.none){animation:none}
+@media(prefers-reduced-motion:reduce){.fresh.row:has(.bubble.none){animation:none}}
 /* Touch actions stay visible. Duplicate-chat times need their own space. */
 @media(hover:none){
  .side .list .item{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:4px;row-gap:2px;padding-top:8px;padding-bottom:8px}
@@ -475,7 +475,7 @@ html[data-motion=none] .fresh.row:has(.bubble.none),html[data-motion=calm] .fres
  .side .list .item.on:has(.tm) .tm{visibility:hidden}
 }
 /* No-motion also disables press displacement, not only its transition. */
-html[data-motion=none] button:active,html[data-motion=calm] button:active,html[data-motion=none] a.go:active,html[data-motion=calm] a.go:active{transform:none!important}
+html[data-motion=none] button:active,html[data-motion=calm] button:active,html[data-motion=none] a.go:active,html[data-motion=calm] a.go:active{transform:none}
 /* Entrance: first paint of the app frame */
 .toolbar{animation:m-in .3s var(--ease) both}
 .toolbar .tb-brand{animation:m-up .28s var(--ease) both}
@@ -541,7 +541,7 @@ html .side .list .item,html .side .list .item.on,html .side .list .item:focus-wi
 html .side .list .item .t,html .side .list .item.on .t,html .side .list .item:hover .t,html .side .list .item:focus-within .t{display:block;grid-column:1/-1;grid-row:1;width:100%;max-width:100%;min-width:0;height:20px;max-height:20px;line-height:20px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0;box-sizing:border-box}
 html .side .list .item:has(.pinned) .t{padding-right:24px;max-width:100%}
 html .side .list .item .acts,html .side .list .item.on .acts,html .side .list .item:has(.tm) .acts,html .side .list .item:hover .acts,html .side .list .item:focus-within .acts{display:flex;position:static;translate:none;grid-column:2;grid-row:2;align-self:center;justify-self:end;gap:0;opacity:1;visibility:visible;pointer-events:auto}
-html .side .list .item .acts button{display:inline-flex;min-width:36px!important;min-height:36px!important;width:36px;height:36px;padding:0;position:relative}
+html .side .list .item .acts button{display:inline-flex;min-width:36px;min-height:36px;width:36px;height:36px;padding:0;position:relative}
 /* The row is 36px tall on desktop, so the icon keeps its size and the touch target grows to 44px around it
    without covering the row's centre, which is what the old three-button row did. */
 html .side .list .item .acts button::after{content:'';position:absolute;inset:-4px;border-radius:10px}
@@ -549,7 +549,7 @@ html .side .list .item .tm,html .side .list .item.on .tm,html .side .list .item:
 html .side .list .item .pinned,html .side .list .item:has(.tm) .pinned,html .side .list .item:hover .pinned,html .side .list .item:focus-within .pinned{display:block;position:absolute;right:10px;top:9px;translate:none;visibility:visible}
 html .side .list .item:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
 .history-skeleton-row{height:76px}
-@media(pointer:coarse){html .side .list .item{height:84px;min-height:84px;grid-template-rows:20px 44px}html .side .list .item .acts button{min-width:44px!important;min-height:44px!important;width:44px;height:44px}}
+@media(pointer:coarse){html .side .list .item{height:84px;min-height:84px;grid-template-rows:20px 44px}html .side .list .item .acts button{min-width:44px;min-height:44px;width:44px;height:44px}}
 
 /* B6: the row shows two lines of its title before truncating, keeps its menu button
    visible at low contrast (full contrast on hover or focus), and holds one fixed height
