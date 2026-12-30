@@ -716,12 +716,14 @@ def make_handler(cfg, engine):
                                 if path.is_symlink() or (path.read_text() if path.exists() else None)!=expected:raise ValueError('Saved setup changed. Review and save again before using it')
                             from .portable import bundle
                             clean['_dir']=cfg.get('_dir',os.getcwd())
-                            local=not nerdloadmod._hosted()
                             options=dict(theme_value=clean.get('appearance'),prompt_value=clean.get('pipeline_prompts'),
-                                         include_docs=local,review_history=({'REVIEW-HISTORY.txt':launch['review_note'].encode('utf-8')} if launch.get('review_note') else None))
-                            payload,_=bundle(clean,include_keys=local,**options)
+                                         review_history=({'REVIEW-HISTORY.txt':launch['review_note'].encode('utf-8')} if launch.get('review_note') else None))
+                            payload,_=bundle(clean,include_keys=not nerdloadmod._hosted(),include_docs=not nerdloadmod._hosted(),**options)
                             reviewed=loader.review('built-app.zip',base64.b64encode(payload).decode())
-                            draft=bundle(clean,include_keys=False,**options)[0] if reviewed['imported_key_count'] else payload
+                            draft=payload
+                            if reviewed['imported_key_count']:
+                                if nerdloadmod._hosted():raise ValueError('Hosted workspace drafts cannot contain keys')
+                                draft,_=bundle(clean,include_keys=False,**options)
                             launched=loader.load(reviewed['token'],owner=o,launch_draft=draft)
                             launched['setup_url']=launched['url'].rstrip('/')+'/settings.html?setup=1#sec-model'
                             launched['setup_required']=True

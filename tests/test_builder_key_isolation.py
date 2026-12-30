@@ -15,13 +15,16 @@ class KeyIsolation(test_appbuilder_http.BuilderHTTP):
   real_review=loader.review
   def review(name,data):
    r=real_review(name,data);captured['imported_keys']=loader.pending[r['token']][3];return r
-  with patch('chatify.workspace_default.choose'),patch('chatify.nerdload._hosted',return_value=hosted),patch.object(keybundle,'export_keys',return_value={'openai':'fixture-only-not-real'}) as exported,patch.object(loader,'review',side_effect=review),patch.object(loader,'load',return_value={'url':'http://127.0.0.1:9999','workspace':str(Path(self.tmp.name)/'nerd-fixture'),'title':'Key fixture'}):
+  with patch('chatify.workspace_default.choose'),patch('chatify.nerdload._hosted',return_value=hosted),patch.object(keybundle,'export_keys',return_value={'openai':'fixture-only-not-real'}) as exported,patch.object(loader,'review',side_effect=review),patch.object(loader,'load',return_value={'url':'http://127.0.0.1:9999','workspace':str(Path(self.tmp.name)/'nerd-fixture'),'title':'Key fixture'}) as load:
    plan=self.call(self.clients[0],'/api/settings/build/review',{'yaml':'app: {title: Key fixture}\nauth: {mode: none}','sections':['app','auth']})
    saved=self.call(self.clients[0],'/api/settings/build/save',{'ticket':plan['ticket'],'confirmed':True})
    result=self.call(self.clients[0],'/api/settings/build/launch',{'ticket':saved['launch_ticket']})
   if hosted:exported.assert_not_called();self.assertEqual(captured['imported_keys'],{})
   else:exported.assert_called_once();self.assertEqual(captured['imported_keys'],{'openai':'fixture-only-not-real'})
   self.assertNotIn('fixture-only-not-real',json.dumps(result))
+  import base64
+  draft=load.call_args.kwargs['launch_draft']
+  self.assertEqual(real_review('restart.zip',base64.b64encode(draft).decode())['imported_key_count'],0)
  def test_restore_uses_same_hosted_key_gate(self):
   import ast
   tree=ast.parse((Path(__file__).parents[1]/'chatify/server.py').read_text())
