@@ -457,7 +457,7 @@ function turnView(t, prev) {
   const variant = prev && prev.question === t.question && (t.style === "quick" || t.style === "deep");
   if (variant) nodes.push(el("div", { class: "row variant" }, el("div", { class: "variant-label", text: t.style === "quick" ? "Shorter answer" : "Deeper answer" })));
   else nodes.push(el("div", { class: "row u" }, avatar("you"), el("div", { class: "bubble ub", text: t.question })));
-  const failedStatus = ["unreachable", "invalid_answer", "cut", "no_key"].includes(t.model_status);
+  const failedStatus = ["unreachable", "invalid_answer", "cut", "no_key", "failed"].includes(t.model_status);
   // A failure block says what happened in one line and offers one action. The answer body
   // in that case is a generic restatement of the heading, so it is dropped rather than
   // shown twice; a withheld or refused answer keeps its own words.
@@ -486,13 +486,17 @@ function turnView(t, prev) {
   // Context are local and stay.
   const savedTurn = !S.temp && !!t.id;
   const canCopy = usable || (!!t.evidence.length && t.model_status === "output_limit");
-  const retryTurn = async () => {
+  const prepareRetry = () => {
     if (S.busy) return toast("Wait for the current answer or stop it first");
     const draft = $("#q").value.trim();
     if (draft && draft !== t.question) return toast("Your new draft is still here. Send or clear it before retrying the earlier question.");
     if (t.scope) { S.scope = t.scope; scopeChip(); }
     if (t.style && [...$("#style").options].some((o) => o.value === t.style)) $("#style").value = t.style;
-    $("#q").value = t.question; autosize(); rdy(); await send();
+    $("#q").value = t.question; autosize(); rdy();
+    return true;
+  };
+  const retryTurn = async () => {
+    if (prepareRetry() === true) await send();
   };
   // The caveat belongs under the answer, not in front of it. A compact summary line keeps it
   // discoverable; the full sentence stays in the DOM for screen readers and in every export.
@@ -525,7 +529,11 @@ function turnView(t, prev) {
   }
   if (!t.evidence.length || failedStatus) {
     const ill = document.createElementNS("http://www.w3.org/2000/svg", "svg"); ill.setAttribute("viewBox", "0 0 96 96"); ill.setAttribute("class", "nf-ill"); ill.setAttribute("aria-hidden", "true");
-    ill.innerHTML = '<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M26 14h30l14 14v50H26z"/><path d="M56 14v15h14"/><path d="M36 42h24M36 52h18" opacity=".5"/><circle cx="58" cy="62" r="13" class="nf-lens"/><path d="m67 71 12 12"/></g>';
+    const symbol = t.response_kind === "question_refused" ? '<path d="M30 61H18V22H78V61H51L30 77Z M36 42H60"/>'
+      : t.model_status === "invalid_answer" ? '<path d="M48 14L75 24V45Q75 68 48 82Q21 68 21 45V24Z M48 33V50 M48 60V61"/>'
+      : failedStatus ? '<circle cx="48" cy="48" r="31"/><path d="M41 36V60 M55 36V60"/>'
+      : null;
+    ill.innerHTML = symbol ? '<g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">' + symbol + '</g>' : '<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M26 14h30l14 14v50H26z"/><path d="M56 14v15h14"/><path d="M36 42h24M36 52h18" opacity=".5"/><circle cx="58" cy="62" r="13" class="nf-lens"/><path d="m67 71 12 12"/></g>';
     bub.prepend(el("div", { class: "nf-h", text: t.response_kind === "question_refused" ? "Question not answered" : t.model_status === "invalid_answer" ? "Answer withheld" : t.model_status === "abstained" ? "Not covered by these sources" : t.model_status === "no_key" ? "No API key for this model" : failedStatus ? "Answer didn't finish" : "No evidence found" }));
     if (!t.evidence.length) bub.prepend(ill);
     const tip = (txt, fn, cls) => el("button", { class: "tip" + (cls ? " " + cls : ""), onclick: fn }, el("span", { text: txt }), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" }));
@@ -534,11 +542,15 @@ function turnView(t, prev) {
     // cannot make, and the useful action ends up third.
     const cause = (text) => bub.append(el("p", { class: "nf-cause", text }));
     const only = (node) => bub.append(el("div", { class: "nf-tips" }, node));
-    if (t.model_status === "no_key") {
+    if (t.response_kind === "question_refused") {
+      only(tip("Rephrase this question", () => {
+        if (prepareRetry() === true) $("#q").focus();
+      }));
+    } else if (t.model_status === "no_key") {
       cause("No API key is saved for this model, so the question was not sent to it.");
       bub.append(el("div", { class: "nf-tips" },
         el("a", { class: "tip", href: (window.CC_APP_BASE || "") + "/settings.html#sec-model" }, el("span", { text: "Add a key in Configuration" }), el("span", { class: "go", "aria-hidden": "true", text: "\u203a" })),
-        tip("Search the sources only", async () => { S.previewOnce = true; await retryTurn(); })));
+        tip("Search the sources only", async () => { if (prepareRetry() === true) { S.previewOnce = true; await send(); } })));
     } else if (t.withheld) {
       // What happened, then why. The reason itself comes from the record the server sent,
       // so the line under the heading can never describe a cause that did not happen.
@@ -546,7 +558,9 @@ function turnView(t, prev) {
         ? "The answer was withheld because the check could not run: the model was unavailable."
         : "The answer was withheld because it did not pass the source check.");
       bub.append(withheldNote(t.withheld));
-      only(tip("Retry this question", retryTurn, "retry-tip"));
+      only(tip("Choose a narrower scope to retry", () => {
+        if (prepareRetry() === true) scopeDialog();
+      }));
     } else if (failedStatus) {
       // One sentence per failure, and none of them claims a cause that did not happen.
       cause(t.model_status === "unreachable"
@@ -557,7 +571,10 @@ function turnView(t, prev) {
             ? "The model's answer did not pass the source check, so it was not shown."
             : "The model stopped before the answer finished, so nothing from it was kept.");
       only(tip("Retry this question", retryTurn, "retry-tip"));
-    } else if (t.response_kind !== "question_refused") {
+      if (["unreachable","failed"].includes(t.model_status) && !S.cfg.configuration_readonly) {
+        bub.append(el("a", { class: "src-note", href: (window.CC_APP_BASE || "") + "/settings.html#sec-model", text: "Check model and key" }));
+      }
+    } else {
       // The answer text already says no evidence was found; this line says where we looked,
       // so the reader can see the scope the question missed instead of reading the same
       // sentence twice.
@@ -1383,7 +1400,7 @@ function contextDialog(t) {
   // says what happened instead of reporting how long an answer took.
   const sourcesUsed = (n) => n + " source" + (n === 1 ? "" : "s") + " used";
   const took = t.seconds === undefined ? "" : (t.seconds < 1 ? "under 1s" : t.seconds + "s");
-  const failed = ["unreachable", "invalid_answer", "cut", "no_key"].includes(t.model_status);
+  const failed = ["unreachable", "invalid_answer", "cut", "no_key", "failed"].includes(t.model_status);
   const n = (t.evidence || []).length;
   let outcome;
   if (t.response_kind === "question_refused") outcome = "The question was not answered.";

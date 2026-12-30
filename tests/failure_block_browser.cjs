@@ -5,6 +5,7 @@ const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=requ
 (async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});try{
   const shapes=[
     {name:'no evidence',turn:{id:'fb-1',chat:'fixture',question:'What is the capital of France?',answer:'I could not find evidence for that in the configured sources.',evidence:[],ledger:[],followups:[],model_status:'ok',response_kind:'answer',answer_verified:false}},
+    {name:'withheld',turn:{id:'fb-3',chat:'fixture',question:'What is the capital of France?',answer:'',evidence:[],ledger:[],followups:[],model_status:'invalid_answer',withheld:{reason:'recheck_rejected',claim:'Lyon is the capital.'}}},
     {name:'model stopped',turn:{id:'fb-2',chat:'fixture',question:'What is the capital of France?',answer:'',evidence:[],ledger:[],followups:[],model_status:'failed',response_kind:'error',answer_verified:false}},
   ];
   for(const size of [{width:1024,height:664},{width:1280,height:900}]){
@@ -36,6 +37,16 @@ const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=requ
       const t=got.tips[0];
       assert.ok(t.rect.height>=44,shape.name+': the action keeps a 44px target, got '+t.rect.height);
       assert.ok(t.rect.top>=0&&t.rect.bottom<=size.height,'the action is inside the viewport');
+      await p.screenshot({path:process.env.CHATIFY_TEST_OUTPUT+'/'+shape.turn.id+'-'+size.width+'.png'});
+      if(shape.name==='withheld'){
+        await p.locator('.nf-tips button').click();
+        await p.locator('.scope-dialog').waitFor();
+        assert.equal(await p.locator('#q').inputValue(),shape.turn.question);
+      }
+      if(shape.name==='model stopped'){
+        assert.equal(await p.locator('.nf-h').innerText(),"Answer didn't finish");
+        assert.equal(await p.getByText('Check model and key').getAttribute('href'),'/settings.html#sec-model');
+      }
       await p.close();
     }
   }
