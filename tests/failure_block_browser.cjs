@@ -45,7 +45,12 @@ const{chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),assert=requ
       }
       if(shape.name==='model stopped'){
         assert.equal(await p.locator('.nf-h').innerText(),"Answer didn't finish");
-        assert.equal(await p.getByText('Check model and key').getAttribute('href'),'/settings.html#sec-model');
+        const settings=p.getByText('Check model and key');
+        assert.equal(await settings.getAttribute('href'),'/settings.html#sec-model');
+        await p.locator('#q').fill('An unsent follow-up');
+        const [tab]=await Promise.all([p.waitForEvent('popup'),settings.click()]);
+        assert.equal(await p.locator('#q').inputValue(),'An unsent follow-up');
+        await tab.close();
       }
       await p.close();
     }

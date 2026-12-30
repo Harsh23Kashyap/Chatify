@@ -572,7 +572,7 @@ function turnView(t, prev) {
             : "The model stopped before the answer finished, so nothing from it was kept.");
       only(tip("Retry this question", retryTurn, "retry-tip"));
       if (["unreachable","failed"].includes(t.model_status) && !S.cfg.configuration_readonly) {
-        bub.append(el("a", { class: "src-note", href: (window.CC_APP_BASE || "") + "/settings.html#sec-model", text: "Check model and key" }));
+        bub.append(el("a", { class: "src-note", href: (window.CC_APP_BASE || "") + "/settings.html#sec-model", target: "_blank", rel: "noopener", text: "Check model and key", "aria-label": "Check model and key (opens in a new tab)" }));
       }
     } else {
       // The answer text already says no evidence was found; this line says where we looked,
