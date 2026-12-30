@@ -12,14 +12,6 @@ async function postJson(path, body) { const r = await fetch(path, { method: "POS
 
 const SECTIONS_ALL = ['schema_version','actions','budget','app','provider','sources','retrieval','prompt','memory','citations','auth','storage','server','appearance','pipeline_prompts','helper_drafts','api_suggestions'];
 
-const ICONS = {
-  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>',
-  flask: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 19a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 9V3"/><path d="M7.5 15h9"/></svg>',
-  graph: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="8" r="2.5"/><circle cx="9" cy="18" r="2.5"/><circle cx="18.5" cy="17.5" r="2.5"/><path d="M8.2 7.2l7.3.6M7.2 8.4l1.2 7M10.9 16.5l5-6.9M11.4 18h4.6"/></svg>',
-  globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg>',
-  folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></svg>',
-  plug: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7zM12 16v5"/></svg>'
-};
 
 const CONNECTORS = [
   { id: "pubmed", name: "PubMed", icon: "book", what: "Biomedical research articles and abstracts from the U.S. National Library of Medicine.", why: "Strong fit for health, medicine and life-science questions that need citable studies.", kw: ["medic", "health", "clinic", "biomed", "cancer", "disease", "drug", "therap", "patient", "diet", "nutrition", "immun", "vaccine", "genom", "diabetes", "covid", "surgery", "neuroscience"], names: ["pubmed"] },
@@ -116,7 +108,7 @@ function paintSources() {
   state.selected.forEach((id, idx) => {
     const c = connById(id); if (!c) return;
     const card = el("article", "build-card"); card.setAttribute("role", "listitem"); card.style.animationDelay = (idx * 0.06) + "s";
-    const icon = el("span", "build-card-icon"); icon.innerHTML = ICONS[c.icon] || ICONS.globe;
+    const icon = el("span", "build-card-icon"); icon.append(CCIcons.node(c.icon === "plug" ? "connect" : CCIcons.names.includes(c.icon) ? c.icon : "globe"));
     const body = el("div", "build-card-body");
     const head = el("div", "build-card-head");
     head.append(el("b", null, c.name));

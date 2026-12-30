@@ -16,7 +16,7 @@ if __name__=="__main__": unittest.main()
 class BriefB11C6(unittest.TestCase):
  def test_shared_gate_shell(self):
   s=(ROOT/"chatify/web/shared-settings.html").read_text()
-  self.assertIn('/designsystem.css',s);self.assertIn('header class="site"',s);self.assertNotIn('#b34329',s)
+  self.assertIn('/page-shared-settings.css',s);self.assertIn('@import "designsystem.css"',(ROOT/"chatify/web/ui.css").read_text());self.assertIn('header class="site"',s);self.assertNotIn('#b34329',s)
  def test_pdf_caveat_footer_and_links(self):
   s=(ROOT/"chatify/exports.py").read_text()
   self.assertIn("answer_note(turn))",s);self.assertIn("kind=='url'",s);self.assertIn("'url':('',9,14",s);self.assertNotIn("'url':('','9'",s)

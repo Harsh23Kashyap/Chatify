@@ -143,31 +143,7 @@ function excerptVariants(w) {
   if (w.length > 4 && w.endsWith("es")) out.add(w.slice(0, -2));
   return out;
 }
-const ICON = {
-  clip: "M21 11.5l-8.6 8.6a5 5 0 01-7-7l9-9a3.3 3.3 0 014.7 4.7l-9 9a1.7 1.7 0 01-2.4-2.4l8.3-8.3",
-  pin: "M12 17v5M9 3h6l-1 7 3 3v2H7v-2l3-3z",
-  search: "M20 20l-5-5M17 10a7 7 0 11-14 0 7 7 0 0114 0",
-  reading: "M4 20l6-16 6 16M6 15h8M18 10h4M20 10v10",
-  connect: "M9 7V3M15 7V3M6 7h12v4a6 6 0 01-12 0V7zM12 17v4",
-  trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
-  edit: "M4 20h4L19 9l-4-4L4 16z",
-  down: "M12 4v12M6 12l6 6 6-6",
-  tray: "M12 3v11M7 10l5 5 5-5M5 20h14",
-  topic: "M12 5v14M5 12h14",
-  send: "M12 19V5M5 12l7-7 7 7",
-  stop: "M7 7h10v10H7z",
-  mic: "M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3zM6 11a6 6 0 0012 0M12 17v4",
-  temp: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2",
-  user: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0",
-  up: "M12 20V8M6 12l6-6 6 6",
-  menu: "M4 7h16M4 12h16M4 17h16",
-  chats: "M4 6h16v10H9l-5 4V6z",
-  collapse: "M15 5l-7 7 7 7",
-  close: "M6 6l12 12M18 6L6 18",
-  more: "M6 12h.01M12 12h.01M18 12h.01",
-  bot: "M5 8h14v9a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM12 8V4M8 4h8M9 13h.01M15 13h.01",
-};
-const svg = (n) => { const e = document.createElementNS("http://www.w3.org/2000/svg", "svg"); e.setAttribute("viewBox", "0 0 24 24"); e.setAttribute("width", "18"); e.setAttribute("height", "18"); e.setAttribute("fill", "none"); e.setAttribute("stroke", "currentColor"); e.setAttribute("stroke-width", "2"); e.setAttribute("stroke-linecap", "round"); e.setAttribute("stroke-linejoin", "round"); const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", ICON[n]); e.append(p); return e; };
+const svg = CCIcons.node;
 const S = { view: "chat", scope: null, suggestions: null, cfg: null, chat: null, topic: null, newTopic: false, tab: "chats", sources: new Set(), turns: [], ratings: {}, temp: false, useProfile: localStorage.getItem("cc_profile_on") === "1", busy: false, token: localStorage.getItem("cc_token") || "" };
 
 const TV = (k) => ((window.CCTheme && window.CCTheme.value) || {})[k] || "";
@@ -233,10 +209,16 @@ function markChatGone(chatId) {
   loadList();
   return true;
 }
-function toast(msg, actionLabel, action) {
+function toast(msg, actionLabel, action, state = "info") {
   document.querySelectorAll(".toast").forEach(x=>x.dismissNotice ? x.dismissNotice() : x.remove());
   const message=el("span",{class:"toast-message",text:msg});
   const t=el("div",{class:"toast",role:"status","aria-live":"polite"},message);let timer,observer;
+  t.dataset.state = state;
+  if (state === "error") {
+    const icon = svg("error");
+    icon.classList.add("toast-state-icon");
+    t.prepend(icon);
+  }
   const close=()=>{clearTimeout(timer);observer?.disconnect();window.removeEventListener("resize",place);t.remove()};t.dismissNotice=close;
   const place=()=>{t.style.bottom=(innerHeight-($(".composer")?.getBoundingClientRect().top||innerHeight-110)+16)+"px";centerToast(t)};
   if(action){const button=el("button",{type:"button",class:"toast-action",text:actionLabel,onclick:async()=>{if(button.disabled)return;button.disabled=true;try{await action();close()}catch(e){message.textContent=e.message||"Could not complete that action. Try again.";button.disabled=false}}});t.append(button)}
@@ -357,7 +339,7 @@ function chatTitleFrom(q, limit = 60) {
   return cut.length >= 20 ? cut : q.slice(0, limit).trim();
 }
 function sendIcon(name, label) {
-  const send = $("#send"); send.replaceChildren(name === "send" && TV("emoji_send") ? CCEmoji.node(TV("emoji_send"),TV("emoji_send_animated"),"",["calm","none"].includes(TV("motion"))) : svg(name)); send.setAttribute("aria-label", label); rdy();
+  const send = $("#send"); send.replaceChildren(svg(name)); send.setAttribute("aria-label", label); rdy();
   // The press feedback belongs to the glyph, not to the button. Animating the
   // button's own transform shrank its box to 41.8px inside a 44px slot and moved
   // it 1.1px for 150ms after every send, so the button under the pointer was not
@@ -764,7 +746,7 @@ async function branchQuestion(t) {
     const notice = el("div", {class:"branch-notice"}, "New branch. Original unchanged. ", el("button", {class:"chip", onclick:()=>{$("#q").value="";autosize();rdy();openChat(result.original_chat)}}, "Open original"));
     $("#thread .wrap").prepend(notice);
     toast("Branch ready. Review and send your edited question.");
-  } catch(e) { toast(e.message); }
+  } catch(e) { toast(e.message, undefined, undefined, "error"); }
 }
 async function download(path, name) {
   const h = S.token ? { Authorization: "Bearer " + S.token } : {};
@@ -923,7 +905,7 @@ function heroView() {
   const a = S.cfg.app;
   const he = TV("emoji_hero") || TV("emoji_bot"), exs = TV("txt_examples") ? TV("txt_examples").split("\n").map((x) => x.trim()).filter(Boolean).slice(0, 8) : (S.suggestions ? S.suggestions.questions : a.examples);
   if(!PREVIEW)return playgroundLanding(a,exs);
-  return el("div", { class: "hero" + (PREVIEW ? " mini" : "") }, TV("logo") ? el("img", { class: "hero-logo", src: TV("logo"), alt: "" }) : el("div", { class: "av bot" + (he ? " emo emo-"+TV((TV("emoji_hero")?"emoji_hero":"emoji_bot")+"_motion") : ""), },he?CCEmoji.node(he,TV((TV("emoji_hero")?"emoji_hero":"emoji_bot")+"_animated"),"",["calm","none"].includes(TV("motion"))):document.createTextNode((TV("txt_title")||a.title||"AI").replace(/[^A-Za-z]/g,"").slice(0,2))), el("div", {}, el("h1", { text: S.temp ? "Temporary chat" : TV("txt_title") || a.title }), el("p", { text: S.temp ? "This chat is not saved. Your profile and uploaded sources are not used." : TV("txt_tagline") || a.tagline }),
+  return el("div", { class: "hero" + (PREVIEW ? " mini" : "") }, TV("logo") ? el("img", { class: "hero-logo", src: TV("logo"), alt: "" }) : el("div", { class: "av bot" + (he ? " emo emo-"+TV((TV("emoji_hero")?"emoji_hero":"emoji_bot")+"_motion") : ""), },he?CCEmoji.node(he,TV((TV("emoji_hero")?"emoji_hero":"emoji_bot")+"_animated"),"",["calm","none"].includes(TV("motion"))):svg("bot")), el("div", {}, el("h1", { text: S.temp ? "Temporary chat" : TV("txt_title") || a.title }), el("p", { text: S.temp ? "This chat is not saved. Your profile and uploaded sources are not used." : TV("txt_tagline") || a.tagline }),
     el("div", { class: "ex" }, exs.map((x) => el("button", { onclick: () => { $("#q").value = x; send(); } }, x))), gettingStarted()));
 }
 function chartCard() {
@@ -1011,7 +993,7 @@ function historyEmpty(text,search=false){
   // Custom app themes keep their existing stationary, text-only history states.
   if(document.documentElement.dataset.chatifyShell!=="true")return el("div",{class:"empty",text});
   const art=el("span",{class:"history-empty-art","aria-hidden":"true"});
-  art.innerHTML=search?'<svg viewBox="0 0 88 64" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12h35v40H17zM25 23h19M25 31h12"/><g><circle cx="55" cy="35" r="13"/><path d="m64 45 10 10"/></g></svg>':'<svg viewBox="0 0 88 64" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 12h42v29H31l-10 9v-9h-8z"/><g><path d="M40 29h34v25h-8v7l-9-7H40z" fill="var(--paper)"/><path d="M49 39h16M49 45h10"/></g><path d="M22 23h23M22 29h14"/></svg>';
+  art.innerHTML=search?'<svg viewBox="0 0 88 64" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 12h35v40H17zM25 23h19M25 31h12"/><g><circle cx="55" cy="35" r="13"/><path d="m64 45 10 10"/></g></svg>':'<svg viewBox="0 0 88 64" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 12h42v29H31l-10 9v-9h-8z"/><g><path d="M40 29h34v25h-8v7l-9-7H40z" fill="var(--ui-surface)"/><path d="M49 39h16M49 45h10"/></g><path d="M22 23h23M22 29h14"/></svg>';
   return el("div",{class:"empty history-empty"},art,el("span",{text}));
 }
 let historySkeletonTimer=0,historyShimmerTimer=0;
@@ -1419,7 +1401,7 @@ async function regen(turn, style, from) {
     resetSources(); drawThread();
     const row = document.querySelector('.row[data-turn="' + r.id + '"]');
     if (row) scrollClear(row); else anchorLatestAnswer(); }
-  catch (e) { if (pending) pending.remove(); toast(e.message); }
+  catch (e) { if (pending) pending.remove(); toast(e.message, undefined, undefined, "error"); }
   finally { regenInFlight.delete(turn); }
 }
 let autosizeTimer = 0;
@@ -1471,6 +1453,7 @@ function updateModelBadge() {
       el("span", { text: "No API key is available in this session. New requests cannot use this AI provider. New answers use only the saved sources, not the AI model, until a key is added. Saved answers keep their original status. " }),
       el("a", { href: (window.CC_APP_BASE || "") + "/settings.html#sec-model", text: "Add a key in Configuration" }));
     const main = document.querySelector("main") || document.body;
+    bar.prepend(svg("warning"));
     main.prepend(bar);
   } else if ((!noKey || !badgeHidden) && bar) bar.remove();
 }
@@ -1723,7 +1706,7 @@ function toggleTemp() {
   $("#q").focus();
 }
 async function profileDialog() {
-  let fields=[];try{const r=await api("/api/profile");fields=r.fields||(r.text?[{label:"Background",value:r.text}]:[])}catch(e){toast(e.message);return}
+  let fields=[];try{const r=await api("/api/profile");fields=r.fields||(r.text?[{label:"Background",value:r.text}]:[])}catch(e){toast(e.message, undefined, undefined, "error");return}
   const previous=document.activeElement,rows=el("div",{class:"profile-fields"}),on=el("input",{type:"checkbox",id:"useProfile","aria-label":"Use in saved chats"}),count=el("span",{text:"0 / 3,000 characters"});on.checked=S.useProfile;
   const updateCount=()=>{const n=[...rows.querySelectorAll("input,textarea")].reduce((n,e)=>n+e.value.length,0);count.textContent=n.toLocaleString()+" / 3,000 characters"};
   const add=(f={label:"",value:""})=>{if(rows.children.length>=20){toast("Use at most 20 fields");return}const id="profile-field-"+Math.random().toString(36).slice(2),label=el("input",{id,type:"text",placeholder:"e.g. Goals, interests, preferences",maxlength:60,"aria-label":"What should it know?",oninput:updateCount}),value=el("textarea",{id:id+"-value",rows:2,placeholder:"Tell it what matters to you…",maxlength:1000,"aria-label":"Details",oninput:updateCount});label.value=f.label;value.value=f.value;const row=el("div",{class:"profile-field"},el("div",{class:"profile-field-head"},el("label",{for:id,text:"What should it know?"}),el("button",{type:"button",class:"profile-remove",text:"Remove",onclick:()=>{row.remove();updateCount()}})),label,el("label",{for:id+"-value",text:"Details"}),value);rows.append(row);updateCount();return label};
@@ -1859,8 +1842,8 @@ function applyWording() {
   $("#sideTitle").textContent = TV("txt_sidebar") || "Chats";
 }
 function applyIcons() {
-  for (const [id, key, name] of [["#send", "emoji_send", "send"], ["#upload", "emoji_attach", "clip"], ["#tempBtn", "emoji_temp", "temp"]]) {
-    const b = $(id); if (!b) continue; const e = TV(key); if (id === "#send" && S.busy) continue; b.classList.remove("emo-bounce","emo-pulse","emo-wiggle");if(e&&["bounce","pulse","wiggle"].includes(TV(key+"_motion")))b.classList.add("emo-"+TV(key+"_motion"));const supported=e&&(CCEmoji.assets[e]||CCEmoji.staticAssets[e]||CCEmoji.staticAssets[e+"\ufe0f"]);b.replaceChildren(supported ? CCEmoji.node(e,TV(key+"_animated"),"",["calm","none"].includes(TV("motion"))) : svg(name));
+  for (const [id, name] of [["#send", "send"], ["#upload", "clip"], ["#tempBtn", "temp"]]) {
+    if (id !== "#send" || !S.busy) $(id)?.replaceChildren(svg(name));
   }
 }
 function updatePreviewAvatars() {
@@ -1870,7 +1853,7 @@ function updatePreviewAvatars() {
       const signature=JSON.stringify([emoji,TV(key+"_animated"),TV("motion")]);
       if(node.dataset.iconValue===signature)return;node.dataset.iconValue=signature;
       node.classList.toggle("emo",!!emoji);
-      node.replaceChildren(emoji?CCEmoji.node(emoji,TV(key+"_animated"),"",["calm","none"].includes(TV("motion"))):document.createTextNode(kind==="bot"?(TV("txt_title")||S.cfg.app.title||"AI").replace(/[^A-Za-z]/g,"").slice(0,2):"You"));
+      node.replaceChildren(emoji?CCEmoji.node(emoji,TV(key+"_animated"),"",["calm","none"].includes(TV("motion"))):svg(kind==="bot"?"bot":"user"));
     });
   }
 }

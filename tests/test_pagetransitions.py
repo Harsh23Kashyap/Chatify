@@ -23,7 +23,8 @@ class PageTransitions(unittest.TestCase):
     def test_every_page_wires_the_transition(self):
         for name in PAGES:
             html = rd(name)
-            self.assertIn('href="/navflow.css"', html, name)
+            self.assertIn('href="/page-', html, name)
+            self.assertIn('@import "navflow.css" layer(base)', rd("ui.css"))
             self.assertIn('src="/navflow.js"', html, name)
             # inline pre-paint snippet: without it the entering page would flash visible first
             self.assertIn('sessionStorage.getItem("cc_nav")', html, name)

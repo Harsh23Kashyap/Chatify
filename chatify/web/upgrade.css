@@ -23,7 +23,7 @@
    pseudo-elements and stops under either motion guard. */
 #mic { transition: background-color var(--m-hover,140ms) var(--ease), color var(--m-hover,140ms) var(--ease), transform var(--m-press,90ms) var(--ease); }
 #mic.rec {
-  background: color-mix(in srgb, var(--brand, var(--ui-action)) 12%, var(--paper));
+  background: color-mix(in srgb, var(--brand, var(--ui-action)) 12%, var(--ui-surface));
   color: var(--brand, var(--ui-action));
   border-color: color-mix(in srgb, var(--brand, var(--ui-action)) 40%, transparent);
   position: relative;
@@ -40,7 +40,7 @@
   100% { transform: scale(1.6); opacity: 0; }
 }
 :root[data-theme=dark] #mic.rec {
-  background: color-mix(in srgb, var(--lime, var(--ui-highlight)) 14%, var(--paper));
+  background: color-mix(in srgb, var(--lime, var(--ui-highlight)) 14%, var(--ui-surface));
   color: var(--lime, var(--ui-highlight));
   border-color: color-mix(in srgb, var(--lime, var(--ui-highlight)) 40%, transparent);
 }
@@ -96,7 +96,7 @@ pre.codeblock {
 }
 .codeblock-copy {
   border-radius: var(--radius-sm);
-  background: var(--paper, #fffdf7);
+  background: var(--ui-surface, #fffdf7);
   font-weight: 600;
   opacity: 0;
   transition: opacity var(--m-hover,140ms) var(--ease), background-color var(--m-hover,140ms) var(--ease);
@@ -115,7 +115,7 @@ pre.codeblock {
    > .build-step-num + .build-step-label; connector = .build-step::after hairline).
    Signals key to build.js goStep()'s real data-state transitions - zero JS added. */
 .build-step-link {
-  background: var(--cream, #f8f4e9); /* connector hairline tucks behind label, never crosses text */
+  background: var(--ui-ground, #f8f4e9); /* connector hairline tucks behind label, never crosses text */
   padding-right: 10px;
 }
 .build-step-num {

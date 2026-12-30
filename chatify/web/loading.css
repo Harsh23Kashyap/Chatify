@@ -2,9 +2,9 @@
    sleeping demo host reads as a friendly loading state instead of a blank screen.
    Appended to <html> so page exit animations never hide it. The orbit ring chases
    an accent arc around the mark - motion from the first paint, no empty track. */
-.cc-veil{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:var(--ui-ground,var(--cream,#f8f3ed));opacity:0;transition:opacity .18s ease-out}
+.cc-veil{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;background:var(--ui-ground);opacity:0;transition:opacity .18s ease-out}
 .cc-veil.cc-veil-show{opacity:1}
-html[data-theme=dark] .cc-veil{background:var(--ui-ground,var(--cream,#242321))}
+html[data-theme=dark] .cc-veil{background:var(--ui-ground)}
 .cc-veil-card{display:grid;justify-items:center;gap:16px;padding:24px;text-align:center}
 .cc-veil-name{font:700 20px Fraunces,Georgia,serif;color:var(--ink,#342e2b);letter-spacing:.01em}
 html[data-theme=dark] .cc-veil-name{color:var(--ink,#f3eee7)}

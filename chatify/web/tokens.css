@@ -1,0 +1,25 @@
+:root{--ui-ground:#f8f3ed;--ui-surface:#fffdf9;--ui-ink:#342e2b;--ui-muted:#695f59;--ui-line:#d8cbc2;--ui-soft:#f0e8e1;--ui-action:#b34329;--ui-action-hover:#92351f;--ui-on-action:#fff;--ui-link:#9b3821;--ui-highlight:#e6b44c;--ui-success:#246247;--ui-warning:#815000;--ui-danger:#a51d48;--ui-danger-soft:#faedf1;--ui-success-soft:#edf4ee;--ui-warning-soft:#f8f0df;--ui-control:#9b8980;--ui-code:#352b27;--ui-code-ink:#fff5ee;--ui-shadow:0 16px 48px #38281e18;--desk-paper:var(--ui-ground);--desk-surface:var(--ui-surface);--desk-ink:var(--ui-ink);--desk-muted:var(--ui-muted);--desk-action:var(--ui-action);--desk-line:var(--ui-line);--desk-soft:var(--ui-soft);--desk-amber:var(--ui-warning);--desk-success:var(--ui-success);--desk-danger:var(--ui-danger);--desk-on-action:var(--ui-on-action)}
+:root[data-theme=dark]{--ui-ground:#242321;--ui-surface:#2e2c29;--ui-ink:#f3eee7;--ui-muted:#c1b8ad;--ui-line:#524d46;--ui-soft:#393630;--ui-action:#ed9274;--ui-action-hover:#f4aa91;--ui-on-action:#302019;--ui-link:#f1a58b;--ui-highlight:#dfba76;--ui-success:#a2cfb4;--ui-warning:#e5c58c;--ui-danger:#f3a6b6;--ui-danger-soft:#493039;--ui-success-soft:#303e34;--ui-warning-soft:#433b2c;--ui-control:#9a8f81;--ui-code:#201f1d;--ui-code-ink:#f3eee7;--ui-shadow:0 16px 48px #15141155}
+:root{--ui-input:var(--ui-surface);--ui-raised:var(--ui-soft);--ui-radius-control:8px;--ui-radius-panel:12px}
+:root[data-theme=dark]{--ui-input:#262421;--ui-raised:#3c3933}
+/* Compatibility names inherit the selected palette, including generated apps. */
+:root{
+  --brand:var(--ui-action);--on-brand:var(--ui-on-action);--accent:var(--ui-action);
+  --lime:var(--ui-action);--on-lime:var(--ui-on-action);
+  --cream:var(--ui-ground);--paper:var(--ui-surface);
+  --ink:var(--ui-ink);--mut:var(--ui-muted);--line:var(--ui-line);--soft:var(--ui-soft);
+  --side-bg:var(--ui-surface);--bot:var(--ui-surface);--you:var(--ui-soft);--danger:var(--ui-danger);
+  --tool:var(--ui-line);--bg-layer:var(--ui-ground);--shadow:var(--ui-shadow);
+  --ui-page:var(--ui-ground);--ui-nested:var(--ui-raised);--ui-selected:var(--ui-soft);
+  --ui-primary:var(--ui-action);--ui-on-primary:var(--ui-on-action);
+  --ui-focus:var(--ui-ink);--ui-error:var(--ui-danger);--ui-disabled:var(--ui-muted);
+  --ui-body:"DM Sans",system-ui,sans-serif;--ui-display:Georgia,serif;
+  --feedback-ink:var(--ui-danger);--feedback-surface:var(--ui-danger-soft);--feedback-line:var(--ui-danger);--feedback-focus:var(--ui-focus);
+  --ui-radius-card:12px;--ui-radius-dialog:16px;
+  --ui-lh-meta:1.5;--ui-lh-label:1.5;--ui-lh-body:1.5;
+  --ui-lh-section:1.4;--ui-lh-title:1.2;--ui-lh-hero:1.12;
+  --ui-type-meta:12px;--ui-type-label:13px;--ui-type-body:15px;
+  --ui-type-section:18px;--ui-type-title:24px;--ui-type-hero:34px;
+  --ui-type-subsection:var(--ui-type-body);--ui-leading:1.5;
+  --ui-space-1:4px;--ui-space-2:8px;--ui-space-3:12px;--ui-space-4:16px;--ui-space-6:24px;--ui-space-8:32px;
+}
