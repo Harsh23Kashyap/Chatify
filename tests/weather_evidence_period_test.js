@@ -1,0 +1,12 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const source=fs.readFileSync('chatify/web/app.js','utf8');
+const start=source.indexOf('function weatherEvidenceText('),end=source.indexOf('\n// Display-time mirror',start);
+assert(start>=0&&end>start,'weather evidence formatter is present');
+const format=vm.runInNewContext('(()=>{'+source.slice(start,end)+'; return weatherEvidenceText})()');
+const facts=(forecast,valid,fields)=>'WEATHERAPI_FACTS_JSON:'+JSON.stringify({meta:{place:'Bangalore, Karnataka, India',timezone:'Asia/Kolkata',retrieved:'2026-12-29 00:45 UTC',valid,forecast,place_note:''},fields});
+const sourceText=['Current conditions reported by WeatherAPI, valid 2026-12-29T06:15 (Asia/Kolkata).','Temperature: 22 C',facts(false,'2026-12-29T06:15',[{label:'Temperature',value:22,unit:'C'}]),'Daily forecast valid 2026-12-29. High temperature: 28 C',facts(true,'2026-12-29',[{label:'High temperature',value:28,unit:'C'}]),'Daily forecast valid 2026-12-30. High temperature: 29 C',facts(true,'2026-12-30',[{label:'High temperature',value:29,unit:'C'}]),'Daily forecast valid 2026-12-31. High temperature: 27 C',facts(true,'2026-12-31',[{label:'High temperature',value:27,unit:'C'}])].join('\n');
+const current=format(sourceText,'What is the weather in Bangalore right now?');
+assert.match(current,/Current conditions reported by WeatherAPI/);assert.match(current,/Temperature: 22 C/);assert.match(current,/retrieved 2026-12-29 00:45 UTC/i);assert.doesNotMatch(current,/2026-12-31|High temperature/);
+const tomorrow=format(sourceText,'Will it rain in Bangalore tomorrow?');assert.match(tomorrow,/valid 2026-12-30/);assert.doesNotMatch(tomorrow,/valid 2026-12-29|valid 2026-12-31/);
+const both=format(sourceText,'Give high and low temperatures for Bangalore today and tomorrow in a table');assert.match(both,/valid 2026-12-29/);assert.match(both,/valid 2026-12-30/);assert.doesNotMatch(both,/valid 2026-12-31/);
+console.log('PASS current, tomorrow, and today-plus-tomorrow weather excerpts select matching facts and retain retrieval time');

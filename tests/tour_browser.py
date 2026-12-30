@@ -13,7 +13,7 @@ def run():
                 try:urllib.request.urlopen(url+'/api/health').close();break
                 except OSError:time.sleep(.1)
             with sync_playwright() as pw:
-                browser=pw.chromium.launch(executable_path='/usr/bin/google-chrome',headless=True,args=['--no-sandbox'])
+                browser=pw.chromium.launch(executable_path=os.environ.get('CHROME_EXECUTABLE','/usr/bin/google-chrome'),headless=True,args=['--no-sandbox'])
                 page=browser.new_page(viewport={'width':1280,'height':980});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
                 def bounds():
                     # One frame-local snapshot: locate() can reposition on rAF between
@@ -51,8 +51,23 @@ def run():
                 page.emulate_media(reduced_motion='reduce');page.locator('#configGuide').click();assert page.locator('.cc-tour').evaluate('(e)=>e.getAnimations().length')==0
                 page.keyboard.press('ArrowRight');assert page.locator('.cc-tour-count').inner_text()=='2 / 13';page.keyboard.press('ArrowLeft');assert page.locator('.cc-tour-count').inner_text()=='1 / 13'
                 page.locator('.cc-tour-skip').click();assert page.locator('#configGuide').evaluate('(e)=>e===document.activeElement')
-                page.evaluate('localStorage.removeItem("cc_cfg_tour_v1")');page.reload();page.wait_for_selector('#configGuide');page.wait_for_timeout(400);assert page.locator('.cc-tour').count()==0;page.reload();page.wait_for_selector('#configGuide');page.wait_for_timeout(400);assert page.locator('.cc-tour').count()==0
-                page.goto(url+'/?preview=1');page.wait_for_selector('#q');assert page.locator('.cc-tour').count()==0
+                page.set_viewport_size({'width':1024,'height':664});page.goto(url);page.wait_for_selector('#chatGuide');page.route('**/api/config',lambda route:route.fulfill(json={'configuration_readonly':True}));page.locator('#chatGuide').click();page.wait_for_selector('.cc-tour')
+                next_step=page.locator('.cc-tour-next')
+                for _ in range(5):next_step.click()
+                assert page.locator('.cc-tour h2').inner_text()=='Bring a document'
+                page.locator('#scopeBtn').evaluate("e=>e.style.setProperty('display','none','important')");next_step.click()
+                assert page.locator('.cc-tour h2').inner_text()=='Choose source scope';assert 'composer ellipsis' in page.locator('.cc-tour-content').inner_text()
+                def highlight_matches(selector):
+                    target=page.locator(selector).bounding_box();glow=page.locator('.cc-tour-focus').bounding_box()
+                    assert target and glow and glow['width']>0 and abs(glow['x']-target['x'])<2,(selector,target,glow)
+                highlight_matches('#toolsToggle')
+                for _ in range(4):next_step.click()
+                assert page.locator('.cc-tour h2').inner_text()=='Export useful work'
+                page.add_style_tag(content='a[href$="/run-locally.html"]{display:none!important}#navToggle{display:inline-flex!important}')
+                next_step.click();assert page.locator('.cc-tour h2').inner_text()=='Run your own app';highlight_matches('#navToggle')
+                page.locator('.cc-tour-skip').click()
+                page.goto(url+'/settings.html');page.wait_for_selector('#configGuide');page.evaluate('localStorage.removeItem("cc_cfg_tour_v1")');page.reload();page.wait_for_selector('#configGuide');page.wait_for_timeout(400);assert page.locator('.cc-tour').count()==0;page.reload();page.wait_for_selector('#configGuide');page.wait_for_timeout(400);assert page.locator('.cc-tour').count()==0
+                page.goto(url+'/?preview=1');page.wait_for_selector('#q',state='attached');assert page.locator('.cc-tour').count()==0
                 assert not errors,errors;print('PASS: independent first-open flags, Skip both guides, thirteen config steps, replay, Back, Escape/arrows/focus, reduced motion, 4 viewport sizes, no setting changes, no preview guide, no JS errors');browser.close()
         finally:proc.terminate();proc.wait()
 if __name__=='__main__':run()

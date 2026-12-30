@@ -18,7 +18,7 @@ const before=await p.locator('#outputLimit').inputValue();
 const target=before==='4096'?'4097':'4096';
 await p.locator('#outputLimit').click();
 const boxBefore=await docBox(p);
-await p.keyboard.press('Control+A');await p.keyboard.type(target);
+await p.keyboard.press(process.platform==='darwin'?'Meta+A':'Control+A');await p.keyboard.type(target);
 assert.match(await p.locator('#answerDirty').innerText(),/Unsaved answer changes/);
 const boxAfter=await docBox(p);
 assert.deepEqual(boxAfter,boxBefore,mode+': Apply geometry identical before and after typing');
@@ -38,7 +38,7 @@ await p.waitForFunction(()=>[...document.querySelectorAll('.workspace-fields-dir
 const inlineSave=p.locator('details.workspace-fields:has([data-workspace-field="retrieval.min_score"]) > .workspace-fields-inline-save');assert.equal(await inlineSave.count(),1,'one inline save in the min_score group');assert.ok(await inlineSave.isVisible(),'inline additional-fields save is visible with the fields');
 }
 // restore output limit with Space on the focused Apply button
-await p.locator('#outputLimit').click();await p.keyboard.press('Control+A');await p.keyboard.type(before);
+await p.locator('#outputLimit').click();await p.keyboard.press(process.platform==='darwin'?'Meta+A':'Control+A');await p.keyboard.type(before);
 await p.evaluate(()=>{document.querySelector('#msg').textContent=''});
 await p.locator('#apply').focus();await p.keyboard.press('Space');
 await p.waitForFunction(()=>/Applied|saved/i.test(document.querySelector('#msg')?.textContent||''),{timeout:10000});

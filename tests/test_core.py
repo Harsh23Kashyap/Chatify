@@ -302,6 +302,43 @@ class Round10(unittest.TestCase):
         e.connectors = {"d": Dup()}
         self.assertEqual(len(e.retrieve("What is Chatify?")[0]), 1)
 
+    def test_record_id_dedupes_url_aliases_but_keeps_distinct_records(self):
+        e, _ = engine()
+        class DOIRecords:
+            def search(self, q, k): return [
+                {"id": "10.1234/example", "title": "Shared title", "text": "chatify alpha evidence", "url": "https://doi.org/10.1234/example", "authors": [], "year": 2024, "venue": "J", "source": "crossref", "score": 1.0},
+                {"id": "10.1234/example", "title": "Shared title", "text": "chatify alpha evidence", "url": "https://publisher.example/article/1", "authors": [], "year": 2024, "venue": "J", "source": "crossref", "score": 0.9},
+                {"id": "10.1234/other", "title": "Shared title", "text": "chatify alpha evidence with a different result", "url": "https://publisher.example/article/2", "authors": [], "year": 2024, "venue": "J", "source": "crossref", "score": 0.8}]
+        e.connectors = {"crossref": DOIRecords()}
+        rows = e.retrieve("What is Chatify?")[0]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual({row["id"] for row in rows}, {"10.1234/example", "10.1234/other"})
+
+    def test_same_scholarly_record_from_two_providers_is_shown_once(self):
+        e, _ = engine()
+        class Providers:
+            def search(self, q, k):
+                return [{"id": self.ident, "title": "Multi-agent frameworks for large language models",
+                         "text": "We study multi-agent frameworks for large language models and report a benchmark.",
+                         "url": self.url, "authors": ["A. Researcher"], "year": "2025",
+                         "venue": self.venue, "source": self.provider, "score": 1.0}]
+        crossref = Providers(); crossref.ident = "doi:10.1234/paper"; crossref.url = "https://doi.org/10.1234/paper"; crossref.venue = "Journal"; crossref.provider = "Crossref"
+        arxiv = Providers(); arxiv.ident = "arxiv:2501.01234"; arxiv.url = "https://arxiv.org/abs/2501.01234"; arxiv.venue = "arXiv"; arxiv.provider = "arXiv"
+        e.cfg["sources"] = [{"id": "crossref", "type": "crossref", "label": "Crossref"},
+                            {"id": "arxiv", "type": "arxiv", "label": "arXiv"}]
+        e.connectors = {"crossref": crossref, "arxiv": arxiv}
+        rows = e.retrieve("Which records study multi-agent frameworks for large language models?")[0]
+        self.assertEqual(len(rows), 1)
+
+    def test_same_title_with_different_abstracts_remains_distinct(self):
+        e, _ = engine()
+        class Records:
+            def search(self, q, k): return [
+                {"id": "10.1234/a", "title": "Shared RAG title", "text": "RAG benchmark reports higher recall.", "url": "https://example.org/a", "authors": ["A Author"], "year": "2025", "source": "crossref", "score": 1.0},
+                {"id": "10.1234/b", "title": "Shared RAG title", "text": "RAG benchmark reports lower recall.", "url": "https://example.org/b", "authors": ["A Author"], "year": "2025", "source": "crossref", "score": 0.9}]
+        e.connectors = {"crossref": Records()}
+        self.assertEqual(len(e.retrieve("RAG benchmark recall")[0]), 2)
+
 
 class Round16(unittest.TestCase):
     def test_support_score_and_ledger_overlap(self):

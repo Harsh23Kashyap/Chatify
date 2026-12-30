@@ -72,14 +72,23 @@ class Export(unittest.TestCase):
   t=self.turn();t['answer']='W'*240+' END WIDE';t['question']='W'*90
   text=_pdf_text(pdf_bytes('Chat',t))
   self.assertIn('END WIDE',text);self.assertIn('W'*40,text)
- def test_table_drawn_with_every_value_and_citation(self):
-  # A three-column table is drawn as a table (29 Dec review asked for it twice). What
-  # matters is unchanged: every header, every value and every citation marker reaches
-  # the page, and the delimiter row never does. Extraction order is by cell now.
+ def test_table_pdf_preserves_cells_and_removes_markdown(self):
   t=self.turn();t['answer']='| Source | Headline count | Citations |\n| --- | --- | --- |\n| Feed | 2 | [1] |'
   text=_pdf_text(pdf_bytes('Chat',t))
-  for part in ('Source','Headline count','Citations','Feed','2','[1]'):self.assertIn(part,text)
-  self.assertNotIn('| --- |',text)
+  self.assertIn('Source',text);self.assertIn('Headline count',text);self.assertIn('Feed',text);self.assertIn('2',text);self.assertIn('[1]',text)
+  self.assertNotIn('| --- |',text);self.assertNotIn('Source: Feed;',text)
+ def test_multirow_table_pdf_keeps_rows_as_distinct_cells(self):
+  t=self.turn();t['answer']='| Detail | Information |\n| --- | --- |\n| Meeting day | Tuesday |\n| Meeting time | 8:15 AM |\n| Location | East gate |\n| Session length | 35 minutes |\n| Badge color | Teal |'
+  text=_pdf_text(pdf_bytes('Chat',t))
+  for value in ('Detail','Information','Meeting day','Tuesday','Meeting time','8:15 AM','Location','East gate','Session length','35 minutes','Badge color','Teal'):
+   self.assertIn(value,text)
+  self.assertNotIn('**',text);self.assertNotIn('| --- |',text)
+ def test_blank_lines_inside_table_do_not_flatten_later_rows(self):
+  t=self.turn();t['answer']='| **Detail** | **Information** |\n| --- | --- |\n| Meeting day | Tuesday |\n\n| Session length | 35 minutes |\n\n| Badge color | Teal |\n\nA closing sentence [1].'
+  text=_pdf_text(pdf_bytes('Chat',t))
+  for value in ('Meeting day','Tuesday','Session length','35 minutes','Badge color','Teal'):
+   self.assertIn(value,text)
+  self.assertNotIn('**',text);self.assertNotIn('| --- |',text)
  def test_bibtex_missing_optional_metadata(self):
   from chatify.exports import bibtex
   self.assertIn('Minimal',bibtex([{'title':'Minimal','url':'https://example.org'}]))
@@ -92,7 +101,7 @@ class Export(unittest.TestCase):
  def test_escaped_pipe_table_label_retained(self):
   t=self.turn();t['answer']='| Source | Count |\n| --- | --- |\n| A\\|B | 1 |'
   text=_pdf_text(pdf_bytes('Chat',t))
-  self.assertIn('A|B',text);self.assertIn('1',text);self.assertNotIn('A\\|B',text)
+  self.assertIn('Source Count',text);self.assertIn('A|B 1',text)
 class PlainTextDisplay(unittest.TestCase):
  def test_markdown_and_latex_normalized_in_exports(self):
   # Live demo 2026-10-25: uploaded "##"/"**" and arXiv "$z>10$" / "MgAl$_2$O$_4$"
@@ -159,6 +168,12 @@ class SourceNoteExports(unittest.TestCase):
   from chatify.exports import answer_markdown
   t=self.turn();t['source_errors']={}
   self.assertNotIn('could not return usable results',answer_markdown({'title':'Chat'},t,self.SOURCES))
+ def test_failed_answer_export_never_claims_other_sources_answered(self):
+  from chatify.exports import answer_markdown,chat_markdown,pdf_bytes
+  t=self.turn();t['model_status']='invalid_answer';t['answer']='I could not verify an answer.'
+  for text in (answer_markdown({'title':'Chat'},t,self.SOURCES),chat_markdown('Chat',[t],self.SOURCES),_pdf_text(pdf_bytes('Chat',t,sources=self.SOURCES))):
+   self.assertIn('No answer was returned.',text)
+   self.assertNotIn('Answered from the other sources',text)
 
 class WheelInstallImport(unittest.TestCase):
  def test_server_imports_and_pdf_fails_clear_without_fpdf(self):

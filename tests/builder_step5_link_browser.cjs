@@ -25,6 +25,8 @@ const assert = require('node:assert/strict');
   await p.waitForFunction(() => !document.querySelector('#reviewSave').disabled);
   await p.locator('#reviewSave').click();
   await p.locator('#iterBuilder').waitFor({ state: 'visible', timeout: 15000 });
+  const savedWorkspace = await p.evaluate(() => JSON.parse(sessionStorage.getItem('cc_build_ws') || 'null'));
+  assert.equal(savedWorkspace?.draft_id, 'd1', 'the builder keeps the owner-scoped saved draft ID for later recovery');
   const prompts = await p.evaluate(() => document.querySelector('#iterPrompts').getAttribute('href'));
   assert.match(String(prompts), /^\/nerd-fixture\/+settings\.html#sec-prompts$/, 'the sibling Configuration link already targets the workspace, got ' + prompts);
   const label = await p.locator('#iterBuilder').innerText();
