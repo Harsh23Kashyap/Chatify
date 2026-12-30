@@ -1,5 +1,5 @@
 # Handoff
-> Written 2026-12-30 19:57 IST | Branch main | `/Users/harshkashyap/Projects/Research/New York University/projects/newCustomChat/Chatify`
+> Written 2026-12-30 IST | Repository [Harsh23Kashyap/Chatify](https://github.com/Harsh23Kashyap/Chatify) | Branch main
 
 ## Goal
 
@@ -12,7 +12,7 @@ Finish the Chatify demo review end to end. The three December 19 and December 29
 - **Done:** Integrated the 10 commits that were on `origin/main` before publishing the review fixes. Their document-title retrieval, article-aware chunks, PDF row handling, and weather attribution changes are retained.
 - **Done:** Full Python suite passed after integration with 2,344 tests and 4 skipped. The command was `PYTHONWARNINGS=ignore PYTHONPATH=tests .venv/bin/python -m unittest discover -s tests -q`.
 - **Done:** Focused tests passed for answer exports, PDF table rows, structural fragments, citation contradictions, fallback previews, article-aware chunks, document vocabulary queries, literal history search, and browser-suite orchestration.
-- **Done:** Three source/test commits were pushed first, followed by this handoff document. `main` was verified equal with `origin/main`. Deploy the current `origin/main` revision so the handoff documentation is included.
+- **Done:** The three source/test commits and follow-up handoff documentation commits are pushed. `main` was verified equal with `origin/main`. Deploy the current `origin/main` revision.
 - **In progress:** Render has not deployed the pushed commit. The public health endpoint returned HTTP 200, but served `app.js` and `style.css` hashes did not match the worktree.
 - **Blocked:** Safari is on GitHub’s two-factor page. The GitHub Mobile approval request was sent, and it still awaited approval at the last check. The agent cannot approve it on the user’s behalf. Do not ask for or accept a password or one-time code in chat.
 - **Unverified:** The six extra post-integration browser cases could not start because Node could not resolve `playwright`. The earlier 581-script Chromium matrix passed before the remote integration.
@@ -47,7 +47,7 @@ Finish the Chatify demo review end to end. The three December 19 and December 29
 - **Remote:** `origin` at `https://github.com/Harsh23Kashyap/Chatify.git`
 - **Review source/test commit:** `df71aff4 test: cover demo review regressions end to end`. The handoff has follow-up documentation-only commits. Deploy the current `origin/main` revision.
 - **Remote relationship:** `main` matched `origin/main` after push and fetch.
-- **Uncommitted changes:** only local untracked `.claude/` and `AGENTS.md`. Keep them out of commits.
+- **Uncommitted changes in the original workspace:** local untracked `.claude/` and `AGENTS.md`. They were excluded from Git and will not exist in a fresh clone.
 - **Build status:** Python compilation, JSON validation, JS syntax checks, and `git diff --check` passed.
 - **Test status:** full Python suite passed, 2,344 tests, 4 skipped. Additional post-integration CJS browser cases remain unverified because of the missing Playwright module.
 - **Active test processes:** None known. The full Python suite exited successfully.
@@ -70,6 +70,12 @@ Finish the Chatify demo review end to end. The three December 19 and December 29
 ## Commands
 
 ```bash
+# Clone the GitHub repository into the next agent's environment
+git clone https://github.com/Harsh23Kashyap/Chatify.git
+cd Chatify
+git checkout main
+git pull --ff-only origin main
+
 # Confirm the checked-out source and branch
 git status --short --branch
 git log -3 --oneline
@@ -110,7 +116,6 @@ shasum -a 256 chatify/web/app.js chatify/web/style.css
 | `tests/history_search_answer_content_browser.cjs` | End-to-end search over saved answer text |
 | `tests/test_answer_export.py`, `tests/test_structural_fragments.py`, `tests/test_pdf_table_rows.py` | Export and citation regressions |
 | `render.yaml` | Render service name, runtime, health endpoint, secret declaration, and persistent disk |
-| `.claude/knowledge/repo_map.md` | Local repo map, untracked and intentionally excluded from Git |
 
 ## External links
 
@@ -121,14 +126,13 @@ shasum -a 256 chatify/web/app.js chatify/web/style.css
 
 ## Memory snapshot
 
-- `/Users/harshkashyap/.codex/memories/MEMORY.md`, lines 216–271, contains dated Chatify hosted QA context. Treat it as historical, especially old hosted errors and model-key states, and verify the current service before relying on it.
+- Historical hosted QA caveats relevant to this work are summarized in this handoff. No machine-local memory file is required to continue.
 
 ## Persistent context
 
-- **Knowledge graph:** `.claude/knowledge/repo_map.md`, local and untracked. Do not commit `.claude/`.
-- **Approach notes:** None.
-- **Design specs:** None identified for this handoff.
-- **Memory index:** `/Users/harshkashyap/.codex/memories/MEMORY.md`.
+- **Knowledge graph:** The original workspace had a local `.claude/knowledge/repo_map.md`, but `.claude/` was excluded from Git. The next agent should use the checked-out repository and this handoff.
+- **Approach notes:** None required.
+- **Design specs:** None identified.
 
 ## Next steps
 
