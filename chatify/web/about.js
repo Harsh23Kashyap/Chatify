@@ -68,7 +68,7 @@ let activeGoal=GROUPS[0][0];
  function rowsForGoal(){
   return catalog.flatMap((f,i)=>f[3]===activeGoal?[i]:[]);
  }
- function tabKeys(container, activate){
+ function tabKeys(container){
   container.addEventListener('keydown',e=>{
    if(e.target.getAttribute('role')!=='tab')return;
    const buttons=[...container.children], pos=buttons.indexOf(e.target), last=buttons.length-1;
@@ -76,7 +76,7 @@ let activeGoal=GROUPS[0][0];
    if(next===undefined)return;
    e.preventDefault();
    buttons[next].focus();
-   if(activate)buttons[next].click();
+   buttons[next].click();
   });
  }
  function renderFeatures(){
@@ -118,11 +118,8 @@ let activeGoal=GROUPS[0][0];
   b.onclick=()=>selectGoal(b);
   goals.append(b);
  }
- tabKeys(goals,false);
- goals.addEventListener('focusin',e=>{
-  for(const b of goals.children)b.tabIndex=b===e.target?0:-1;
- });
- tabKeys(tabs,true);
+ tabKeys(goals);
+ tabKeys(tabs);
  more.onclick=()=>{
   if(expanded.has(activeGoal))expanded.delete(activeGoal);else expanded.add(activeGoal);
   renderFeatures();
