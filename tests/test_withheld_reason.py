@@ -84,6 +84,12 @@ class WithheldReason(unittest.TestCase):
         store.delete_chat('u', branch)
         self.assertEqual(store.stats('u')['verdict_counts'], {})
 
+    def test_skip_section_label(self):
+        rows = Engine.ledger('Summary: Unsupported sentence. [999]', [])
+        record = Engine._withhold_record('no_citations', rows)
+        self.assertEqual(record['claim'], 'Unsupported sentence.')
+        self.assertEqual(record['invalid_citations'], [999])
+
     def test_a_usable_answer_carries_no_withhold_record(self):
         e = self.engine()
         chat = e.store.new_chat('u')
