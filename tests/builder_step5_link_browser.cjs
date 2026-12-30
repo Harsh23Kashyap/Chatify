@@ -19,7 +19,7 @@ const assert = require('node:assert/strict');
   await p.route('**/nerd-fixture/settings.html*', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>workspace builder</title><p id="ok">workspace builder</p>' }));
   await p.goto(process.env.CHATIFY_TEST_URL + '/build.html');
   await p.locator('textarea').first().fill('A helper for our internal lecture notes.');
-  await p.locator('button', { hasText: 'Build with AI' }).first().click();
+  await p.getByRole('button', { name: 'Choose sources' }).click();
   await p.locator('#buildStarter').click();
   await p.locator('#reviewSave').waitFor();
   await p.waitForFunction(() => !document.querySelector('#reviewSave').disabled);

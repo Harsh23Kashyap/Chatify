@@ -2,7 +2,7 @@
 import uuid, hmac, json, mimetypes, os, re, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from socketserver import TCPServer
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, urlencode
 import base64
 from pathlib import Path
 from . import websearch, schema, providers, fetch, pdfread, secrets, hardware, theme as themes, generators, prompts as promptmod, nerdload as nerdloadmod
@@ -1455,8 +1455,11 @@ def serve_gallery(path, host=None, port=None):
             featured = next((c for c in cards if c.get("featured")), None)
             others = [c for c in cards if c is not featured]
             cards_html = "".join(
-                '<a class="g-card" href="%s" aria-label="Open %s" style="--card-accent:%s"><span class="g-top"><span class="g-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">%s</svg></span><span class="g-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></span><span class="g-name">%s</span><span class="g-tag">%s</span><span class="g-tags">%s</span><span class="g-open">Open %s \u2192</span></a>'
-                % (_esc(c.get("open") or c.get("url") or ("/" + c["slug"] + "/")), _esc(c["title"]), _esc(c["accent"]), gallerymod.ICONS.get(c["icon"]) or gallerymod.ICONS["spark"], _esc(c["title"]), _esc(c["tagline"]), "".join("<i>%s</i>" % _esc(t) for t in c["tags"]), _esc(c["title"]))
+                '<div class="g-card-wrap"><a class="g-card" href="%s" aria-label="Open %s" style="--card-accent:%s"><span class="g-top"><span class="g-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">%s</svg></span><span class="g-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span></span><span class="g-name">%s</span><span class="g-tag">%s</span><span class="g-tags">%s</span><span class="g-open">Open %s \u2192</span></a>%s</div>'
+                % (_esc(c.get("open") or c.get("url") or ("/" + c["slug"] + "/")), _esc(c["title"]), _esc(c["accent"]), gallerymod.ICONS.get(c["icon"]) or gallerymod.ICONS["spark"], _esc(c["title"]), _esc(c["tagline"]), "".join("<i>%s</i>" % _esc(t) for t in c["tags"]), _esc(c["title"]),
+                   "" if c.get("url") else '<a class="g-starter" href="%s" aria-label="%s">Use as a starting point</a>' % (
+                       _esc("/" + c["slug"] + "/build.html?" + urlencode({"inspiration": c["title"], "purpose": c["tagline"]})),
+                       _esc("Use " + c["title"] + " as a starting point")))
                 for c in others)
             featured_html = ""
             if featured:

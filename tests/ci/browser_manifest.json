@@ -258,6 +258,7 @@
     "guide_calm_audit_browser.cjs": "generic",
     "guide_example_motion_levels_browser.cjs": "generic",
     "guided_brave_setup_browser.cjs": "generic",
+    "guided_manual_draft_roundtrip_browser.cjs": "generic",
     "guided_review_assets_browser.cjs": "strict",
     "header_long_title_browser.cjs": "generic",
     "header_model_status_browser.cjs": "generic",

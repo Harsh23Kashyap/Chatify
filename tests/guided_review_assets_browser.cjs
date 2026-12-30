@@ -10,6 +10,6 @@ await p.goto((process.env.CHATIFY_TEST_URL||'http://127.0.0.1:8145')+'/build.htm
 await p.locator('#buildToReview').click();await p.locator('#reviewSave').waitFor();await p.locator('.build-logo-review').evaluate(n=>n.decode());
 const text=await p.locator('#reviewBody').innerText();assert.match(await p.locator('#reviewNotice').innerText(),/full builder opens this same saved draft/i);assert.match(await p.locator('#reviewNotice').innerText(),/source and app choices carry over/i);assert(text.includes('Needs repair: Missing required function.'));assert(text.includes('Static checks passed; endpoint and behavior not verified.'));assert(text.includes('Generated logo draft, not quality-verified.'));
 assert.equal(await p.locator('.build-logo-review').count(),1);assert.equal(await p.locator('.build-logo-review').getAttribute('alt'),'Generated app logo draft');
-await p.locator('#reviewBody').evaluate(n=>{for(const a of n.getAnimations({subtree:true}))a.finish()});await p.screenshot({path:'/downloads/chatify-guided-review-contract-'+width+'.png',fullPage:true});await p.close();console.log('PASS guided helper/logo review',width);
+await p.locator('#reviewBody').evaluate(n=>{for(const a of n.getAnimations({subtree:true}))a.finish()});await p.screenshot({path:require('node:path').join(process.env.CHATIFY_DOWNLOADS_DIR||'/downloads','chatify-guided-review-contract-'+width+'.png'),fullPage:true});await p.close();console.log('PASS guided helper/logo review',width);
 }
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});

@@ -693,6 +693,16 @@ class GalleryFeaturedBuildCta(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, e.read().decode("utf-8", "replace")
 
+    def test_gallery_starter_links_to_prefilled_builder(self):
+        status, body = self.get("/")
+        self.assertEqual(status, 200)
+        from html import unescape
+        self.assertIn('href="/beta/build.html?inspiration=Plain+Beta&purpose=Portable+card+copy"', unescape(body))
+        self.assertIn('aria-label="Use Plain Beta as a starting point"', body)
+        status, body = self.get("/beta/build.html?inspiration=Beta&purpose=Ask+Beta")
+        self.assertEqual(status, 200)
+        self.assertIn('id="buildBrief"', body)
+
     def test_featured_cta_opens_public_chat(self):
         s, b = self.get("/")
         self.assertEqual(s, 200)
