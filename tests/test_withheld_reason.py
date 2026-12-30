@@ -95,6 +95,12 @@ class WithheldReason(unittest.TestCase):
         record = Engine._withhold_record('no_citations', rows)
         self.assertEqual(record['claim'], 'An example e.g. this false claim.')
 
+    def test_match_verifier_quote_with_inline_citation(self):
+        rows = Engine.ledger('Fruit grew. [1] Trees grew [1].', EV)
+        record = Engine._withhold_record('recheck_rejected', rows, 'UNSUPPORTED: Trees grew [1].')
+        self.assertEqual(record['claim'], 'Trees grew.')
+        self.assertEqual(record['citations'], [1])
+
     def test_a_usable_answer_carries_no_withhold_record(self):
         e = self.engine()
         chat = e.store.new_chat('u')

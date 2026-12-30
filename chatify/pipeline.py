@@ -2035,7 +2035,8 @@ class Engine:
         if not failed:
             # A semantic check can reject the whole answer without locating a
             # sentence. Don't label an unrelated opening sentence as unsupported.
-            failed = next((row for row in claims if row["claim"].casefold() in note.casefold()), None)
+            warning = re.sub(r"\s*\[\d+\]", "", note).casefold()
+            failed = next((row for row in claims if row["claim"].casefold() in warning), None)
             if not failed and len(claims) == 1:
                 failed = claims[0]
         row = failed or {}
