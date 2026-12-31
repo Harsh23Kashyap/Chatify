@@ -6,6 +6,7 @@ const scenario=process.argv[2]||'retry-ticket';
 const calls=[],probes=[];let saveN=0;
 const elements=new Map();
 function mkEl(sel){return trackClasses({sel,listeners:{},children:[],hidden:false,disabled:false,textContent:'',innerText:'',href:'',value:'',open:false,style:{},dataset:{},className:'',attrs:{},classes:new Set(),
+ get firstElementChild(){return this.children[0]},
  addEventListener(t,f){this.listeners[t]=f},removeEventListener(){},append(...c){this.children.push(...c)},replaceChildren(...c){this.children=c},appendChild(c){this.children.push(c)},
  setAttribute(k,v){this.attrs[k]=String(v);if(k==='href')this.href=String(v)},removeAttribute(k){delete this.attrs[k];if(k==='href')this.href=''},getAttribute(k){return Object.prototype.hasOwnProperty.call(this.attrs,k)?this.attrs[k]:null},
  classList:{add(){},remove(){},toggle(){},contains(){return false}},querySelector(){return mkEl('q')},querySelectorAll(){return[]},
@@ -35,6 +36,8 @@ global.fetch=async(url,opts={})=>{
  // mutation-order contract. Model their real GET payload without consuming a
  // save/launch scripted response; never hide default-clear POST mutations.
  if(String(url).endsWith('/api/settings/build/default')&&(!opts.method||opts.method==='GET'))return respond(true,{default:null});
+ if(String(url).endsWith('/api/settings'))return respond(true,{settings:{provider:'mock'},can_build:true});
+ if(String(url).endsWith('/api/provider/status'))return respond(true,{keys:{}});
  if(String(url).includes('/api/settings/versions')){
   // A read, not part of the mutation contract. The shared demo answers a read-only 403.
   if(scenario.startsWith('versions-readonly'))return respond(false,{error:'Shared gallery configuration is read-only. Public chat remains available.'},403);
@@ -104,7 +107,8 @@ eval(src);
   assert.equal(calls[1].body.ticket,'L1');
   const err=qs('#reviewError');
   assert.equal(err.hidden,false,'error surfaced after failed start');
-  assert(err.textContent.includes('retry starting'),'retry guidance shown: '+err.textContent);
+  assert.equal(save.textContent,'Retry opening preview','retry action is labeled');
+  assert(err.textContent.includes('Your app was saved'),'save state shown: '+err.textContent);
   await save.listeners.click();
   const launches=calls.filter(c=>c.url.endsWith('/launch'));
   assert.equal(launches.length,2,'second click retries the start, not the save');
@@ -129,6 +133,9 @@ eval(src);
   assert(qs('#yourappTitle').textContent.includes('is running'),'app shown running after recovery');
  }
  if(scenario==='back-and-return'){
+  sessionStorage._d['cc_build_setup_v2:']=JSON.stringify({brief:'A gardening assistant',matchedBrief:'A gardening assistant',sources:['local_files']});
+  qs('#buildBrief').value='A gardening assistant';
+  qs('#buildToSources').listeners.click();
   qs('#buildStarter').listeners.click&&await qs('#buildStarter').listeners.click();
   await new Promise(r=>setTimeout(r,50));
   assert.equal(calls.filter(c=>c.url.endsWith('/review')).length,1,'review opened once');

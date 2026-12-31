@@ -26,6 +26,8 @@ passing locally, and are not branch failures. Durations are the suite's own
 - `start_failure_browser.cjs` — CI: "Retry asks the server again instead of re-showing the same state", `1 !== 2` at 1.5s (shard 6 of run `52080049423`, head `a27d89af`). Local on that head: failed once, then passed twice at 3.7s with `retryHits 2`; passes on main `79cb3c6a` at 3.8s. The case counts `/api/config` requests around a click-triggered reload, so it races its own assertion against the reload.
 - `chat_gone_late_reply_browser.cjs` — CI: `locator.waitFor` timeout after 10s waiting for `/no longer on the server/i` at 14.2s (shard 8 of main's run `52087561170`, head `3f80420e`). Local on that head: pass at 6.2s.
 
+- `appbuilder_browser.cjs` — CI: `locator.click` timeout after 30s on `.app-builder-open` at 40.6s, the locator resolved to the button and the click never landed (shard 7 of run `52098642892`, head `b4d470e`). Local on that head: pass at 14.4s across 320, 390 and 1280 wide.
+
 If one of these fails on a head you care about, run it locally on that head
 before treating it as a regression, and add a line here if it turns out to be
 another environment-only failure.

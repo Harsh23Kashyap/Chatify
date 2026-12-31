@@ -422,6 +422,11 @@ class BuildJobs:
    elif key.startswith('prompt:'):raw['pipeline_prompts']['text'][key[7:]]=value['text'];raw['pipeline_prompts']['on'][key[7:]]=value.get('on',prompts.STAGES[key[7:]]['on']) if prompts.STAGES[key[7:]]['optional'] else True
    elif key.startswith('helper:'):raw['helper_drafts'][key[7:]]=value
    elif key=='api':raw['api_suggestions']=value
+  # The chat UI uses appearance.txt_examples when present, while generated
+  # configuration also carries app.examples. Keep this duplicate presentation
+  # field synchronized so a generic/fallback wording value cannot collapse the
+  # actual starter questions into one button.
+  raw['appearance']['txt_examples']='\n'.join(str(q).strip() for q in raw['app'].get('examples',[]) if str(q).strip())
   if raw['app'].get('title','').strip().lower() in ('my chat','chat','app') or raw['app'].get('id') in ('my-chat','mychat'):raise ValueError('App branding was not tailored to the request')
   if not raw['app'].get('examples') or any(not isinstance(x,str) or not x.strip() for x in raw['app']['examples']):raise ValueError('App starter questions are blank')
   for name in ('title','tagline','footer'):

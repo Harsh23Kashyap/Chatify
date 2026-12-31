@@ -1,5 +1,6 @@
 import base64,io,tempfile,unittest,zipfile
 from pathlib import Path
+from unittest.mock import patch
 from chatify.nerdload import NerdLoader
 from chatify import schema
 from chatify.portable import bundle
@@ -104,6 +105,15 @@ class HostedNerdLoadTests(unittest.TestCase):
  def bundle_cfg(self,provider='mock'):
   cfg=schema.validate({'app':{'title':'Guest App'},'provider':{'type':provider,'model':'gpt-4o-mini','api_key_env':'OPENAI_API_KEY'} if provider!='mock' else {'type':'mock'},'sources':[]});cfg['_dir']=str(self.root)
   return bundle(cfg)
+ def load_with_captured_child_env(self,token,owner=None):
+  envs=[];original=nerdload.subprocess.Popen
+  def capture(*args,**kwargs):
+   envs.append(dict(kwargs.get('env') or {}))
+   return original(*args,**kwargs)
+  with patch.object(nerdload.subprocess,'Popen',side_effect=capture):
+   result=self.loader.load(token,owner=owner)
+  self.assertEqual(len(envs),1)
+  return result,envs[0]
  def test_hosted_load_registers_slug_relative_url_and_owner(self):
   data,_=self.bundle_cfg();d=self.loader.review('nerd.zip',base64.b64encode(data).decode())
   self.assertTrue(d['hosted']);self.assertTrue(any('Hosted workspace' in w for w in d['warnings']))
@@ -147,24 +157,16 @@ class HostedNerdLoadTests(unittest.TestCase):
   os.environ['OPENAI_API_KEY']='sk-host-fixture-key'
   self.addCleanup(os.environ.pop,'OPENAI_API_KEY')
   data,_=self.bundle_cfg(provider='openai');d=self.loader.review('nerd.zip',base64.b64encode(data).decode())
-  r=self.loader.load(d['token'],owner='visitor:'+'a'*32)
-  pid=self.loader.workspaces[r['url'].strip('/')]['process'].pid
-  env=open('/proc/%d/environ'%pid,'rb').read().decode('utf-8','replace')
-  self.assertNotIn('sk-host-fixture-key',env)
-  try:
-   with open('/proc/%d/status'%pid) as fh:rss=int([l for l in fh if l.startswith('VmRSS')][0].split()[1])
-   print('HOSTED_CHILD_RSS_KB=%d'%rss)
-  except IndexError:pass
+  r,env=self.load_with_captured_child_env(d['token'],owner='visitor:'+'a'*32)
+  self.assertNotIn('sk-host-fixture-key',env.get('OPENAI_API_KEY',''))
  def test_desktop_child_keeps_declared_env(self):
   nerdload.GALLERY_CHILDREN=None
   os.environ['OPENAI_API_KEY']='sk-desktop-fixture-key'
   self.addCleanup(os.environ.pop,'OPENAI_API_KEY')
   data,_=self.bundle_cfg(provider='openai');d=self.loader.review('nerd.zip',base64.b64encode(data).decode())
   self.assertFalse(d['hosted'])
-  r=self.loader.load(d['token']);self.assertTrue(r['url'].startswith('http://127.0.0.1:'))
-  pid=self.loader.workspaces[r['workspace'].rsplit('/',1)[-1]]['process'].pid
-  env=open('/proc/%d/environ'%pid,'rb').read().decode('utf-8','replace')
-  self.assertIn('sk-desktop-fixture-key',env)
+  r,env=self.load_with_captured_child_env(d['token']);self.assertTrue(r['url'].startswith('http://127.0.0.1:'))
+  self.assertEqual(env.get('OPENAI_API_KEY'),'sk-desktop-fixture-key')
  def test_owner_scoping_and_unregister(self):
   data,_=self.bundle_cfg();d=self.loader.review('nerd.zip',base64.b64encode(data).decode())
   r=self.loader.load(d['token'],owner='visitor:'+'a'*32);slug=r['url'].strip('/')

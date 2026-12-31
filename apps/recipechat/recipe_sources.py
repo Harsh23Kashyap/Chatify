@@ -36,6 +36,16 @@ def _meal_text(m):
         parts.append('Dish: %s%s' % (cat, (' (%s cuisine)' % area) if area else ''))
     if tags:
         parts.append('Tags: %s' % tags.replace(',', ', '))
+    instr = re.sub(r'\s+', ' ', str(m.get('strInstructions') or '')).strip()
+    conflicts = _measure_conflicts([
+        ('%s %s' % (str(m.get('strMeasure%d' % i) or '').strip(),
+                    str(m.get('strIngredient%d' % i) or '').strip())).strip()
+        for i in range(1, 21) if str(m.get('strIngredient%d' % i) or '').strip()
+    ], instr)
+    if conflicts:
+        parts.append('Source consistency note: the ingredient card and method give different quantities. ' +
+                     'The card lists ' + '; '.join(conflicts) +
+                     '. The source does not reconcile these amounts. Do not recommend following either field over the other.')
     ings = []
     for i in range(1, 21):
         ing = str(m.get('strIngredient%d' % i) or '').strip()
@@ -44,10 +54,49 @@ def _meal_text(m):
             ings.append(('%s %s' % (meas, ing)).strip())
     if ings:
         parts.append('Ingredients:\n- ' + '\n- '.join(ings))
-    instr = re.sub(r'\s+', ' ', str(m.get('strInstructions') or '')).strip()
     if instr:
         parts.append('Method: ' + instr[:3500])
     return '\n'.join(parts)
+
+def _measure_conflicts(ingredients, instructions):
+    """Find ingredient names with different explicit quantities across fields."""
+    if not ingredients or not instructions:
+        return []
+    amount = r'(?:\d+(?:[.,]\d+)?(?:\s*/\s*\d+)?|\d+\s+\d+/\d+|\d+/\d+|one|two|three|four|five|six|half|a quarter)'
+    unit = r'(?:g|kg|mg|ml|l|oz|ounces?|pounds?|lb|cups?|tbsp|tsp|tablespoons?|teaspoons?|cloves?|whole|large|medium|small)'
+    measure = re.compile(r'(?i)^\s*(' + amount + r')\s*(' + unit + r')?\b')
+    prep = re.compile(r'\b(?:chopped|sliced|diced|minced|grated|beaten|peeled|finely|freshly)\b.*$', re.I)
+    def key(name):
+        words = re.findall(r'[a-z]+', name.lower())
+        normalized = {w[:-1] if w.endswith('s') and not w.endswith('ss') else w for w in words
+                      if w not in {'large', 'medium', 'small', 'fresh', 'of', 'and'}}
+        if normalized & {'bacon', 'pancetta', 'guanciale'}:
+            normalized.add('pork')
+        return normalized
+    def card_rows():
+        for line in ingredients:
+            line = line.strip().lstrip('- ').strip()
+            m = measure.match(line)
+            if not m:
+                continue
+            name = prep.sub('', line[m.end():]).strip(' ,.-')
+            yield m.group(1).lower(), (m.group(2) or '').lower(), name, key(name)
+    method_rows = []
+    for m in re.finditer(r'(?i)\b(' + amount + r')\s*(' + unit + r')?\s+([a-z][a-z -]{1,35})', instructions):
+        name = prep.sub('', m.group(3)).strip(' ,.-')
+        method_rows.append((m.group(1).lower(), (m.group(2) or '').lower(), name, key(name)))
+    conflicts = []
+    for card_amount, card_unit, name, words in card_rows():
+        matches = [row for row in method_rows if words and row[3] and
+                   (words <= row[3] or row[3] <= words or len(words & row[3]) >= 1)]
+        different = [row for row in matches if (card_amount, card_unit) != (row[0], row[1])]
+        if different and len(different) == len(matches):
+            method_amount, method_unit = different[0][:2]
+            card_measure = (card_amount + ((' ' + card_unit) if card_unit else '')).strip()
+            method_measure = (method_amount + ((' ' + method_unit) if method_unit else '')).strip()
+            conflicts.append('%s (ingredient card %s, method %s)' %
+                             (name, card_measure, method_measure))
+    return conflicts
 
 def mealdb(query, k=6):
     q = _keywords(query)

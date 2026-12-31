@@ -416,7 +416,15 @@ def generate_code(provider, cfg, kind, brief, sample="", research=""):
 
 RUNNER = r"""
 import sys, json, resource
-resource.setrlimit(resource.RLIMIT_AS, (768 * 2**20, 768 * 2**20)); resource.setrlimit(resource.RLIMIT_CPU, (20, 20)); resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))
+def lower_limit(kind, requested):
+    soft, hard = resource.getrlimit(kind)
+    ceiling = requested if hard == resource.RLIM_INFINITY else min(requested, hard)
+    safe_soft = ceiling if soft == resource.RLIM_INFINITY else min(soft, ceiling)
+    resource.setrlimit(kind, (safe_soft, ceiling))
+if sys.platform != "darwin":
+    lower_limit(resource.RLIMIT_AS, 768 * 2**20)
+lower_limit(resource.RLIMIT_CPU, 20)
+lower_limit(resource.RLIMIT_FSIZE, 0)
 spec = json.loads(sys.stdin.read())
 ns = {"__name__": "helper"}
 exec(compile(spec["code"], "helper.py", "exec"), ns)

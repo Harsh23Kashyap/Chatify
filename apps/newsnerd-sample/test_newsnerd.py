@@ -22,14 +22,26 @@ class Tests(unittest.TestCase):
         with patch.dict(os.environ,{'GNEWS_API_KEY':'FAKE_UNIT_TEST_ONLY'}),patch('urllib.request.urlopen') as req:
             self.assertEqual(n.gnews('what is the news?',6),[]);req.assert_not_called()
     def test_demo_starters_are_answerable_from_the_guide(self):
-        # The default app is the offline demo: its only corpus is the setup
-        # guide, so a starter the guide cannot answer is a broken promise.
-        import yaml
+        # Exercise the actual offline runtime, not just lexical retrieval. This
+        # catches starters whose only retrieved passage is not useful to a reader.
+        from chatify import schema
         from chatify.connectors.local_files import LocalFiles
-        cfg=yaml.safe_load((Path(__file__).parent/'app.yaml').read_text())
+        from chatify.pipeline import Engine
+        from chatify.providers import Mock
+        from chatify.store import Store
+        cfg=schema.load(str(Path(__file__).parent/'app.yaml'))
         lf=LocalFiles({'id':'guide','label':'guide','path':'docs'},str(Path(__file__).parent))
         for q in cfg['app']['examples']:
             self.assertTrue(lf.search(q,6),q)
+        engine=Engine(cfg,Store(':memory:'),provider=Mock(cfg))
+        expected=['what newsnerd does','does not fetch live news','check a source passage']
+        for q,needle in zip(cfg['app']['examples'],expected):
+            result=engine.ask('local',engine.store.new_chat('local'),q)
+            answer=result['answer']
+            self.assertIn(needle,answer.lower(),(q,answer))
+            self.assertIn('[1]',answer)
+            self.assertNotIn('X-Api-Key',answer)
+            self.assertNotIn('01-how-newsnerd-works',answer)
         self.assertNotIn('Free API results are delayed',cfg['app']['footer'])
     def test_all_config_fields(self):
         import yaml
@@ -39,5 +51,5 @@ class Tests(unittest.TestCase):
                 self.assertIn(key,raw)
                 if isinstance(value,dict):check(raw[key],value)
         for f in Path(__file__).parent.glob('app*.yaml'):
-            raw=yaml.safe_load(f.read_text());validate(raw);check(raw,DEFAULTS)
+            raw=yaml.safe_load(f.read_text());merged=validate(raw);check(merged,DEFAULTS)
 if __name__=='__main__':unittest.main()

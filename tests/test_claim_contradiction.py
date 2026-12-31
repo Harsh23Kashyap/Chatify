@@ -46,6 +46,31 @@ class ClaimContradiction(unittest.TestCase):
         self.assertTrue(rows[0]['supported'], 'the ledger is expected to miss this; the model check is the guard')
         self.assertEqual(rows[0]['bad_numbers'], [])
 
+    def test_ledger_rejects_same_count_with_opposite_sealed_status(self):
+        evidence = [{'n': 1, 'title': 'Perseverance sample report',
+                     'text': 'The report said five sample tubes were empty and three filled tubes remained unsealed.'}]
+        rows = Engine.ledger('Three filled sample tubes remained sealed [1].', evidence)
+        self.assertEqual(len(rows), 1)
+        self.assertFalse(rows[0]['supported'])
+        self.assertEqual(rows[0]['status_conflicts'], ['3 tubes reported unsealed, answer says sealed'])
+
+    def test_ledger_accepts_the_source_sealed_status_and_separate_counts(self):
+        evidence = [{'n': 1, 'title': 'Perseverance sample report',
+                     'text': 'The report said five sample tubes were empty and three filled tubes remained unsealed.'}]
+        rows = Engine.ledger('Three filled sample tubes remained unsealed [1].', evidence)
+        self.assertTrue(rows[0]['supported'])
+        empty = Engine.ledger('Five sample tubes were empty [1].', evidence)
+        self.assertTrue(empty[0]['supported'])
+
+    def test_ledger_rejects_denial_of_numbers_explicitly_in_source(self):
+        evidence = [{'n': 1, 'title': 'Perseverance sample report',
+                     'text': 'Exactly five (5) sample tubes were empty. Exactly three (3) filled sample tubes remained unsealed.'}]
+        answer = 'There are no numbers provided about empty or unsealed tubes in the December 8 report [1].'
+        rows = Engine.ledger(answer, evidence)
+        self.assertEqual(len(rows), 1)
+        self.assertFalse(rows[0]['supported'])
+        self.assertEqual(rows[0]['status_conflicts'], ['answer denies a tube count explicitly reported by the source'])
+
     def test_contradiction_verdict_reaches_the_reader(self):
         e = self.engine()
         e.provider = Mock()
@@ -56,6 +81,14 @@ class ClaimContradiction(unittest.TestCase):
         system, user = [m['content'] for m in e.provider.complete.call_args.args[0]]
         self.assertIn('asserts the opposite of what its cited passage says', system)
         self.assertIn(ANSWER, user)
+
+    def test_malformed_table_only_verdict_is_not_exposed_as_a_claim(self):
+        e = self.engine()
+        e.provider = Mock()
+        e.provider.complete.return_value = 'UNSUPPORTED: |'
+        note = e.check_support('Weather: dry [1].', EV, context='')
+        self.assertIn('invalid result', note)
+        self.assertNotIn('|', note)
 
     def test_the_checker_reads_only_the_passages_the_answer_cites(self):
         # Cost control for the demo: the verdict is short, so it must not wait on
@@ -105,6 +138,18 @@ class ClaimContradiction(unittest.TestCase):
         # only the generic not-independently-verified note. Enabling it is a
         # product decision (one more model call per answer), not a default.
         self.assertFalse(Engine(schema.validate({}), Store(':memory:')).prompts.enabled('faithfulness'))
+
+    def test_app_can_enable_support_check_and_pass_its_answer_policy_to_checker(self):
+        cfg = schema.validate({'prompt': {'verify_support': True,
+                                          'system': 'Sealed and unsealed mean opposite things.'}})
+        engine = Engine(cfg, Store(':memory:'))
+        engine.cfg['provider']['type'] = 'ollama'
+        self.assertTrue(engine._llm_on('faithfulness'))
+        self.assertIn('Sealed and unsealed mean opposite things.', engine.stage_prompt('faithfulness'))
+
+    def test_support_check_setting_must_be_boolean(self):
+        with self.assertRaisesRegex(schema.ConfigError, 'verify_support'):
+            schema.validate({'prompt': {'verify_support': 'true'}})
 
 
 if __name__ == '__main__':

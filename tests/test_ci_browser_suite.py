@@ -24,6 +24,23 @@ class BrowserOrchestrationTests(unittest.TestCase):
   from unittest.mock import patch
   with patch.dict(os.environ,{'OPENAI_API_KEY':'not-real','GITHUB_TOKEN':'not-real'}):
    self.assertNotIn('OPENAI_API_KEY',suite.base_env());self.assertNotIn('GITHUB_TOKEN',suite.base_env())
+ def test_download_directory_can_be_overridden_without_forwarding_credentials(self):
+  import os
+  from unittest.mock import patch
+  with patch.dict(os.environ,{'CHATIFY_DOWNLOADS_DIR':'/tmp/chatify-test-downloads','CHROME_EXECUTABLE':'/opt/test/chrome','PYTHON_EXECUTABLE':'/opt/test/python','OPENAI_API_KEY':'not-real'}):
+   self.assertEqual(suite.base_env()['CHATIFY_DOWNLOADS_DIR'],'/tmp/chatify-test-downloads')
+   self.assertEqual(suite.base_env()['CHROME_EXECUTABLE'],'/opt/test/chrome')
+   self.assertEqual(suite.base_env()['PYTHON_EXECUTABLE'],'/opt/test/python')
+   self.assertNotIn('OPENAI_API_KEY',suite.base_env())
+ def test_native_zoom_uses_host_driver_on_macos_and_xvfb_on_linux(self):
+  from unittest.mock import patch
+  with patch.object(suite.sys,'platform','darwin'):
+   mac=suite.case_command('settings_native_browser_zoom_browser.cjs',[])
+   self.assertEqual(mac[0],'node')
+  with patch.object(suite.sys,'platform','linux'):
+   linux=suite.case_command('settings_native_browser_zoom_browser.cjs',[])
+   self.assertEqual(linux[:2],['xvfb-run','-a'])
+   self.assertEqual(linux[2],'node')
  def test_shards_cover_once(self):
   cases=sorted(suite.load_manifest()['cases']);seen=[]
   for shard in range(12):seen.extend(n for n in cases if suite.shard_of(n,12)==shard)

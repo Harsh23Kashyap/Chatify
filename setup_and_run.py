@@ -34,7 +34,11 @@ def is_wsl():
 def port_free(port, host="127.0.0.1"):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 0)
-        return s.connect_ex((host, port)) != 0
+        try:
+            s.bind((host, port))
+            return True
+        except OSError:
+            return False
 
 
 def pick_port(want, tries=20):

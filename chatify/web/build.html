@@ -6,22 +6,24 @@
 
 <section id="buildDescribe" class="build-screen" aria-labelledby="buildTitle">
 <p class="build-eyebrow">Build with AI</p>
-<h1 id="buildTitle">Describe it. <em>Chatify builds it.</em></h1>
-<p class="build-sub">Tell us who your app is for and what it should answer. Chatify drafts the whole cited-source chat app - sources, answer prompts, design and wording. You review everything before anything is saved, try the app locally, then publish it yourself.</p>
-<div class="build-composer"><textarea id="buildBrief" rows="3" maxlength="4000" placeholder="A research assistant that answers questions about recent cancer immunotherapy papers, for graduate students…" aria-label="Describe your app"></textarea><button type="button" id="buildToSources" class="build-go" disabled>Build with AI <span aria-hidden="true">→</span></button></div>
-<div class="build-examples" aria-label="Try an example"><span>Try:</span><button type="button" class="build-chip">A research assistant for recent cancer immunotherapy papers</button><button type="button" class="build-chip">A nutrition Q&amp;A for my students, cited from research</button><button type="button" class="build-chip">A helper for our internal lecture notes and slides</button></div>
-<p class="build-alt">Just looking? <a href="/" id="buildGalleryLink">Try an existing app</a> · Advanced: <a href="/settings.html">full Configuration</a> <span class="build-alt-note">(a shared app's settings are read-only; your own copy is editable)</span></p>
+<h1 id="buildTitle" tabindex="-1">What should your app <em>help people do?</em></h1>
+<p class="build-sub">Describe who will use it, a question they might ask, and where the answer should come from. You’ll choose sources, review the draft, and try your app.</p>
+<div class="build-composer"><textarea id="buildBrief" rows="3" maxlength="4000" placeholder="Help new students find deadlines and services in our campus handbook…" aria-label="Describe your app"></textarea><button type="button" id="buildToSources" class="build-go" disabled>Choose sources <span aria-hidden="true">→</span></button></div>
+<p id="buildModeStatus" class="build-mode-status" role="status">Checking setup options…</p>
+<div class="build-examples" aria-label="Try an example"><span>Try:</span><button type="button" class="build-chip">Track new research</button><button type="button" class="build-chip">Answer from a handbook</button><button type="button" class="build-chip">Study from my notes</button></div>
+<button type="button" id="undoBuildExample" class="build-ghost" hidden>Restore previous description</button>
+<p class="build-alt">Just looking? <a href="/" id="buildGalleryLink">Try an existing app</a> · <a href="/settings.html#sec-model">Edit settings by hand</a> <span class="build-alt-note">(a shared app's settings are read-only; your own copy is editable)</span></p>
 <p class="build-note" id="buildResume" hidden></p>
 <div class="build-how"><div><b>Describe</b><span>Plain words, no settings.</span></div><div><b>Confirm sources</b><span>We suggest, you decide.</span></div><div><b>Review, then save</b><span>Nothing is applied until you confirm.</span></div></div>
 </section>
 
 <section id="buildSources" class="build-screen" hidden aria-labelledby="sourcesTitle">
 <p class="build-eyebrow">Step 2 of 6</p>
-<h1 id="sourcesTitle">Choose your evidence</h1>
+<h1 id="sourcesTitle" tabindex="-1">Where should answers come from?</h1>
 <p class="build-sub" id="sourcesRecap"></p>
-<p class="build-note" id="sourcesNote">Suggested from your description. Nothing is connected yet - Chatify tests sources after the build, and you can change everything later.</p>
+<p class="build-note" id="sourcesNote">Choose the materials your app should look up. You can test access in the preview workspace.</p>
 <div id="sourceCards" class="build-cards" role="list"></div>
-<div class="build-addwrap"><p class="build-addlabel">Add another source</p><div id="sourceCatalog" class="build-catalog" role="list"></div></div>
+<div class="build-addwrap"><p class="build-addlabel">Choose a source</p><div id="sourceCatalog" class="build-catalog"></div></div>
 <details class="build-why"><summary>Why did Chatify choose these?</summary><p id="sourcesWhy"></p></details>
 <p class="build-note" id="buildProviderNote" role="status"></p>
 <div id="buildSourceKeySetup"></div>
@@ -29,13 +31,13 @@
 <p class="build-note" id="buildCostNote" role="status" aria-live="polite" hidden></p>
 <label class="build-consent"><input type="checkbox" id="buildConsent"><span>I agree to send this description and source plan to the configured model. A build uses model requests that may cost money. Do not enter keys or private data.</span></label>
 <div class="build-actions"><button type="button" id="buildBack1" class="build-ghost">Back</button><button type="button" id="buildReturnReview" class="build-ghost" hidden>Return to your ready draft <span aria-hidden="true">&rarr;</span></button><button type="button" id="buildStart" class="build-go" disabled>Confirm sources and build</button></div>
-<div class="build-skipline"><span class="build-note" id="buildSkipNote">No model budget? </span><button type="button" id="buildStarter" class="build-ghost" disabled>Create a starter draft instead - free, no AI</button></div>
-<p class="build-note">The starter draft uses your chosen sources with default wording. You can refine everything with an AI build or in the full builder later.</p>
+<div class="build-skipline"><span class="build-note" id="buildSkipNote">Need a starting point? </span><button type="button" id="buildStarter" class="build-ghost" disabled>Create starter without AI</button></div>
+<p class="build-note" id="buildStarterHint"></p>
 </section>
 
 <section id="buildProgress" class="build-screen" hidden aria-labelledby="progressTitle">
 <p class="build-eyebrow">Step 3 of 6</p>
-<h1 id="progressTitle">Building your app</h1>
+<h1 id="progressTitle" tabindex="-1">Building your app</h1>
 <div class="build-orbitwrap"><span class="cc-spin" id="buildOrbit" aria-hidden="true"></span></div>
 <p class="build-phase" id="buildPhase" role="status" aria-live="polite">Starting…</p>
 <p class="build-counts" id="buildCounts"></p>
@@ -50,30 +52,38 @@
 
 <section id="buildReview" class="build-screen" hidden aria-labelledby="reviewTitle">
 <p class="build-eyebrow">Step 4 of 6</p>
-<h1 id="reviewTitle">Review your app</h1>
+<h1 id="reviewTitle" tabindex="-1">Review your app</h1>
 <p class="build-sub">Everything the build would save, in plain terms. Nothing is applied until you choose Save.</p>
 <div id="reviewBody" class="build-review"></div>
 <p class="build-note" id="reviewNotice"></p>
 <p class="build-note" id="reviewError" role="alert" hidden></p>
-<div class="build-actions"><span class="build-orbitwrap build-orbitwrap-inline" id="reviewBusy" hidden role="status" aria-live="polite"><span class="cc-spin" id="reviewOrbit" aria-hidden="true"></span><span class="build-phase" id="reviewPhase">Saving…</span></span><button type="button" id="reviewBack" class="build-ghost">Back to sources</button><button type="button" id="reviewSave" class="build-go">Save and try this app</button><button type="button" id="reviewAdjust" class="build-ghost">Adjust in the full builder</button></div>
+<div class="build-actions"><span class="build-orbitwrap build-orbitwrap-inline" id="reviewBusy" hidden role="status" aria-live="polite"><span class="cc-spin" id="reviewOrbit" aria-hidden="true"></span><span class="build-phase" id="reviewPhase">Saving…</span></span><button type="button" id="reviewBack" class="build-ghost">Back to sources</button><button type="button" id="reviewSave" class="build-go">Save and open preview</button><button type="button" id="reviewAdjust" class="build-ghost">Edit this draft</button></div>
 </section>
 
 <section id="buildYourApp" class="build-screen" hidden aria-labelledby="yourappTitle">
 <p class="build-eyebrow">Step 5 of 6</p>
-<h1 id="yourappTitle" aria-live="polite">Checking your workspace…</h1>
+<h1 id="yourappTitle" tabindex="-1" aria-live="polite">Checking your workspace…</h1>
 <p class="build-sub" id="yourappSub">A local preview workspace, separate from this app. Play with it, check its evidence, change how it answers, and come back here to publish.</p>
 <div class="build-actions"><a id="yourappOpen" class="build-go" href="#" target="_blank" rel="noopener">Open your app <span aria-hidden="true">→</span></a><span class="build-note" id="yourappUrl"></span></div>
-<div class="build-actions" id="yourappExpired" hidden>
-<button type="button" id="expiredRestart" class="build-go">Start it again from the saved draft</button>
-<button type="button" id="expiredRecheck" class="build-ghost">Check again</button>
+<div class="build-block" id="yourappExpired" hidden role="status">
+<p class="build-blocktitle" id="expiredTitle">Workspace expired</p>
+<p class="build-note" id="expiredExplanation">The server no longer has this workspace, so its links would only return “not found”. Your saved draft on this server is the way back: review it and start a fresh workspace, or download its YAML configuration as a backup. The old workspace and its chats are not guaranteed to have survived.</p>
+<div class="build-actions"><button type="button" id="restartWorkspace" class="build-go" hidden>Start it again from the saved draft</button><button type="button" id="expiredRestart" class="build-go">Review and restart from saved draft</button><button type="button" id="expiredDownload" class="build-ghost">Download saved draft</button><button type="button" id="expiredRecheck" class="build-ghost">Check again</button></div>
+<p class="build-note" id="expiredNote" role="status"></p>
 </div>
 <div class="build-actions">
-<button type="button" id="expiredDownload" class="build-ghost" hidden>Take this app home · Download ZIP</button>
-<p class="build-note" id="expiredNote" role="status"></p>
+<button type="button" id="takeHome" class="build-ghost" hidden>Take this app home · Download ZIP</button>
+<p class="build-note" id="downloadNote" role="status"></p>
+</div>
+
+<div id="previewChecklist" class="build-preview-checklist" aria-label="Preview checklist">
+<div><b>1. Open preview</b><span id="previewStatus" role="status">Checking workspace</span></div>
+<div><b>2. Check sources</b><span id="sourceCheckStatus" role="status">Waiting for a check</span></div>
+<div><b>3. Try a question</b><span>Open the preview, ask a question, and inspect a cited passage.</span></div>
 </div>
 
 <div class="build-block"><p class="build-blocktitle">Check the evidence</p>
-<p class="build-note">Sends one test request to each source in your app. No model calls, no cost.</p>
+<p class="build-note">Checks your configured sources without asking a model. Add any missing documents in the preview workspace first.</p>
 <div class="build-actions"><button type="button" id="checkSources" class="build-ghost">Check evidence sources</button></div>
 <div id="checkBusy" class="build-inlinebusy" hidden><span class="cc-spin cc-spin-sm" aria-hidden="true"></span><span class="build-note">Asking each source…</span></div>
 <div id="checkResults"></div></div>
@@ -91,12 +101,12 @@
 <p class="build-note" id="versionNote" role="status"></p>
 </div>
 
-<div class="build-actions"><button type="button" id="toPublish" class="build-go">Publish to the internet <span aria-hidden="true">→</span></button></div>
+<div class="build-actions"><button type="button" id="toPublish" class="build-go">Prepare to publish <span aria-hidden="true">→</span></button></div>
 </section>
 
 <section id="buildPublish" class="build-screen" hidden aria-labelledby="publishTitle">
 <p class="build-eyebrow">Step 6 of 6</p>
-<h1 id="publishTitle">Publish your app</h1>
+<h1 id="publishTitle" tabindex="-1">Prepare your deployment</h1>
 <p class="build-sub">Chatify cannot deploy for you - no cloud account is connected. You get a ready package and a checklist, and each step happens in your own accounts.</p>
 
 <div class="build-block"><p class="build-blocktitle">1 · Readiness check</p>

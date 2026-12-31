@@ -8,6 +8,26 @@ r = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(r)
 
 class RecipeNameQueryTests(unittest.TestCase):
+    def test_conflicting_card_and_method_quantities_are_flagged(self):
+        text = r._meal_text({
+            'strMeal': 'Spaghetti alla Carbonara',
+            'strIngredient1': 'Spaghetti', 'strMeasure1': '320 g',
+            'strIngredient2': 'Egg yolks', 'strMeasure2': '6',
+            'strIngredient3': 'Bacon', 'strMeasure3': '150 g',
+            'strInstructions': 'Use 350 g spaghetti, 3 eggs and 100 g pancetta.'})
+        self.assertIn('Ingredients:\n- 320 g Spaghetti', text)
+        self.assertIn('Source consistency note:', text)
+        self.assertIn('Spaghetti (ingredient card 320 g, method 350 g)', text)
+        self.assertIn('Egg yolks (ingredient card 6, method 3)', text)
+        self.assertIn('Bacon (ingredient card 150 g, method 100 g)', text)
+        self.assertLess(text.index('Source consistency note:'), text.index('Ingredients:'))
+        self.assertIn('Do not recommend following either field', text)
+
+    def test_matching_card_and_method_quantity_has_no_conflict_note(self):
+        text = r._meal_text({'strIngredient1': 'Bacon', 'strMeasure1': '150 g',
+                             'strInstructions': 'Cook 150 g bacon until crisp.'})
+        self.assertNotIn('Source consistency note:', text)
+
     def test_margherita_name_order_and_unrelated_pizza(self):
         seen=[]
         def get(url):

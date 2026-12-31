@@ -15,6 +15,7 @@ const assert = require('assert');
 const ROOT = process.env.CHATIFY_REPO || process.cwd();
 const PORT = Number(process.env.CHAT_GONE_PORT || 8199);
 const BASE = 'http://127.0.0.1:' + PORT;
+const PYTHON = process.env.PYTHON_EXECUTABLE || process.env.PYTHON || 'python3';
 
 const waitPort = () => new Promise((resolve, reject) => {
   const end = Date.now() + 30000;
@@ -24,7 +25,7 @@ const waitPort = () => new Promise((resolve, reject) => {
 });
 
 const startServer = async (appDir) => {
-  const proc = spawn('python3', ['-m', 'chatify', 'run', path.join(appDir, 'app.yaml'), '--port', String(PORT)],
+  const proc = spawn(PYTHON, ['-m', 'chatify', 'run', path.join(appDir, 'app.yaml'), '--port', String(PORT)],
     { cwd: ROOT, env: { ...process.env, PYTHONPATH: ROOT }, stdio: 'ignore', detached: true });
   await waitPort();
   return proc;
@@ -37,7 +38,7 @@ const stop = (proc) => { try { process.kill(-proc.pid, 'SIGTERM'); } catch (_) {
   fs.cpSync(path.join(ROOT, 'apps', 'minimal'), appDir, { recursive: true });
   fs.rmSync(path.join(appDir, 'data'), { recursive: true, force: true });
   let server = await startServer(appDir);
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const b = await chromium.launch({ executablePath: process.env.CHROME_EXECUTABLE || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   try {
     const p = await b.newPage({ viewport: { width: 1024, height: 664 } });
     const errors = [];

@@ -16,13 +16,23 @@ class GuidedTours(unittest.TestCase):
   css=(W/'tour.css').read_text()
   for text in ['prefers-reduced-motion','100dvh','max-height:540px',':focus-visible']:self.assertIn(text,css)
  def test_preview_does_not_autostart_main_guide(self):
-  s=(W/'app.js').read_text();self.assertLess(s.index('if (PREVIEW) { previewMode(); return; }'),s.index('drawThread(); loadList(); loadSuggestions();'))
+  s=(W/'app.js').read_text();main_start='drawThread(); loadList(); restoreFailedQuestion(); loadSuggestions().finally(restoreFailedQuestion);'
+  self.assertIn(main_start,s)
+  self.assertLess(s.index('if (PREVIEW) { previewMode(); return; }'),s.index(main_start))
  def test_current_tabs_and_honest_save_scopes(self):
   s=(W/'tour.js').read_text();config=s.split('const configSteps=[')[1].split('const chatSteps=')[0]
   for text in ['Workspace','Answers','Appearance','Maintenance','Find a setting','Build with AI','Nothing is saved until you confirm','cannot change settings']:
    self.assertIn(text,config)
   self.assertNotIn('Configuration, Frontend and App management',config)
   self.assertNotIn('Presets give you ready-made configurations',config)
+
+ def test_chat_tour_names_and_highlights_hidden_source_scope_route(self):
+  s=(W/'tour.js').read_text()
+  step=s.split('const chatSteps=[')[1].split('window.CCTour=')[0]
+  self.assertIn('open the composer ellipsis first',step)
+  self.assertIn('"target": "#scopeBtn", "alt": "#toolsToggle"',step)
+  self.assertIn('a[href$="/run-locally.html"]',s)
+  self.assertIn("alt:'#navToggle'",s)
 
  def test_quiet_guide_has_no_decorative_scene_or_transform(self):
   s=(W/'tour.js').read_text()

@@ -16,9 +16,9 @@ app:
   footer: Offline demo. Answers come from the setup guide, not live news. Live
     news needs a configured API key.
   examples:
-  - What is NewsNerd?
-  - How delayed are the free GNews and NewsAPI results?
-  - Do citations verify a publisher's claim?
+  - What can I ask about NewsNerd?
+  - Does the offline demo fetch live news?
+  - What can I check in a source passage?
   language: en
   theme: light
 provider:
