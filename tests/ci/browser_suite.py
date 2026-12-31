@@ -37,7 +37,7 @@ def variants(name):
 
 def base_env():
     # Deliberately do not forward account/service credentials to fixture/test children.
-    allowed = ('PATH','HOME','LANG','LC_ALL','DISPLAY','XAUTHORITY','TMPDIR','PLAYWRIGHT_MODULE','PYTHONPATH','PYTHONUNBUFFERED')
+    allowed = ('PATH','HOME','LANG','LC_ALL','DISPLAY','XAUTHORITY','TMPDIR','PLAYWRIGHT_MODULE','PYTHONPATH','PYTHONUNBUFFERED','CHATIFY_DOWNLOADS_DIR','CHROME_EXECUTABLE','PYTHON_EXECUTABLE')
     return {k:os.environ[k] for k in allowed if k in os.environ}
 
 @contextlib.contextmanager
@@ -101,12 +101,17 @@ def run_case(name, kind, variant, args, extra, output):
     with tempfile.TemporaryDirectory(prefix='chatify-ci-') as tmp:
         folder=pathlib.Path(tmp);env=base_env();env.update(extra)
         env.update(PYTHONPATH=str(ROOT),CHATIFY_FIXTURE_YAML=str(ROOT/'tests/fixtures/builder-trip.yaml'),CHATIFY_TEST_OUTPUT=str(folder),CHATIFY_UI_EVIDENCE_DIR=str(folder),CI_CASE=name)
-        command=([sys.executable] if name.endswith('.py') else ['node'])+[str(ROOT/'tests'/name)]+args
-        if name.startswith('settings_native_browser_zoom_'):command=['xvfb-run','-a']+command
+        command=case_command(name,args)
         manager=fixture(kind,folder,env) if kind not in ('node','self') else contextlib.nullcontext()
         logpath=output/(name+'.'+variant+'.log')
         try:
             with manager, logpath.open('w') as log:
+                # Native Chrome zoom tests use the user's real browser profile.
+                # The local app is also reachable as localhost, which avoids
+                # profile rules that can block the numeric loopback host.
+                if name.startswith('settings_native_browser_zoom_'):
+                    env['CHATIFY_TEST_URL']=env['CHATIFY_TEST_URL'].replace('127.0.0.1','localhost')
+                    env['CHATIFY_URL']=env['CHATIFY_TEST_URL']
                 proc=subprocess.Popen(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
                 try:code=proc.wait(timeout=360)
                 except subprocess.TimeoutExpired:
@@ -133,6 +138,12 @@ def shard_of(name,shards):
     # with the spread check in tests/test_ci_browser_suite.py in view.
     return int(hashlib.sha1((SHARD_SALT+name).encode('utf-8')).hexdigest(),16)%shards
 
+def case_command(name,args):
+    command=([sys.executable] if name.endswith('.py') else ['node'])+[str(ROOT/'tests'/name)]+args
+    if name.startswith('settings_native_browser_zoom_') and sys.platform.startswith('linux'):
+        command=['xvfb-run','-a']+command
+    return command
+
 def main():
     p=argparse.ArgumentParser();p.add_argument('--shard',type=int,default=0);p.add_argument('--shards',type=int,default=12);p.add_argument('--list',action='store_true');p.add_argument('--case');a=p.parse_args()
     if not 0<=a.shard<a.shards:p.error('invalid shard')
@@ -142,7 +153,8 @@ def main():
     # case re-ran forty others and moved unrelated reds around the matrix.
     selected=[n for n in cases if shard_of(n,a.shards)==a.shard] if not a.case else [a.case]
     if a.list:print(json.dumps({'total_scripts':len(cases),'selected':selected,'excluded':manifest['excluded']},indent=2));return
-    output=pathlib.Path(tempfile.mkdtemp(prefix='chatify-ci-logs-'));pathlib.Path('/downloads').mkdir(exist_ok=True)
+    output=pathlib.Path(tempfile.mkdtemp(prefix='chatify-ci-logs-'))
+    pathlib.Path(os.environ.get('CHATIFY_DOWNLOADS_DIR','/downloads')).mkdir(parents=True,exist_ok=True)
     rows=[]
     for name in selected:
         for variant,args,env in variants(name):rows.append((name,variant,run_case(name,manifest['cases'][name],variant,args,env,output)))

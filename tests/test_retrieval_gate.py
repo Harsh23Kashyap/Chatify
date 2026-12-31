@@ -105,6 +105,44 @@ class FallbackWording(unittest.TestCase):
         self.assertNotIn("Mode collapse in diffusion models.", a.split("\n")[-1][:60])
         self.assertIn("...", a)
 
+    def test_definition_preview_leads_with_exact_subject_and_its_definition(self):
+        # A source-only "What is a meteor?" preview should lead with the
+        # astronomy article and its definition, even when an unrelated
+        # parenthetical homonym arrived first from the connector.
+        rows = [
+            {"n": 1, "title": "Meteor (missile)", "text": "The Meteor is an air-to-air missile."},
+            {"n": 2, "title": "Meteor", "text": "A meteor, colloquially a shooting star, is a glowing streak caused when a meteoroid enters Earth's atmosphere. " + ("Further discussion of meteor observations. " * 12)},
+            {"n": 3, "title": "Meteor (film)", "text": "Meteor is a 1979 science-fiction film."},
+        ]
+        answer = Engine.fallback_answer(rows, question="What is a meteor?")
+        self.assertIn("A meteor, colloquially a shooting star", answer)
+        self.assertIn("[2]", answer)
+        self.assertNotIn("air-to-air missile", answer)
+        self.assertNotIn("science-fiction film", answer)
+
+    def test_named_planet_definition_excludes_disambiguation_homonyms(self):
+        rows = [
+            {"n": 1, "title": "Mars (disambiguation)", "text": "Mars can refer to the planet, a god, a candy company, or a city."},
+            {"n": 2, "title": "Mars", "text": "Mars is the fourth planet from the Sun. Its surface is red because of iron minerals in the soil. " + ("Mars has a thin atmosphere. " * 14)},
+            {"n": 3, "title": "Mars, Incorporated", "text": "Mars, Incorporated is an American multinational manufacturer of confectionery."},
+        ]
+        answer = Engine.fallback_answer(rows, question="What is Mars?")
+        self.assertIn("Mars is the fourth planet from the Sun", answer)
+        self.assertIn("[2]", answer)
+        self.assertNotIn("candy company", answer)
+        self.assertNotIn("manufacturer of confectionery", answer)
+
+    def test_source_only_definition_preview_uses_exact_subject_page(self):
+        evidence = [
+            {"n": 1, "title": "Meteor (missile)", "text": "The Meteor is an air-to-air missile."},
+            {"n": 2, "title": "Meteor", "text": "A meteor is a glowing streak in Earth's atmosphere."},
+            {"n": 3, "title": "Meteor (film)", "text": "Meteor is a science-fiction film."},
+        ]
+        answer = Engine.__new__(Engine).source_preview(evidence, "What is a meteor?")
+        self.assertIn("Source [2]: Meteor", answer)
+        self.assertNotIn("Source [1]: Meteor (missile)", answer)
+        self.assertNotIn("Source [3]: Meteor (film)", answer)
+
     def test_excerpt_window_prefers_rare_distinctive_terms(self):
         # Local R1 regression 2026-10-25: raw hit counts let ubiquitous terms
         # ("diffusion", "models" - repeated across the whole document) outvote

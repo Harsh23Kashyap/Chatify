@@ -6,7 +6,7 @@ const answer=[
  '| **Detail** | **Information** |','| --- | --- |',
  '| Moderate | 150 minutes [1] |','','| Vigorous | 75 minutes [1] |','',
  '| Spread | Across the week [1] |','','A closing sentence [1].'].join('\n');
-(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
+(async()=>{const b=await chromium.launch({executablePath:process.env.CHROME_EXECUTABLE||'/usr/bin/google-chrome',args:['--no-sandbox']});
  const p=await b.newPage({viewport:{width:1280,height:900}});
  await p.addInitScript(()=>localStorage.setItem('cc_tour','1'));
  await p.route('**/api/chats*',r=>r.fulfill({json:[]}));

@@ -31,6 +31,11 @@ class Tests(unittest.TestCase):
  def test_source_contract_no_card_free_endpoints_only(self):
   with patch.object(w,'_request',side_effect=[[{'id':123,'name':'Bengaluru','lat':12.97,'lon':77.59}],PAYLOAD]) as r:
    w.weatherapi('weather in Bangalore right now');self.assertEqual(r.call_count,2);self.assertEqual(r.call_args.args,('forecast.json',{'q':'id:123','days':3,'aqi':'no','alerts':'no'}))
+ def test_table_request_does_not_geocode_table_as_a_second_place(self):
+  query='Give the forecast high and low temperatures for Bangalore today and tomorrow in a table, citing each row.'
+  with patch.object(w,'_request',side_effect=[[{'id':123,'name':'Bengaluru','lat':12.97,'lon':77.59}],PAYLOAD]) as r:
+   items=w.weatherapi(query);self.assertEqual(len(items),1);self.assertEqual(r.call_count,2)
+   self.assertEqual(r.call_args_list[0].args,('search.json',{'q':'Bangalore'}))
  def test_error_never_leaks_key_or_response(self):
   secret='test-only-placeholder-not-a-real-secret'
   with patch.dict(os.environ,WEATHERAPI_API_KEY=secret),patch('urllib.request.urlopen',side_effect=urllib.error.HTTPError('https://test/?key='+secret,429,secret,{},None)) as r:

@@ -147,11 +147,15 @@ class Store:
         return i
 
     def chats(self, owner, search=""):
-        # Escape LIKE wildcards: searching "%" or "_" used to match every chat.
+        # Search the visible history surfaces, not just chat titles. Answer text
+        # is often the phrase readers remember from a saved conversation.
+        # Escape LIKE wildcards: searching "%" or "_" should stay literal.
         literal = search.lower().replace("!", "!!").replace("%", "!%").replace("_", "!_")
         like = "%" + literal + "%"
-        return self.q("SELECT id,title,pinned,created FROM chats WHERE owner=? AND deleted IS NULL AND lower(title) LIKE ? ESCAPE '!' "
-                      "ORDER BY pinned DESC, created DESC", (owner, like))
+        return self.q("SELECT c.id,c.title,c.pinned,c.created FROM chats c WHERE c.owner=? AND c.deleted IS NULL AND ("
+                      "lower(c.title) LIKE ? ESCAPE '!' OR EXISTS (SELECT 1 FROM turns t WHERE t.chat=c.id AND t.style NOT LIKE 'deleted:%' AND ("
+                      "lower(COALESCE(t.question,'')) LIKE ? ESCAPE '!' OR lower(COALESCE(t.answer,'')) LIKE ? ESCAPE '!'))) "
+                      "ORDER BY c.pinned DESC, c.created DESC", (owner, like, like, like))
 
     def chat(self, owner, chat):
         r = self.q("SELECT * FROM chats WHERE id=? AND owner=? AND deleted IS NULL", (chat, owner), one=True)

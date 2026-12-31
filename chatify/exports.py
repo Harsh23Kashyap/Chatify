@@ -38,7 +38,7 @@ def snapshot(e):
     return " · ".join(str(x) for x in [e.get("document"), "page "+str(e["page"]) if e.get("page") else e.get("section"), "version "+str(e["version"]) if e.get("version") else "", "OCR" if e.get("ocr") else "", "Title only; no abstract or article text supplied" if e.get("content_kind") == "title_only" else ""] if x)
 
 
-def source_note(errors, sources):
+def source_note(errors, sources, answer_available=True):
     """The source-skip explanation the chat UI shows, for exports: which sources
     could not search and why (live-demo gap 2026-10-25: exports showed passages
     without saying sources had been skipped)."""
@@ -47,6 +47,10 @@ def source_note(errors, sources):
     labels = {str(s.get("id")): str(s.get("label") or s.get("id")) for s in (sources or []) if isinstance(s, dict)}
     items = [(str(k), v) for k, v in errors.items()]
     all_failed = len(items) >= max(1, len(sources or []))
+    if not answer_available:
+        named = ["%s: %s" % (labels.get(sid, sid), str(msg).strip()) for sid, msg in items if isinstance(msg, str) and " " in msg]
+        details = " ".join(named) if named else ", ".join(labels.get(sid, sid) for sid, _ in items) + " could not return usable results."
+        return details + " No answer was returned."
     # A sentence-valued error names the concrete cause; a bare exception type
     # name stays behind the generic wording (mirrors the chat UI note).
     named = ["%s: %s" % (labels.get(sid, sid), str(msg).strip()) for sid, msg in items if isinstance(msg, str) and " " in msg]
@@ -59,7 +63,8 @@ def answer_markdown(app,turn,sources=None):
     out=["# "+app.get("title","Chat"),app.get("tagline",""),"", "## Question",turn['question'],"", "## Answer"]
     if answer_note(turn):out += [answer_note(turn), ""]
     out += [turn['answer']]
-    note=source_note(turn.get('source_errors'),sources if sources is not None else app.get('sources'))
+    unavailable=turn.get('model_status') in ('unreachable','invalid_answer','cut','no_key','abstained')
+    note=source_note(turn.get('source_errors'),sources if sources is not None else app.get('sources'),not unavailable)
     if note:out+=["",note]
     out+=["", "## Sources at answer time"]
     for i,e in enumerate(turn['evidence'],1):
@@ -84,9 +89,9 @@ def _covered_chars():
 _EXEMPT={'\u200c','\u200d','\ufe0f','\ufeff','\u00ad'}
 def _check_representable(blocks):
     cov=_covered_chars()
-    for _,value in blocks:
-        if isinstance(value,dict):
-            value=' '.join(value.get('headers',[])+[c for r in value.get('rows',[]) for c in r])
+    for kind,value in blocks:
+        if kind == 'table':
+            value=' '.join(cell for row in value for cell in row)
         for ch in value:
             if ch in _EXEMPT or unicodedata.combining(ch):continue
             if ord(ch) not in cov:raise ValueError('PDF font cannot represent this text. Download Markdown for full Unicode.') from None
@@ -144,7 +149,8 @@ def chat_markdown(title, turns, sources=None):
         out += ["**Q:** " + t["question"], ""]
         if answer_note(t):out += [answer_note(t), ""]
         out += [t["answer"], ""]
-        note = source_note(t.get("source_errors"), sources)
+        unavailable=t.get('model_status') in ('unreachable','invalid_answer','cut','no_key','abstained')
+        note = source_note(t.get("source_errors"), sources, not unavailable)
         if note:
             out += [note, ""]
         # A file can supply several passages, and a numbered list of titles alone made
@@ -194,44 +200,39 @@ def pdf_bytes(title, turn, accent="#173f35", tagline="", sources=None):
     if FPDF is None:
         raise RuntimeError(PDF_MISSING_EXTRA)
     blocks=[('label','ANSWER NOTE'),('title',title),('muted',tagline),('space',''),('label','YOUR QUESTION'),('question',turn['question']),('space',''),('heading','Answer')]
-    # Recompose markdown tables into readable labeled rows for narrow PDF pages.
+    # Preserve Markdown tables as actual bordered cells in the PDF.
     lines=turn['answer'].split('\n');i=0
-    cells=lambda line:[_answer_pdf_line(x.strip().replace('\\|','|'))[1] for x in re.split(r'(?<!\\)\|',line.strip().strip('|'))]
-    separator=re.compile(r'^\s*\|?\s*:?-{3,}')
+    cells=lambda line:[x.strip().replace('\\|','|') for x in re.split(r'(?<!\\)\|',line.strip().strip('|'))]
+    clean_cell=lambda value:_answer_pdf_line(value)[1]
     while i<len(lines):
         line=lines[i]
-        if '|' in line and i+1<len(lines) and separator.match(lines[i+1]):
-            headers=cells(line);i+=2
-            records=[]
+        if '|' in line and i+1<len(lines) and re.match(r'^\s*\|?\s*:?-{3,}',lines[i+1]):
+            headers=[clean_cell(value) for value in cells(line)]
+            rows=[]
+            i+=2
             while i<len(lines):
-                row=lines[i]
-                if not row.strip():
-                    # A blank line between rows is a model habit, not the end of the
-                    # table: look past it, and only stop when the next real line is prose.
-                    nxt=i
-                    while nxt<len(lines) and not lines[nxt].strip():nxt+=1
-                    if nxt<len(lines) and '|' in lines[nxt]:i=nxt;continue
-                    break
-                if '|' not in row:break
-                if separator.match(row):i+=1;continue   # a second delimiter row is not a record
-                values=cells(row)
-                # Malformed rows stay literal rather than dropping cells or prose.
+                # Model answers sometimes put a blank line between table rows.
+                # Match the browser renderer so later rows remain in the PDF table.
+                while i<len(lines) and not lines[i].strip():i+=1
+                if i>=len(lines) or '|' not in lines[i]:break
+                if re.match(r'^\s*\|?\s*:?-{3,}', lines[i]):
+                    i+=1;continue
+                values=[clean_cell(value) for value in cells(lines[i])]
                 if len(values)!=len(headers):
-                    blocks.append(_answer_pdf_line(lines[i]));i+=1;break
-                records.append(values);i+=1
-            if not records:
-                continue
-            # Two- and three-column tables are drawn as tables: a reader asking for a
-            # comparison expects to see one, and the review asked for it twice. Wider
-            # or wordier ones stay labelled rows, which read better on a narrow page.
-            if len(headers)<=3 and all(len(c)<=60 for r in records for c in r):
-                blocks.append(('table',{'headers':headers,'rows':records}))
+                    break
+                rows.append(values);i+=1
+            if rows:
+                if len(headers) <= 3 and all(len(c) <= 60 for row in rows for c in row):
+                    blocks.append(('table',[headers]+rows))
+                else:
+                    for row in rows:
+                        blocks.append(('body','; '.join('%s: %s'%(h,row[n]) for n,h in enumerate(headers))))
             else:
-                for r in records:
-                    blocks.append(('body','; '.join('%s: %s'%(h,r[n]) for n,h in enumerate(headers))))
+                blocks.append(('body',line))
             continue
         blocks.append(_answer_pdf_line(line) if line else ('space',''));i+=1
-    note=source_note(turn.get('source_errors'),sources)
+    unavailable=turn.get('model_status') in ('unreachable','invalid_answer','cut','no_key','abstained')
+    note=source_note(turn.get('source_errors'),sources,not unavailable)
     if note:blocks += [('space',''),('muted',note)]
     blocks += [('space',''),('heading','Sources at answer time')]
     for i,e in enumerate(turn['evidence'],1):
@@ -247,16 +248,44 @@ def pdf_bytes(title, turn, accent="#173f35", tagline="", sources=None):
     # (style, size, block line pitch, color) - mirrors the former hand-rolled
     # layout: same paper, margins, pitch and palette, now real Unicode fonts.
     ink=(23,36,31);mut=(99,115,107)
-    styles={'url':('',9,14,(155,56,33)),'label':('B',8,36,rgb),'title':('B',30,38,rgb),'heading':('B',20,30,rgb),'question':('B',16,24,ink),'body':('',11,17,ink),'answer_heading':('B',12,20,ink),'source':('B',10,17,rgb),'muted':('',9,14,mut)}
-    def _btext(v):
-        return v if isinstance(v,str) else ' '.join(v.get('headers',[])+[c for r in v.get('rows',[]) for c in r])
-    styles['table']=styles['body']
-    def _btext(v):
-        return v if isinstance(v,str) else ' '.join(v.get('headers',[])+[c for r in v.get('rows',[]) for c in r])
+    styles={'url':('',9,14,(155,56,33)),'label':('B',8,36,rgb),'title':('B',30,38,rgb),'heading':('B',20,30,rgb),'question':('B',16,24,ink),'body':('',11,17,ink),'answer_heading':('B',12,20,ink),'source':('B',10,17,rgb),'muted':('',9,14,mut),'table':('',10,15,ink)}
     pdf=_AnswerPDF(str(title)[:120],rgb,answer_note(turn))
     pdf.add_page()
     for bi,(kind,text) in enumerate(blocks):
         if kind=='space':pdf.ln(14);continue
+        if kind=='table':
+            from fpdf.enums import MethodReturnValue
+            columns=max(1,max(len(row) for row in text))
+            widths=[495/columns]*columns
+            table_style=styles['table']
+            pdf.set_font('noto','B',10)
+            row_heights=[]
+            for row in text:
+                height=15
+                for col in range(columns):
+                    value=row[col] if col<len(row) else ''
+                    pdf.set_font('noto','B' if row is text[0] else '',10)
+                    height=max(height,pdf.multi_cell(widths[col],15,value,dry_run=True,output=MethodReturnValue.HEIGHT,padding=5))
+                row_heights.append(height)
+            total=sum(row_heights)
+            if pdf.get_y()+total>pdf.page_break_trigger:
+                pdf.add_page()
+            for row_index,row in enumerate(text):
+                height=row_heights[row_index]
+                y=pdf.get_y();x=50
+                for col in range(columns):
+                    value=row[col] if col<len(row) else ''
+                    pdf.set_xy(x,y)
+                    if row_index==0:
+                        pdf.set_fill_color(*rgb);pdf.set_text_color(255,255,255);pdf.set_font('noto','B',10)
+                    else:
+                        pdf.set_fill_color(255,255,255);pdf.set_text_color(*ink);pdf.set_font('noto','',10)
+                    pdf.rect(x,y,widths[col],height,style='DF')
+                    pdf.multi_cell(widths[col],15,value,border=0,fill=False,align='L',new_x='LEFT',new_y='TOP',padding=5)
+                    x+=widths[col]
+                pdf.set_xy(50,y+height)
+            pdf.ln(8)
+            continue
         style,size,pitch,color=styles[kind]
         pdf.set_font('noto',style,size);pdf.set_text_color(*color)
         if kind=='heading':
@@ -266,11 +295,11 @@ def pdf_bytes(title, turn, accent="#173f35", tagline="", sources=None):
             # at the bottom of page 1 while its first source opened page 2).
             nxt=next((b for b in blocks[bi+1:] if b[0]!='space'),None)
             need=6+2*pitch
-            if nxt:
+            if nxt and nxt[0] != 'table':
                 ns,nsz,npit,_=styles[nxt[0]]
                 pdf.set_font('noto',ns,nsz)
                 import math as _m
-                need+=npit*max(1,_m.ceil(pdf.get_string_width(_btext(nxt[1]) or ' ')/495))
+                need+=npit*max(1,_m.ceil(pdf.get_string_width(nxt[1] or ' ')/495))
                 pdf.set_font('noto',style,size)
             if pdf.get_y()+need>pdf.page_break_trigger:pdf.add_page()
             y=pdf.get_y();pdf.set_draw_color(217,224,214);pdf.set_line_width(0.5);pdf.line(50,y+2,545,y+2);pdf.set_y(y+6)
@@ -285,20 +314,9 @@ def pdf_bytes(title, turn, accent="#173f35", tagline="", sources=None):
                 if bk=='space':break
                 bs,bsz,bpit,_=styles[bk]
                 pdf.set_font('noto',bs,bsz)
-                need+=bpit*max(1,_m.ceil(pdf.get_string_width(_btext(btxt) or ' ')/495))
+                need+=bpit*max(1,_m.ceil(pdf.get_string_width(btxt or ' ')/495))
             pdf.set_font('noto',style,size)
             if need<=pdf.page_break_trigger-50 and pdf.get_y()+need>pdf.page_break_trigger:pdf.add_page()
-        if kind=='table':
-            from fpdf.fonts import FontFace
-            head=FontFace(emphasis='BOLD',color=(255,255,255),fill_color=rgb)
-            with pdf.table(first_row_as_headings=True,text_align='LEFT',
-                           line_height=pitch*1.35,headings_style=head,
-                           borders_layout='HORIZONTAL_LINES') as t:
-                for r in [text['headers']]+text['rows']:
-                    row=t.row()
-                    for c in r:row.cell(c)
-            pdf.ln(4)
-            continue
         # Left-aligned text avoids the wide inter-word gaps justification opens
         # in narrow answer bullets (R5 PDF review 2026-10-25). RTL-dominant
         # paragraphs anchor right instead; the shaper reorders the runs.

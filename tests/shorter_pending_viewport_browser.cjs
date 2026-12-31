@@ -18,7 +18,7 @@ const assert = require('node:assert/strict');
   let released = false;
   await p.route('**/api/regenerate', async (r) => {
     while (!released) await new Promise((x) => setTimeout(x, 100));
-    return r.fulfill({ json: turn('t2', 'quick') });
+    return r.fulfill({ json: { ...turn('t2', 'quick'), variant_of: 't1' } });
   });
   await p.goto(process.env.CHATIFY_TEST_URL + '/');
   await p.locator('#q').waitFor();

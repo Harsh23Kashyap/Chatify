@@ -81,7 +81,7 @@ def line(event):
     return '- %s - %s%s' % (event['title'] or 'USGS event', ', '.join(bits), cite)
 
 
-def render(events):
+def render(events, table=False):
     if not events:
         return ''
     first = events[0]
@@ -92,15 +92,27 @@ def render(events):
     head += '. Not an emergency alert, prediction or safety assessment.'
     if first['n'] is not None:
         head += ' [%s]' % first['n']
+    if table:
+        def cell(value):
+            return str(value or 'Not supplied').replace('|', '\\|').replace('\n', ' ')
+        rows = ['| Place | Magnitude | Depth | Review status | Event time (UTC) |',
+                '| --- | ---: | ---: | --- | --- |']
+        for e in events:
+            mag = ('M' + e['magnitude']) if e['magnitude'] else 'Not supplied'
+            depth = (e['depth'] + ' km') if e['depth'] else 'Not supplied'
+            vals = [e['title'], mag, depth, e['status'] or 'Not supplied', readable(e['time']) or 'Not supplied']
+            cite = ' [%s]' % e['n'] if e['n'] is not None else ''
+            rows.append('| ' + ' | '.join(cell(v) for v in vals) + ' |' + cite)
+        return head + '\n\n' + '\n'.join(rows)
     return head + '\n\n' + '\n'.join(line(e) for e in events)
 
 
-def synthesize(evidence):
+def synthesize(evidence, question=''):
     """(answer, 'ok') for a USGS feed answer, or (None, None) when it does not apply."""
     events = parse(evidence)
     if not events:
         return None, None
-    answer = render(events)
+    answer = render(events, table=bool(re.search(r'\btable\b', question or '', re.I)))
     if not answer:
         return None, None
     return answer, 'ok'

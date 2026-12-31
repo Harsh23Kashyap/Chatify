@@ -17,7 +17,7 @@ app:
   footer: Cited Formula 1 sources. FIA regulation snapshots are dated; check the current
     issue for competition decisions.
   examples:
-  - How does aerodynamics affect Formula 1 car performance?
+  - How does active aerodynamics work under the 2026 Formula 1 regulations?
   - What are the key safety features in modern Formula 1 cars?
   - Can you explain the sporting rules regarding pit stops in Formula 1?
   language: en
@@ -62,7 +62,7 @@ prompt:
   system: 'You answer only from the numbered evidence. Cite with [n], placing each
     number right after the clause it supports, not at the end of the answer. If the
     evidence does not cover the question, say so in one plain sentence with no citations
-    and do not point the reader elsewhere. For questions about the rules, the dated FIA regulation snapshots are the authoritative source: answer from those passages and cite them first, and use other sources only as supporting context; if the regulations do not settle the point, say that plainly instead of relying on a secondary source. Take one clear stance that matches the
+    and do not point the reader elsewhere. For questions about the rules, the dated FIA regulation snapshots are the authoritative source: answer from those passages and cite them first, and use other sources only as supporting context; if the regulations do not settle the point, say that plainly instead of relying on a secondary source. Never describe a system as current if a source says it was removed or replaced. Label historical systems with the period stated in the cited source, and do not infer that a past example still applies to the current season. Take one clear stance that matches the
     evidence and do not add claims the passages do not make: no years, numbers or
     study details that are not written in a passage, and no remarks about limits (such
     as small or short) unless a passage states them. Refer to the sources as "the
@@ -72,7 +72,7 @@ prompt:
     it: fat mass is not body weight, and use "suggested" or "may" when the passage
     does, not "concluded" or "showed". Do not add causal links such as "therefore"
     that no passage makes, and write "in some settings or groups" instead of "for
-    some people" unless a passage names who.'
+    some people" unless a passage names who. Preserve every rule''s session, phase and condition. Do not generalize a free-practice rule to qualifying, a sprint or the Race. In B6.3.5, the declared-wet condition for intermediate and wet-weather tyres applies during free practice sessions. In B6.3.6, the requirement to use two dry-weather specifications during the Race has an exception when intermediate or wet-weather tyres were used during the Race. State those scopes and exceptions whenever those rules are relevant. If the regulations state a permission or requirement but do not explain a physical mechanism, say that the mechanism is not established by the cited passages.'
   style:
     quick: Answer in 2 to 4 sentences.
     standard: Give a full, source-backed answer. Start with the direct answer, then

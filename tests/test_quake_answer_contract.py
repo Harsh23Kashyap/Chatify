@@ -41,6 +41,16 @@ class Tests(unittest.TestCase):
         self.assertEqual(answer.count('past-day feed'), 1)
         self.assertIn('Not an emergency alert, prediction or safety assessment', answer)
 
+    def test_requested_table_keeps_event_rows_and_citations(self):
+        ev = evidence(('M 4.6 - Somewhere | near ridge', 4.6, 8.0, 'reviewed', '2026-12-22T01:02:03+00:00'),
+                      ('M 4.7 - Another place', 4.7, 12.0, 'automatic', '2026-12-22T03:04:05+00:00'))
+        answer, status = q.synthesize(ev, 'List the latest records in a table with location, magnitude, depth and UTC time.')
+        self.assertEqual(status, 'ok')
+        self.assertIn('| Place | Magnitude | Depth | Review status | Event time (UTC) |', answer)
+        self.assertIn('Somewhere \\| near ridge | M4.6 | 8.0 km | reviewed | 01:02 UTC on 22 Dec 2026 | [1]', answer)
+        self.assertIn('Another place | M4.7 | 12.0 km | automatic | 03:04 UTC on 22 Dec 2026 | [2]', answer)
+        self.assertEqual(sum(line.startswith('| ---') for line in answer.splitlines()), 1)
+
     def test_missing_fields_are_left_out_not_guessed(self):
         ev = evidence(('M 4.7 - A place', 4.7, 12.0, '', '2026-12-22T03:04:05+00:00'))
         ev[0]['text'] = ev[0]['text'].replace('Review status: .', 'Review status: .')

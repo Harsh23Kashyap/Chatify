@@ -44,7 +44,11 @@ _GENERIC = {'what', 'whats', 'is', 'the', 'how', 'hows', 'does', 'do', 'will', '
             'forecast', 'rain', 'raining', 'rainy', 'snow', 'temperature', 'temp', 'hot',
             'cold', 'warm', 'humid', 'humidity', 'wind', 'windy', 'sunny', 'cloudy',
             'monsoon', 'outside', 'local', 'area', 'here', 'nearby', 'location', 'compare', 'compares', 'compared', 'comparison', 'comparing', 'between', 'difference', 'differences', 'differ', 'versus', 'vs', 'better', 'worse', 'which', 'a', 'an', 'and', 'or', 'of', 'in', 'at', 'for', 'near',
-            'around', 'to', 'on', 'any', 'much', 'many', 'going', 'get', 'check'}
+            'around', 'to', 'on', 'any', 'much', 'many', 'going', 'get', 'check',
+            # Output-format phrases can follow a location preposition ("in a
+            # table") and must not become a second geocoding candidate.
+            'table', 'chart', 'list', 'row', 'rows', 'with', 'each', 'cite',
+            'citing', 'citation', 'citations'}
 
 
 def _get(url, params):
