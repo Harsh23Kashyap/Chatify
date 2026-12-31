@@ -1091,8 +1091,17 @@ $("#buildLostRestart").addEventListener("click", () => {
   goStep(0);
   brief.focus();
 });
-try {
-  const saved = JSON.parse(sessionStorage.getItem(workspaceKey) || "null");
+async function resumeWorkspace() {
+  let saved = JSON.parse(sessionStorage.getItem(workspaceKey) || "null");
+  if (!saved && BASE) {
+    // Older gallery tabs shared one key. Verify the draft belongs to this app first.
+    const legacy = JSON.parse(sessionStorage.getItem("cc_build_ws") || "null");
+    const id = legacy?.draft_id || legacy?.draftId;
+    if (!id || !workspaceId(legacy)) return;
+    const draft = await getJson("/api/settings/build/draft?id=" + encodeURIComponent(id));
+    if (state.workspace || draft.id !== id || !draft.yaml) return;
+    saved = legacy;
+  }
   if (saved && workspaceId(saved)) {
     state.workspace = saved;
     saved.draft_id = saved.draft_id || saved.draftId || "";
@@ -1102,9 +1111,9 @@ try {
     const a = el("a", null, "Check whether your app " + (saved.title || "") + " is still running"); a.href = "#"; a.onclick = (e) => { e.preventDefault(); rememberWorkspace(saved); goStep(4); };
     r.append(a, document.createTextNode(" - it is only called running once it answers."));
   }
-} catch (e) {}
+}
 
-getJson("/api/nerds").then(({ workspaces }) => {
+resumeWorkspace().catch(() => {}).then(() => getJson("/api/nerds")).then(({ workspaces }) => {
   const resume = $("#buildResume");
   for (const row of workspaces) {
     if (!row.recoverable || (state.workspace && row.id === workspaceId(state.workspace))) continue;
