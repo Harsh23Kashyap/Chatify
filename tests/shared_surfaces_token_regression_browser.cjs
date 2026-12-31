@@ -9,7 +9,7 @@ for(const mode of ['light','dark']){
     await p.goto(process.env.CHATIFY_TEST_URL+'/'+page,{waitUntil:'domcontentloaded'});
     await p.evaluate(m=>localStorage.setItem('cc_mode',m),mode);
     await p.reload({waitUntil:'domcontentloaded'});
-    await p.waitForTimeout(1200);
+    await p.locator('#cc-boot').waitFor({state:'detached'});
     const hits=await p.evaluate(({GREENS,PROPS})=>{const out=[];document.querySelectorAll('*').forEach(el=>{const r=el.getBoundingClientRect();if(r.width<2||r.height<2)return;const cs=getComputedStyle(el);for(const prop of PROPS){const v=cs[prop];if(v&&GREENS.some(g=>v.includes(g)))out.push(prop+'='+v+' <'+el.tagName.toLowerCase()+'>')}});return[...new Set(out)]},{GREENS,PROPS});
     assert.deepEqual(hits,[],mode+' '+page+' renders zero legacy green: '+hits.join(' | '));
     await p.close();
@@ -19,7 +19,7 @@ for(const mode of ['light','dark']){
 const p=await b.newPage({viewport:{width:1366,height:768}});
 await p.goto(process.env.CHATIFY_TEST_URL+'/settings.html',{waitUntil:'domcontentloaded'});
 await p.evaluate(()=>localStorage.setItem('cc_mode','light'));
-await p.reload({waitUntil:'domcontentloaded'});await p.waitForTimeout(1200);
+await p.reload({waitUntil:'domcontentloaded'});await p.locator('#cc-boot').waitFor({state:'detached'});
 const track=await p.evaluate(()=>{const el=document.querySelector('input[type=checkbox]');return el?getComputedStyle(el).backgroundColor:null});
 assert.equal(track,'rgb(216, 203, 194)','toggle track uses --ui-line, got '+track);
 await b.close();console.log('PASS shared surfaces: zero legacy green computed on about/settings/run-locally/build in light+dark, toggle track on shared tokens')})().catch(e=>{console.error(e);process.exit(1)});
