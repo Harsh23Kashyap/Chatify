@@ -2312,7 +2312,11 @@ class Engine:
     @staticmethod
     def _withhold_record(reason, rows, note=""):
         """Keep one failed ledger row, using the same numbering as the turn."""
-        claims = [row for row in rows if not Engine.structural_fragment(row.get("claim")) or row.get("invalid") or row.get("cites")]
+        def substantive(row):
+            claim = row["claim"].strip()
+            return ((not claim.startswith("#") and not claim.endswith(":") and any(c.isalnum() for c in claim))
+                    or row.get("invalid") or row.get("cites"))
+        claims = [row for row in rows if substantive(row)]
         failed = next((row for row in claims if not row.get("supported") or row.get("uncited")), None)
         if not failed:
             # A semantic check can reject the whole answer without locating a

@@ -101,6 +101,11 @@ class WithheldReason(unittest.TestCase):
         self.assertEqual(record['claim'], 'Wrong conclusion.')
         self.assertEqual(record['invalid_citations'], [999])
 
+    def test_keep_short_and_non_latin_failed_claims(self):
+        for claim in ('pH is 7.', '水は安全です。'):
+            rows = Engine.ledger(claim, [], diagnostic=True)
+            self.assertEqual(Engine._withhold_record('no_citations', rows)['claim'], claim)
+
     def test_match_verifier_quote_with_inline_citation(self):
         rows = Engine.ledger('Fruit grew. [1] Trees grew [1].', EV)
         record = Engine._withhold_record('recheck_rejected', rows, 'UNSUPPORTED: Trees grew [1].')
