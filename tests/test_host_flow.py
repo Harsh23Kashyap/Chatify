@@ -30,7 +30,7 @@ class HostFlow(unittest.TestCase):
     def test_rollback(self):
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder);release=root/'releases'/'v1';(release/'.venv/bin').mkdir(parents=True);(release/'chatify').mkdir();(release/'.venv/bin/python').write_text('test')
-            link=root/'current';module('rollback').select(root/'releases',link,'v1');self.assertEqual(link.resolve(),release)
+            link=root/'current';module('rollback').select(root/'releases',link,'v1');self.assertEqual(link.resolve(),release.resolve())
             with self.assertRaises(ValueError):module('rollback').select(root/'releases',link,'../bad')
     def test_actual_locked_health(self):
         port=8255

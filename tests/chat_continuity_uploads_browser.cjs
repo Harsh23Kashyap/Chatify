@@ -13,6 +13,20 @@ assert.match(await scope.innerText(),/ready to search/);
 await scope.getByRole('button',{name:/chat\.md/}).click();
 await p.getByText('Only chat.md').waitFor();
 await p.locator('#scopeChip').getByRole('button',{name:'Clear'}).click();
+// Temporary chats must not offer saved uploads as a selectable scope. If the
+// reader opens Add sources anyway, make the persistence boundary explicit.
+await p.locator('#tempPill').click();
+await p.waitForFunction(()=>document.querySelector('#tempPill').getAttribute('aria-pressed')==='true');
+await p.evaluate(()=>{const b=document.querySelector('#scopeBtn');if(b.offsetWidth>0)b.click();else{document.querySelector('#toolsToggle').click();document.querySelector('#toolsScope').click()}});
+const temporaryScope=p.locator('dialog.scope-dialog');await temporaryScope.waitFor();
+assert.doesNotMatch(await temporaryScope.innerText(),/Collection: My uploads|chat\.md/,'saved uploads do not appear as a temporary-chat scope');
+assert.match(await temporaryScope.innerText(),/Saved uploads stay out of temporary chats/);
+await temporaryScope.getByRole('button',{name:'Add files or web page'}).click();
+const temporaryAddSources=p.getByRole('dialog',{name:'Add sources'});
+assert.match(await temporaryAddSources.innerText(),/Added sources are saved, but not used in temporary chats\./);
+await temporaryAddSources.getByRole('button',{name:'Done',exact:true}).click();
+await p.locator('#tempPill').click();
+await p.waitForFunction(()=>document.querySelector('#tempPill').getAttribute('aria-pressed')!=='true');
 // Add sources lists the upload with a removal control.
 await p.locator('#upload').click();
 const box=p.getByRole('dialog',{name:'Add sources'});

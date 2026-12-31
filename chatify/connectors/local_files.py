@@ -1,6 +1,7 @@
 """Search a folder of .md .txt .json .csv files with BM25. No network, no embeddings needed."""
 import glob, hashlib, json, math, os, re, threading, time
 from .base import Evidence
+from ..path_safety import canonical_local_root
 
 TOKEN = re.compile(r"[a-z0-9]{2,}")
 STOP = set("the of and to in is are for on with that this as by an be or it at from was were which can".split())
@@ -298,7 +299,7 @@ class LocalFiles:
         self.id, self.label = block["id"], block["label"]
         root = block.get("path", "docs")
         root = root if os.path.isabs(root) else os.path.join(base_dir, root)
-        self.root = os.path.abspath(root)
+        self.root = str(canonical_local_root(root))
         self.semantic_model = block.get("semantic_model", "")
         self.rerank_model = block.get("rerank_model", "")
         self._semantic = self._reranker = None

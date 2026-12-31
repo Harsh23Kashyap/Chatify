@@ -9,7 +9,7 @@ const BRIEF='A research assistant that answers questions about recent immunother
  const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
  try{
   const p=await b.newPage({viewport:{width:1024,height:800}});
-  await p.addInitScript(brief=>{try{localStorage.setItem('cc_tour','1');localStorage.setItem('cc_build_brief',brief);}catch(e){}},BRIEF);
+  await p.addInitScript(brief=>{try{localStorage.setItem('cc_tour','1');const base=(location.pathname||'').replace(/\/[^/]*$/,'');sessionStorage.setItem('cc_build_setup_v2:'+base,JSON.stringify({brief,matchedBrief:'',sources:[]}));}catch(e){}},BRIEF);
   const gone='0'.repeat(32);
   await p.route(/\/api\/settings\/build\/job/,r=>r.fulfill({status:400,contentType:'application/json',body:JSON.stringify({error:'Build job not found'})}));
   await p.goto(BASE+'/build.html?job='+gone);

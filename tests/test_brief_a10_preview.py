@@ -40,6 +40,17 @@ class PreviewOrder(unittest.TestCase):
         self.assertIn('source preview, not a model answer', out)
         self.assertLess(out.index('[2]'), out.index('[1]'), out)
 
+    def test_fallback_skips_empty_title_only_result_when_passage_text_is_available(self):
+        rows = [
+            {"n": 1, "title": "Meteor", "text": "", "content_kind": "title_only"},
+            {"n": 2, "title": "Meteoroid", "text": "A meteor is the visible streak of light produced when a meteoroid enters Earth’s atmosphere."},
+            {"n": 3, "title": "Missile", "text": "A missile is a guided weapon."},
+        ]
+        out = Engine.fallback_answer(rows, question="What is a meteor?")
+        self.assertIn("A meteor is the visible streak of light", out)
+        self.assertNotIn("Title only; no abstract or article text supplied.  [1]", out)
+        self.assertLess(out.index("[2]"), out.index("[3]"))
+
     def test_fallback_recency_keeps_date_order(self):
         # Explicit-newest ordering stays authoritative over lexical overlap.
         ev = [dict(ROWS[0], year='2026'), dict(ROWS[1], year='2020')]

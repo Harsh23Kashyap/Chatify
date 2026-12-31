@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 import yaml
 from . import schema, theme, prompts
+from .path_safety import canonical_local_root
 
 class ExportError(ValueError):
     pass
@@ -68,6 +69,8 @@ def bundle(cfg, theme_value=None, prompt_value=None,include_keys=False, include_
     _check_values(clean)
     base = Path(cfg.get('_dir', '.')).absolute()
     state = _state_folder(cfg)
+    if state is not None:
+        state = canonical_local_root(state)
     clean['storage'] = {'path': 'data/chatify.db'}
     clean['server']['host'] = '127.0.0.1'
     files = {}
@@ -119,9 +122,9 @@ def bundle(cfg, theme_value=None, prompt_value=None,include_keys=False, include_
             source['path'] = 'assets/source-%d' % (i + 1)
             files[source['path'] + '/'] = b''
             continue
-        if root.is_symlink() or not root.is_dir() or root.resolve() != root.absolute():
+        root = canonical_local_root(root)
+        if root.is_symlink() or not root.is_dir() or root.resolve() != root:
             raise ExportError('Local source %s must be an existing, non-symlink directory.' % source['id'])
-        root = root.absolute()
         if state and root == state:
             raise ExportError('Local source %s points at the private state directory.' % source['id'])
         target = 'assets/source-%d' % (i + 1)
