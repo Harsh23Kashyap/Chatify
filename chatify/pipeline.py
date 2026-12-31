@@ -1863,7 +1863,7 @@ class Engine:
         return False
 
     @staticmethod
-    def ledger(answer, evidence, asked=""):
+    def ledger(answer, evidence, asked="", *, diagnostic=False):
         # The demo label says what the passages are, so it is not a claim and must not enter
         # the ledger as an unsupported or uncited one. The quotes that follow it are claims.
         try:
@@ -1909,6 +1909,11 @@ class Engine:
         # A lead-in ending in a colon introduces what follows and is its own chunk; gluing it
         # to the first item made the item cite for the intro and made structure look like a claim.
         splitter = r"\n\n(?=\#{1,6}\s)|(?<=:)\s+(?=[A-Z0-9|*-])|(?<=[.!?])\s+(?!\[\d+\])|(?<=[.!?]\*\*)\s+(?!\[\d+\])|(?<=\])\s+(?=[A-Z0-9*])"
+        if diagnostic:
+            # A sentence can end with punctuation followed by citations, then
+            # a lowercase name. Keep the citations on the preceding sentence.
+            protected = re.sub(r"([.!?](?:[ \t]*\[\d+\])+)[ \t]+", r"\1\f", protected)
+            splitter += r"|\f"
         for line in protected.splitlines(keepends=True):
             parts = Engine.bibliographic_parts(line, evidence)
             if parts:
@@ -2407,7 +2412,7 @@ class Engine:
             except Exception:
                 pass
             if record is not None:
-                record.update(self._withhold_record(reason, original_ledger, note))
+                record.update(self._withhold_record(reason, self.ledger(answer, evidence, question, diagnostic=True), note))
             return ("I could not verify an answer from the retrieved sources.", evidence, [],
                     "Note: an unsupported answer was withheld because its repair could not be verified against the sources.")
         flagged = [row["claim"] for row in original_ledger if not row.get("supported") or row.get("uncited")]
@@ -2892,7 +2897,7 @@ class Engine:
                 evidence = []
             elif not evidence and locals().get("buffered_answer"):
                 model_status = "invalid_answer"
-                withheld = self._withhold_record("no_citations", self.ledger(answer, [], standalone))
+                withheld = self._withhold_record("no_citations", self.ledger(answer, [], standalone, diagnostic=True))
                 answer = ("I could not verify an answer from the retrieved sources.\n\n"
                           "Note: the model answer was withheld because it did not cite any retrieved sources.")
                 ledger = []
@@ -3113,7 +3118,7 @@ class Engine:
                     evidence = []
                 elif not evidence and locals().get("normal_generated_answer"):
                     model_status = "invalid_answer"
-                    withheld = self._withhold_record("no_citations", self.ledger(answer, [], standalone))
+                    withheld = self._withhold_record("no_citations", self.ledger(answer, [], standalone, diagnostic=True))
                     answer = ("I could not verify an answer from the retrieved sources.\n\n"
                               "Note: the model answer was withheld because it did not cite any retrieved sources.")
                     ledger = []

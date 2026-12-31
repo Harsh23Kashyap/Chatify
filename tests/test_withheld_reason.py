@@ -95,6 +95,12 @@ class WithheldReason(unittest.TestCase):
         record = Engine._withhold_record('no_citations', rows)
         self.assertEqual(record['claim'], 'An example e.g. this false claim.')
 
+    def test_diagnostic_excludes_lowercase_sentence_after_citation(self):
+        rows = Engine.ledger('Wrong conclusion. [999] eBay was named separately. [888]', [], diagnostic=True)
+        record = Engine._withhold_record('no_citations', rows)
+        self.assertEqual(record['claim'], 'Wrong conclusion.')
+        self.assertEqual(record['invalid_citations'], [999])
+
     def test_match_verifier_quote_with_inline_citation(self):
         rows = Engine.ledger('Fruit grew. [1] Trees grew [1].', EV)
         record = Engine._withhold_record('recheck_rejected', rows, 'UNSUPPORTED: Trees grew [1].')
