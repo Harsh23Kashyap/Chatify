@@ -1022,7 +1022,7 @@ init().then(() => { try { const ki = keyInfo[cur.provider] || {}; if (ki.source 
     el("button",{type:"button",class:"go",text:"Reload configuration",onclick:()=>location.reload()}));
   $("#lead").after(error);
 }).finally(() => { window.CCSettingsBootReady=true; document.dispatchEvent(new CustomEvent("cc-settings-boot-ready")); });
-window.CCSettingsSimple={state:()=>({...read(),ready:settingsReady,canEdit,names:NAMES,key:keyInfo[cur.provider],savedModel:{model:savedAnswer?.model,provider:savedAnswer?.provider,key:keyInfo[savedAnswer?.provider]}}),select:provider=>{if(canEdit){switchProvider(provider);draw();pvFollow();}},discard:()=>{
+window.CCSettingsSimple={state:()=>({...read(),ready:settingsReady,canEdit,savedAnswer,names:NAMES,key:keyInfo[cur.provider],savedModel:{model:savedAnswer?.model,provider:savedAnswer?.provider,key:keyInfo[savedAnswer?.provider]}}),select:provider=>{if(canEdit){switchProvider(provider);draw();pvFollow();}},discard:()=>{
   if(!canEdit||!savedAnswer||$('#apply').dataset.saving==='true')return false;
   cur={...cur,...savedAnswer};
   recommendationPrior=null;

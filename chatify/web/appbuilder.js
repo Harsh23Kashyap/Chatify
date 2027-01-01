@@ -184,6 +184,8 @@ const handoffParams=new URLSearchParams(location.search);
 const recoveredHandoff=handoffParams.get('draft')||handoffParams.get('recovered')||'';
 const guidedHandoff=(location.hash||'').match(/^#build-draft=([0-9a-f]{32})$/)||recoveredHandoff.match(/^([0-9a-f]{32})$/);
 const returnToGuide=handoffParams.get('from')==='guided';
+const draftOnly=document.body.classList.contains('guided-draft-only');
+if(draftOnly)d.addEventListener('close',()=>location.assign('./build.html'+(guidedHandoff?'?draft='+encodeURIComponent(guidedHandoff[1]):'')));
 if(guidedHandoff && returnToGuide){
  const returnButton=el('button','Keep edits and return to review');
  returnButton.type='button';
@@ -202,7 +204,7 @@ if(guidedHandoff){
  const handoffId=guidedHandoff[1];
  if(location.hash.startsWith('#build-draft='))history.replaceState(null,'',location.pathname+location.search);
  (async()=>{
-  await entry.onclick();
+  if(draftOnly)d.showModal();else await entry.onclick();
   try{
    const r=await fetch('/api/settings/build/job?id='+handoffId,{headers:headers()});
    const data=await r.json();
