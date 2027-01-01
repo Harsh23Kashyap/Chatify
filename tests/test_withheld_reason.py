@@ -113,6 +113,11 @@ class WithheldReason(unittest.TestCase):
         self.assertIn('Estimate', record['claim'])
         self.assertEqual(record['invalid_citations'], [999])
 
+    def test_keep_negative_sign_in_failed_claim(self):
+        rows = Engine.ledger('-10 degrees was observed.', [], diagnostic=True)
+        record = Engine._withhold_record('no_citations', rows)
+        self.assertEqual(record['claim'], '-10 degrees was observed.')
+
     def test_keep_short_and_non_latin_failed_claims(self):
         for claim in ('pH is 7.', '水は安全です。'):
             rows = Engine.ledger(claim, [], diagnostic=True)

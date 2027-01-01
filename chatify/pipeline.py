@@ -2327,7 +2327,7 @@ class Engine:
                 failed = claims[0]
         row = failed or {}
         raw_claim = row.get("claim", "").strip()
-        claim = diagnostic_claim(raw_claim if "|" in raw_claim else raw_claim.partition("\n")[0]) if raw_claim else ""
+        claim = diagnostic_claim(raw_claim) if "|" in raw_claim else raw_claim.partition("\n")[0]
         return {"reason": reason, "claim": " ".join(claim.split())[:300],
                 "citations": list(dict.fromkeys(row.get("cites", []))),
                 "invalid_citations": list(dict.fromkeys(row.get("invalid", [])))}
