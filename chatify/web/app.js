@@ -1197,7 +1197,7 @@ async function openTopic(id, title) {
   S.chat = S.turns.length ? S.turns[S.turns.length - 1].chat : null;
   $("#chatTitle").textContent = title || "Conversation"; document.title = $("#chatTitle").textContent + " - " + (S.cfg?.app?.title || "Chatify"); $("#app").classList.remove("menu-open"); resetSources(); drawThread(true); loadList(); $("#q").focus();
 }
-async function newChat() { if (!(await confirmTemporaryExit())) return; S.view = "chat"; setTemp(false); loadSuggestions(); S.gone = false; S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; S.scope = null; if (S.sources) S.sources.clear(); if (typeof scopeChip === "function") scopeChip(); document.querySelectorAll?.(".pills .pill").forEach((p) => { p.style.opacity = 1; }); $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("menu-open"); resetSources(); drawThread(); loadList(); $("#q").focus(); }
+async function newChat() { if (!(await confirmTemporaryExit())) return; retrySend = null; S.view = "chat"; setTemp(false); loadSuggestions(); S.gone = false; S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; S.scope = null; if (S.sources) S.sources.clear(); if (typeof scopeChip === "function") scopeChip(); document.querySelectorAll?.(".pills .pill").forEach((p) => { p.style.opacity = 1; }); $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("menu-open"); resetSources(); drawThread(); loadList(); $("#q").focus(); }
 
 let aborter = null;
 let retrySend = null;
