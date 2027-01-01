@@ -223,13 +223,15 @@ function paintSourceCatalog() {
       paintSources();
       selected.querySelector(`[data-source="${source.id}"] button`)?.focus();
     };
-    card.append(button, el("p", null, source.what), el("small", null, sourceRequirement(source)));
+    const description = el("div", "build-source-description");
+    description.append(el("p", null, source.what), el("small", null, sourceRequirement(source)));
+    card.append(button, description);
     catalog.append(card);
   }
 }
 
 function paintWhy() {
-  $("#sourcesWhy").textContent = "Chatify matched words in your description against a small fixed registry of supported source types - no AI was used for these suggestions, and no source has been contacted yet. The build drafts the full configuration for the sources you confirm; you review everything before saving.";
+  $("#sourcesWhy").textContent = "Suggestions match words in your description. You can add or remove any source here, then test access in your preview.";
 }
 function paintSourceKeySetup() {
   const host = $("#buildSourceKeySetup");
