@@ -1,5 +1,31 @@
 # Chatify Render release handoff
 
+## Latest release · Unslop
+
+Render marked application commit `44b9179e6c1f2148d6e3fe3ddb40a663b97ac46f` **Deploy succeeded | Live**. Production health returned HTTP 200. The served `app.js` and `designsystem.css` matched the committed files byte for byte. This handoff update is a documentation-only follow-up on GitHub `main`.
+
+- [Deployed application commit](https://github.com/Harsh23Kashyap/Chatify/commit/44b9179e6c1f2148d6e3fe3ddb40a663b97ac46f)
+- [Render deployment receipt](https://dashboard.render.com/web/srv-dbc4h1on74is73fbtas0/deploys/dep-dcrq9qks728c73dl40k0)
+- [Live gallery](https://chatify-demo-779c.onrender.com/) · [Chat](https://chatify-demo-779c.onrender.com/chatify/?parent=1) · [Build with AI](https://chatify-demo-779c.onrender.com/chatify/build.html)
+- [Design review reference by Damir Sokolovsky](https://github.com/heydamir/unslop)
+
+The release simplifies chat and temporary-mode copy, uses numbered citations as a consistent visual cue, removes decorative gallery and error-page motion, and tightens the copy and status treatments in the builder, settings, About, and local setup.
+
+| Environment | Verified on this release |
+| --- | --- |
+| Chrome desktop, 1280 px | Gallery, refreshed chat, temporary mode and return, builder, About, local setup, read-only settings, and a missing route with HTTP 404 |
+| WebKit with mobile touch emulation, 390 px | The same live checks, including opening the mobile chat menu to enter temporary mode |
+| Native macOS Safari | Gallery search for Formula One, refreshed chat headings, opening temporary mode, and returning to saved chats |
+| iPhone 17 Pro simulator, native iOS Safari | Builder landing rendered with the refreshed heading and stacked composer after the edge challenge cleared. Native iOS interaction and physical-device coverage remain open. |
+
+Desktop Chrome and mobile WebKit also passed the full no-cost starter flow, including source selection, simulated review-error recovery, draft resume, editing a draft and returning to review, launching and opening the real hosted preview, and changing, discarding, saving, and reloading manual answer settings. Both disposable QA workspaces were stopped successfully.
+
+The public edge briefly returned HTTP 429. Public checks and native macOS Safari worked after a cooldown. No live provider calls were made. The shared-gallery and visitor-build boundary suites passed locally with 32 tests.
+
+The GitHub installer matrix passed. The unit and offline browser workflows were still running at the release checkpoint. [Installer matrix](https://github.com/Harsh23Kashyap/Chatify/actions/runs/53142663586) · [Unit workflow](https://github.com/Harsh23Kashyap/Chatify/actions/runs/53142663512) · [Offline browser regression](https://github.com/Harsh23Kashyap/Chatify/actions/runs/53142663519)
+
+## Previous release · Builder and manual configuration
+
 ## Release status
 
 GitHub `main` contains the builder and manual configuration improvements. Render reports **Deploy succeeded | Live** for application commit `f487dafcc71fff48264be873012f1de5425a06c4`. The public health endpoint returned HTTP 200. The served copies of `build.js`, `appbuilder.js`, `settings.js`, and `settingssimple.js` matched the application commit byte for byte. This handoff is a documentation-only follow-up on GitHub.
