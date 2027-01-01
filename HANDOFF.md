@@ -1,6 +1,14 @@
 # Chatify Render release handoff
 
-## Latest release · Unslop
+## Latest release · Unslop verification follow-up
+
+Render reports **Deploy succeeded | Live** for `5df597c9`. Production health returned HTTP 200 and the served chat, settings, and design assets matched this revision. [Application commit](https://github.com/Harsh23Kashyap/Chatify/commit/5df597c9) · [Render receipt](https://dashboard.render.com/web/srv-dbc4h1on74is73fbtas0/deploys/dep-dcrqm7jl550s73blhr10)
+
+The initial release's GitHub unit and offline browser jobs reported failures. The follow-up keeps Apply in the same position as the unsaved indicator appears, restores explicit Demo cost wording, and updates checks for the intentional palette, headline, error-motion, and temporary-chat changes. The focused Python suite passed all 16 tests. Local desktop Chrome and mobile WebKit confirmed stable Apply positioning and discard in simple and advanced mode.
+
+The final revision passed live desktop Chrome at 1280 px and mobile WebKit at 390 px for gallery, chat and temporary-mode return, builder, About, local setup, read-only settings, and 404 handling. Native macOS Safari passed the live temporary-chat round trip again. The original Unslop release's broader live builder and settings checks and native iOS landing coverage are recorded below. Native iOS interaction and physical-device coverage remain open. Full GitHub verification for the follow-up is pending.
+
+## Previous release · Unslop
 
 Render marked application commit `44b9179e6c1f2148d6e3fe3ddb40a663b97ac46f` **Deploy succeeded | Live**. Production health returned HTTP 200. The served `app.js` and `designsystem.css` matched the committed files byte for byte. This handoff update is a documentation-only follow-up on GitHub `main`.
 
@@ -22,7 +30,7 @@ Desktop Chrome and mobile WebKit also passed the full no-cost starter flow, incl
 
 The public edge briefly returned HTTP 429. Public checks and native macOS Safari worked after a cooldown. No live provider calls were made. The shared-gallery and visitor-build boundary suites passed locally with 32 tests.
 
-The GitHub installer matrix passed. The unit and offline browser workflows were still running at the release checkpoint. [Installer matrix](https://github.com/Harsh23Kashyap/Chatify/actions/runs/53142663586) · [Unit workflow](https://github.com/Harsh23Kashyap/Chatify/actions/runs/53142663512) · [Offline browser regression](https://github.com/Harsh23Kashyap/Chatify/actions/runs/53142663519)
+The GitHub installer matrix passed. The unit and offline browser workflows later reported failures. See the follow-up above. [Installer matrix](https://github.com/Harsh23Kashyap/Chatify/actions/runs/53142663586) · [Unit workflow](https://github.com/Harsh23Kashyap/Chatify/actions/runs/53142663512) · [Offline browser regression](https://github.com/Harsh23Kashyap/Chatify/actions/runs/53142663519)
 
 ## Previous release · Builder and manual configuration
 
