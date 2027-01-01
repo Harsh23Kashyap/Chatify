@@ -32,8 +32,11 @@ class ReplayCache:
                 if original != fingerprint:
                     raise ValueError("Request ID already used for different input")
                 return reply, False
-            # Never evict an unexpired response just to admit another write.
-            if len(self.entries) >= 512 or self.size >= 16 * 1024 * 1024:
+            # Keep capacity for other visitors without evicting live replies.
+            owned = [r for k, (_, r, _) in self.entries.items() if k[0] == key[0]]
+            used = sum(len(r.result()[1]) for r in owned if r.done())
+            if (len(owned) >= 128 or used >= 4 * 1024 * 1024
+                    or len(self.entries) >= 512 or self.size >= 16 * 1024 * 1024):
                 raise ValueError("Too many recent requests. Try again in a moment.")
             reply = Future()
             self.entries[key] = fingerprint, reply, float("inf")

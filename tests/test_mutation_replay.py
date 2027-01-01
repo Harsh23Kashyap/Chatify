@@ -103,3 +103,17 @@ class MutationReplay(unittest.TestCase):
             self.assertTrue(cache.reserve(("bob", *key[1:]), {})[1])
         with patch("chatify.replay.time.monotonic", return_value=121):
             self.assertTrue(cache.reserve(key, {})[1])
+
+    def test_one_visitor_cannot_exhaust_other_visitors_capacity(self):
+        cache = ReplayCache()
+        for n in range(128):
+            key = ("alice", "/api/branch", str(n))
+            cache.reserve(key, {})
+            cache.finish(key, (200, b"{}", "application/json"))
+        with self.assertRaisesRegex(ValueError, "Too many recent"):
+            cache.reserve(("alice", "/api/branch", "next"), {})
+        self.assertTrue(cache.reserve(("bob", "/api/branch", "first"), {})[1])
+        cache.finish(("bob", "/api/branch", "first"), (200, bytes(4 * 1024 * 1024), "application/json"))
+        with self.assertRaisesRegex(ValueError, "Too many recent"):
+            cache.reserve(("bob", "/api/branch", "next"), {})
+        self.assertTrue(cache.reserve(("new-visitor", "/api/branch", "first"), {})[1])
