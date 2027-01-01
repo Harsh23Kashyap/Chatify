@@ -48,11 +48,10 @@ class ErrorPages(unittest.TestCase):
         for code in (401, 403, 404, 413, 429, 500, 503):
             self.assertIn("%d: (" % code, srv, "ERR_PAGES missing %d" % code)
 
-    def test_error_page_is_animated_and_calm(self):
+    def test_error_page_has_no_decorative_animation(self):
         html = rd("error.html")
-        self.assertIn("@keyframes float", html)
-        self.assertIn("@keyframes up", html)
-        self.assertIn("prefers-reduced-motion:no-preference", html)
+        self.assertNotIn("@keyframes", html)
+        self.assertNotIn("infinite", html)
         self.assertIn("prefers-reduced-motion:reduce", html)
         for token in ("{{CODE}}", "{{TITLE}}", "{{MSG}}", "{{ART}}"):
             self.assertIn(token, html)

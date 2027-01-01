@@ -979,7 +979,7 @@ function playgroundLanding(a, exs) {
     exs.length?el("div",{class:"rise",style:"--rise-order:1"},el("h2",{class:"playground-label",text:"Example questions"}),
       el("div",{class:"playground-questions"},exs.map((x,i)=>el("button",{class:"playground-question",style:"--question-order:"+i,onclick:()=>{$("#q").value=x;send()}},el("span",{text:x}),el("b",{"aria-hidden":"true",text:"↗"}))))):null,
     el("div",{class:"rise",style:"--rise-order:2"},el("h2",{class:"playground-label shortcut-label",text:"Chat tools"}),el("div",{class:"playground-actions"},actions.map(([icon,title,detail,action])=>el("button",{class:"playground-action",onclick:action},el("em",{"aria-hidden":"true"},svg(icon)),el("b",{text:title}),el("small",{text:detail}))))),
-    S.cfg.provider.type==="mock"?el("p",{class:"playground-quiet",text:"Demo mode uses built-in answers."}):null);
+    S.cfg.provider.type==="mock"?el("p",{class:"playground-quiet",text:"Demo uses built-in answers. No model or paid calls."}):null);
 }
 function heroView() {
   if(S.temp&&!PREVIEW)return temporaryScene();

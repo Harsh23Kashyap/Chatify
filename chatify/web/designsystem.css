@@ -1017,9 +1017,8 @@ html body.settings-tabs:has(#cfgtop) .cfg-studio .builder-hero-copy {
   border-bottom: 1px solid var(--ui-line);
 }
 html body.settings-tabs:has(#cfgtop) #sec-model #answerDirty[data-changed=true] {
-  border-inline-start: 3px solid var(--ui-action);
+  box-shadow: inset 2px 0 var(--ui-action);
   background: var(--ui-soft);
-  padding: 6px 10px;
 }
 @media (prefers-reduced-motion: reduce) {
   .gallery-page .g-card { transition: none; }
@@ -1096,8 +1095,4 @@ html body.settings-tabs:has(#cfgtop) .cfg-chat-preview .cfg-preview-head {
 html body.settings-tabs:has(#cfgtop) .cfg-chat-preview .cfg-preview-head small {
   font-size: 12px;
   color: var(--ui-muted);
-}
-html body.settings-tabs:has(#cfgtop) #sec-model #answerDirty[data-changed=true] {
-  border-inline-start-width: 2px;
-  padding: 8px 12px;
 }

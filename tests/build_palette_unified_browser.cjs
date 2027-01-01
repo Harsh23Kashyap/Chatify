@@ -15,8 +15,7 @@ for(const theme of ['light','dark']){
  assert.equal(go.color,rgb(t.onAction),theme+': primary on-action');
  assert.equal(await p.locator('.build-screen:not([hidden]) h1').first().evaluate(n=>getComputedStyle(n).color),rgb(t.ink),theme+': headline ink');
  assert.equal(await p.locator('.build-screen:not([hidden]) .build-eyebrow').first().evaluate(n=>getComputedStyle(n).color),rgb(t.action),theme+': eyebrow action');
- const sweep=await p.locator('.build-screen:not([hidden]) h1 em').first().evaluate(n=>getComputedStyle(n,'::after').backgroundImage);
- assert.ok(sweep.includes(rgb(t.highlight)),theme+': headline sweep on shared highlight');
+ assert.equal(await p.locator('.build-screen:not([hidden]) h1 em').count(),0,theme+': headline has no decorative sweep');
  const step=await p.locator('.build-step[data-state=current] .build-step-num').first().evaluate(n=>({bg:getComputedStyle(n).backgroundColor,color:getComputedStyle(n).color}));
  assert.equal(step.bg,rgb(t.action),theme+': current step action');
  assert.equal(step.color,rgb(t.onAction),theme+': current step on-action');
