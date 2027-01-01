@@ -1,0 +1,19 @@
+/* Visibility and accessibility preferences outrank surface presentation. */
+[hidden]:not([hidden="until-found"]){display:none!important}
+body{font-size:calc(var(--ui-type-body) * var(--fs,1));line-height:var(--ui-leading)}
+:where(button,a,input,textarea,select,summary):not(#q):focus-visible{outline:2px solid var(--ui-focus);outline-offset:2px}
+.composer .box:focus-within{box-shadow:0 0 0 2px var(--ui-highlight);outline:2px solid var(--ui-focus);outline-offset:2px}
+:where(#msg,#testres,#exportStatus,#lookTransferStatus,.settings-search-status,.cfg-idea-limit,.builder-field-error){min-block-size:1lh}
+:where(.settings-search-status,.cfg-idea-limit,.builder-field-error){display:block}
+.key-bar{background:var(--ui-warning-soft);color:var(--ui-ink);border-color:var(--ui-warning);border-inline-start-width:4px;border-radius:var(--ui-radius-control)}
+.key-bar a{color:var(--ui-link)}
+.nav-status #modelBadge.badge-warn{background:var(--ui-warning-soft);color:var(--ui-warning);border-color:var(--ui-warning);outline:none}
+.toast{background:var(--ui-raised);color:var(--ui-ink);border:1px solid var(--ui-control)}
+.toast[data-state=error]{background:var(--ui-danger-soft);border-color:var(--ui-danger)}
+.toast[data-state=error] .toast-state-icon{color:var(--ui-danger);flex:none}
+.builder-field-error:not(:empty)::before{background:var(--ui-danger);color:var(--ui-danger-soft)}
+:where(input:not([type=checkbox],[type=radio],[type=range]),textarea,select,.key-bar){border-radius:var(--ui-radius-control)}
+dialog{border-radius:var(--ui-radius-dialog)}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important}
+}

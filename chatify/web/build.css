@@ -1,6 +1,5 @@
 /* Guided build (describe -> sources -> build). Shared Chatify design system (vermilion + sand), no progress bars. */
 :root{
-  --cream:var(--ui-ground);--paper:var(--ui-surface);--ink:var(--ui-ink);--mut:var(--ui-muted);--line:var(--ui-line);
   --pine:var(--ui-ink);
   --lime:var(--ui-highlight);
   --lime-deep:var(--ui-action);
@@ -12,9 +11,9 @@
   --build-ink-soft:color-mix(in srgb,var(--ui-ink) 8%,transparent);
   --build-ink-faint:color-mix(in srgb,var(--ui-ink) 5%,transparent);
 }
-body{background:var(--cream);color:var(--ink);font-family:"DM Sans",-apple-system,system-ui,sans-serif}
+body{background:var(--ui-ground);color:var(--ink);font-family:"DM Sans",-apple-system,system-ui,sans-serif}
 /* components.css body:has(.about-nav) leaks --ui-page onto this page (build.html carries an .about-nav element); outrank it so the page uses its own --cream/--ink in both themes. */
-html[data-theme] body{background:var(--cream);color:var(--ink)}
+html[data-theme] body{background:var(--ui-ground);color:var(--ink)}
 .build-main{max-width:1040px;margin:0 auto;padding:28px 24px 80px}
 .build-steps{display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap;row-gap:12px;margin:6px 0 34px;font-size:13.5px;color:var(--mut)}
 .build-step{display:inline-flex;align-items:center;gap:7px;font-weight:500}
@@ -32,7 +31,7 @@ html[data-theme] body{background:var(--cream);color:var(--ink)}
 .build-screen h1 em::after{content:"";position:absolute;left:0;right:0;bottom:.06em;height:.22em;background:linear-gradient(90deg,color-mix(in srgb,var(--ui-highlight) 0%,transparent),var(--ui-highlight),color-mix(in srgb,var(--ui-highlight) 0%,transparent));z-index:-1;transform-origin:left;animation:build-sweep 1s .3s cubic-bezier(.2,.7,.2,1) both}
 @keyframes build-sweep{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .build-sub{font-size:16px;line-height:1.55;color:var(--mut);max-width:640px;margin:0 0 26px}
-.build-composer{display:flex;align-items:flex-end;gap:12px;background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:14px 14px 14px 20px;box-shadow:var(--ui-shadow);transition:border-color .2s,box-shadow .2s}
+.build-composer{display:flex;align-items:flex-end;gap:12px;background:var(--ui-surface);border:1px solid var(--line);border-radius:22px;padding:14px 14px 14px 20px;box-shadow:var(--ui-shadow);transition:border-color .2s,box-shadow .2s}
 .build-composer:focus-within{border-color:var(--build-action);box-shadow:0 24px 70px color-mix(in srgb,var(--ui-action) 16%,transparent)}
 .build-composer textarea{flex:1;border:0;background:transparent;resize:none;font:inherit;font-size:16.5px;line-height:1.5;color:var(--ink);outline:none;max-height:180px}
 .build-composer textarea::placeholder{color:var(--mut);opacity:.75}
@@ -41,13 +40,13 @@ html[data-theme] body{background:var(--cream);color:var(--ink)}
 /* The Open button is an anchor, and the page's link colour beat the button's
    foreground: #9b3821 on #b34329, a contrast of 1.26. An anchor carrying the
    action style keeps the action foreground. */
-html body .build-screen a.build-go,html body .build-screen a.build-go:hover,html body .build-screen a.build-go:visited{color:var(--build-on-action)!important;text-decoration:none}
+html body .build-screen a.build-go,html body .build-screen a.build-go:hover,html body .build-screen a.build-go:visited{color:var(--build-on-action);text-decoration:none}
 .build-go:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
 .build-ghost{border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--build-action);font:inherit;font-weight:500;font-size:15px;padding:12px 20px;cursor:pointer}
 .build-ghost:hover:not(:disabled){border-color:var(--build-action)}
 .build-ghost:disabled{opacity:.45;cursor:not-allowed}
 .build-examples{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0 8px;font-size:13.5px;color:var(--mut)}
-.build-chip{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:13.5px;cursor:pointer;transition:transform .15s,border-color .2s,box-shadow .2s}
+.build-chip{border:1px solid var(--line);background:var(--ui-surface);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:13.5px;cursor:pointer;transition:transform .15s,border-color .2s,box-shadow .2s}
 .build-chip:hover{transform:translateY(-1px);border-color:var(--build-action);box-shadow:0 8px 18px color-mix(in srgb,var(--ui-action) 12%,transparent)}
 .build-alt{font-size:14px;color:var(--mut);margin:14px 0 0}
 .build-alt a{color:var(--build-link);font-weight:500}
@@ -58,7 +57,7 @@ html body .build-screen a.build-go,html body .build-screen a.build-go:hover,html
 .build-how span{font-size:13.5px;color:var(--mut)}
 .build-note{font-size:13.5px;color:var(--mut);line-height:1.5;margin:0 0 14px}
 .build-cards{display:grid;gap:12px;margin:18px 0 22px}
-.build-card{display:flex;gap:14px;align-items:flex-start;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:16px 18px;animation:build-rise .4s both}
+.build-card{display:flex;gap:14px;align-items:flex-start;background:var(--ui-surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px;animation:build-rise .4s both}
 .build-card-icon{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--build-action-soft);color:var(--build-action)}
 .build-card-icon svg{width:20px;height:20px}
 .build-card-body{flex:1;min-width:0}
@@ -94,7 +93,7 @@ html body .build-screen a.build-go,html body .build-screen a.build-go:hover,html
 @keyframes build-pop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
 @media(max-width:640px){.build-composer{flex-direction:column;align-items:stretch}.build-go{justify-content:center}.build-how{grid-template-columns:1fr;gap:10px;margin-top:30px}.build-card{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){.build-screen,.build-how div,.build-card,.build-done-mark{animation:none}.build-screen h1 em::after{animation:none;transform:none}.cc-spin svg,.cc-spin img{animation:none}}
-[hidden]{display:none!important}
+[hidden]{display:none}
 
 /* Review, Your app, Publish (steps 4-6) */
 .build-skipline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px}
@@ -102,7 +101,7 @@ html body .build-screen a.build-go,html body .build-screen a.build-go:hover,html
 .build-block{margin:26px 0 0;border-top:2px solid var(--line);padding-top:16px}
 .build-blocktitle{font-family:"Fraunces",Georgia,serif;font-size:18px;font-weight:600;color:var(--pine);margin:0 0 8px}
 .build-review{display:grid;gap:14px;margin:6px 0 18px}
-.build-rv-card{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px 20px;animation:build-rise .4s both}
+.build-rv-card{background:var(--ui-surface);border:1px solid var(--line);border-radius:18px;padding:18px 20px;animation:build-rise .4s both}
 .build-rv-card h2{font-family:"Fraunces",Georgia,serif;font-size:16.5px;font-weight:600;color:var(--pine);margin:0 0 10px}
 .build-rv-title{font-family:"Fraunces",Georgia,serif;font-size:24px;font-weight:700;color:var(--ink);margin:0 0 4px}
 .build-rv-tag{font-size:14.5px;color:var(--mut);margin:0 0 10px;line-height:1.5}
@@ -118,8 +117,8 @@ html body .build-screen a.build-go,html body .build-screen a.build-go:hover,html
 .build-swatch{display:inline-block;width:14px;height:14px;border-radius:5px;border:1px solid var(--line);vertical-align:-2px;margin-right:4px}
 .build-inlinebusy{display:flex;align-items:center;gap:12px;margin:10px 0}
 .cc-spin-sm{width:36px;height:36px}
-.cc-spin-sm svg{width:36px!important;height:36px!important}
-.cc-spin-sm img{width:20px!important;height:20px!important;border-radius:6px!important}
+.cc-spin-sm svg{width:36px;height:36px}
+.cc-spin-sm img{width:20px;height:20px;border-radius:6px}
 .build-checkrow{display:flex;gap:10px;align-items:baseline;font-size:14px;line-height:1.55;padding:7px 0;border-bottom:1px solid var(--build-ink-soft)}
 .build-checkrow:last-child{border-bottom:0}
 .build-checkrow .mark{flex:none;font-weight:700}
@@ -153,10 +152,10 @@ html body .build-screen a.build-go,html body .build-screen a.build-go:hover,html
 
 /* Header: unboxed nav row, vermilion active text with matching underline, no capsule */
 html body .build-page-nav .common-nav,
-html body .common-nav{border:0!important;background:transparent!important;border-radius:0!important;padding:0!important;gap:4px!important;height:100%}
-html body .common-nav a,html body .common-nav button{font:500 13px 'DM Sans',system-ui!important;color:var(--ui-muted)!important;border-radius:6px!important;padding:0 12px!important;height:100%!important;min-height:0!important;position:relative!important;white-space:nowrap!important}
-html body .common-nav a:hover{color:var(--ui-ink)!important;background:var(--build-ink-faint)!important}
-html body .common-nav .active{background:transparent!important;color:var(--ui-action)!important;font-weight:700!important}
+html body .common-nav{border:0;background:transparent;border-radius:0;padding:0;gap:4px;height:100%}
+html body .common-nav a,html body .common-nav button{font:500 13px 'DM Sans',system-ui;color:var(--ui-muted);border-radius:6px;padding:0 12px;height:100%;min-height:0;position:relative;white-space:nowrap}
+html body .common-nav a:hover{color:var(--ui-ink);background:var(--build-ink-faint)}
+html body .common-nav .active{background:transparent;color:var(--ui-action);font-weight:700}
 html body .common-nav .active::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--ui-action)}
 
 /* Stepper: own row, aligned to the page container, three honest states */
@@ -178,7 +177,7 @@ html body .common-nav .active::after{content:"";position:absolute;left:12px;righ
 .build-mnav{display:none}
 
 @media(max-width:1100px){
-  html body .common-nav a,html body .common-nav button{padding:0 9px!important;font-size:12px!important}
+  html body .common-nav a,html body .common-nav button{padding:0 9px;font-size:12px}
   .build-step-link{gap:6px;font-size:12px}
   .build-step-num{flex-basis:26px;width:26px;height:26px}
   .build-step:not(:last-child)::after{top:13px;left:34px;right:8px}
@@ -191,12 +190,12 @@ html body .common-nav .active::after{content:"";position:absolute;left:12px;righ
 @media(max-width:600px){
   .build-main{padding:0 16px 60px}
   /* Global nav collapses into a real menu */
-  html body .about-nav .common-nav{display:none!important}
+  html body .about-nav .common-nav{display:none}
   .build-mnav{display:block;grid-column:2;justify-self:center;position:relative}
-  .build-mnav summary{list-style:none;cursor:pointer;font:600 13px 'DM Sans',system-ui;color:var(--pine);padding:10px 18px;border:1px solid var(--line);border-radius:999px;background:var(--paper);min-height:44px;display:inline-flex;align-items:center}
+  .build-mnav summary{list-style:none;cursor:pointer;font:600 13px 'DM Sans',system-ui;color:var(--pine);padding:10px 18px;border:1px solid var(--line);border-radius:999px;background:var(--ui-surface);min-height:44px;display:inline-flex;align-items:center}
   .build-mnav summary::-webkit-details-marker{display:none}
   .build-mnav[open] summary{border-color:var(--build-action)}
-  .build-mnav-list{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);display:grid;gap:2px;min-width:200px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:var(--ui-shadow);z-index:50}
+  .build-mnav-list{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);display:grid;gap:2px;min-width:200px;background:var(--ui-surface);border:1px solid var(--line);border-radius:14px;padding:8px;box-shadow:var(--ui-shadow);z-index:50}
   .build-mnav-list a{font:500 14px 'DM Sans',system-ui;color:var(--mut);text-decoration:none;padding:11px 14px;border-radius:9px;min-height:44px;display:flex;align-items:center}
   .build-mnav-list a.active{color:var(--build-action);font-weight:700;background:var(--build-action-soft)}
   /* Stepper becomes a current-step row; full list on demand */
@@ -211,7 +210,7 @@ html body .common-nav .active::after{content:"";position:absolute;left:12px;righ
   #buildStepsToggle{margin-left:auto;font:600 12px 'DM Sans',system-ui;color:var(--build-action);background:transparent;border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer}
 }
 @media(max-width:600px){
- html body .about-nav{display:flex!important;align-items:center;justify-content:space-between;min-height:64px;gap:12px;padding-top:8px;padding-bottom:8px}
+ html body .about-nav{display:flex;align-items:center;justify-content:space-between;min-height:64px;gap:12px;padding-top:8px;padding-bottom:8px}
  .build-mnav{margin-left:auto;justify-self:end}
  .build-mnav summary{min-height:44px;padding:0 16px}
  .build-mnav-list{left:auto;right:0;transform:none}
@@ -224,7 +223,7 @@ html body .common-nav .active::after{content:"";position:absolute;left:12px;righ
 .build-rv-instruction{margin:10px 0 0}
 .build-rv-instruction summary{cursor:pointer;font-size:14px;color:var(--ink);font-weight:600}
 .build-rv-instruction-text{white-space:pre-wrap;font-size:14px;line-height:1.55;color:var(--mut);margin:8px 0 0;overflow-wrap:anywhere}
-.build-look-preview{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--sample-bg,var(--paper));font-family:var(--sample-font,inherit)}
+.build-look-preview{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--sample-bg,var(--ui-surface));font-family:var(--sample-font,inherit)}
 .build-look-q{margin:0;font-weight:700;font-size:14.5px;color:var(--ink);border-left:3px solid var(--sample-accent,var(--build-action));padding-left:10px}
 .build-look-a{margin:10px 0 0;font-size:14px;line-height:1.5;color:var(--ink)}
 .build-look-meta{margin:10px 0 0;font-size:12px;color:var(--mut)}
@@ -250,7 +249,7 @@ html body .common-nav .active::after{content:"";position:absolute;left:12px;righ
 .build-screen h1 em { white-space: normal; }
 .build-screen h1:focus-visible { outline: 2px solid var(--build-action); outline-offset: 5px; }
 .build-cat { min-height: 44px; }
-.build-cat[data-source="local_files"] { border-style: solid; background: var(--paper); }
+.build-cat[data-source="local_files"] { border-style: solid; background: var(--ui-surface); }
 #buildSources.starter-first #buildStart,
 #buildSources.starter-first #buildSkipNote { display: none; }
 #buildSources.starter-first #buildStarter {
@@ -263,7 +262,7 @@ html body .common-nav .active::after{content:"";position:absolute;left:12px;righ
 .build-sample-questions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
 .build-sample-questions button { min-height: 44px; max-width: 100%; text-align: left; }
 .build-sample-questions button[aria-pressed="true"] {
-  background: var(--paper);
+  background: var(--ui-surface);
   border-color: var(--build-action);
   text-decoration: underline;
   text-underline-offset: 4px;

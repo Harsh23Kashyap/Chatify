@@ -3,44 +3,44 @@
 @font-face{font-family:Workbench Sans;src:url('/fonts/NotoSans-Regular.ttf') format('truetype');font-weight:400;font-display:swap}
 @font-face{font-family:Workbench Sans;src:url('/fonts/NotoSans-Bold.ttf') format('truetype');font-weight:700;font-display:swap}
 :root{--desk-paper:var(--ui-ground);--desk-surface:var(--ui-surface);--desk-ink:var(--ui-ink);--desk-muted:var(--ui-muted);--desk-action:var(--ui-action);--desk-line:var(--ui-line);--desk-soft:var(--ui-soft);--desk-amber:var(--ui-warning);--desk-success:var(--ui-success);--desk-danger:var(--ui-danger)}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell),html body:has(.about-nav){background:var(--desk-paper)!important;color:var(--desk-ink);font-family:Workbench Sans,'DM Sans',sans-serif}
-html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) :is(button,input,select,textarea){font-family:Workbench Sans,'DM Sans',sans-serif!important}
-html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) :is(.toolbar,.about-nav){background:var(--desk-surface)!important;border-color:var(--desk-line)!important;box-shadow:none}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell),html body:has(.about-nav){background:var(--desk-paper);color:var(--desk-ink);font-family:Workbench Sans,'DM Sans',sans-serif}
+html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) :is(button,input,select,textarea){font-family:Workbench Sans,'DM Sans',sans-serif}
+html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) :is(.toolbar,.about-nav){background:var(--desk-surface);border-color:var(--desk-line);box-shadow:none}
 html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) :is(.nav-brand,.tb-brand){font:700 18px/1.5 Workbench Sans,sans-serif;color:var(--desk-ink)}
 html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) .common-nav{--brand:var(--desk-action)}
-html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) .common-nav :is(a,button){font-family:Workbench Sans,sans-serif!important;color:var(--desk-muted)!important;min-height:44px!important}
-html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) .common-nav .active{color:var(--desk-action)!important}
+html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) .common-nav :is(a,button){font-family:Workbench Sans,sans-serif;color:var(--desk-muted);min-height:44px}
+html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) .common-nav .active{color:var(--desk-action)}
 html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) .common-nav .active::before{background:var(--desk-action)}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell)>.card{width:min(1440px,calc(100% - 48px));max-width:1440px;margin:24px auto 48px;padding:24px 32px;background:var(--desk-surface)!important;border:1px solid var(--desk-line)!important;border-radius:12px;box-shadow:none}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #h{font:700 32px/1.2 Workbench Sans,sans-serif!important;letter-spacing:-.025em;margin:0 0 8px!important;color:var(--desk-ink)}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #lead{font-size:14px;line-height:1.6;color:var(--desk-muted);max-width:75ch;margin-bottom:16px!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgtop.cfg-path-choice{background:var(--desk-soft)!important;border:1px solid var(--desk-line)!important;border-radius:8px!important;margin:0 0 24px!important;padding:4px!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgtop.cfg-path-choice button{color:var(--desk-muted)!important;border-radius:4px!important;min-height:44px!important;font-size:14px!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgtop.cfg-path-choice button[aria-current=page]{background:var(--desk-action)!important;color:#fff!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgtop .cfg-route-indicator{background:transparent!important;box-shadow:none!important;transition:none!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio{grid-template-columns:minmax(0,1fr) 300px;gap:24px;margin:0 0 24px;padding:24px 0 0;border-top:1px solid var(--desk-line);animation:none!important;align-items:start}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell).cfgtop-builder .cfg-studio .builder-hero,html body:has(#cfgtop) .cfg-studio .builder-hero{padding:24px!important;gap:16px!important;min-height:0!important;background:var(--desk-soft)!important;background-image:none!important;border:1px solid var(--desk-line)!important;border-radius:12px;box-shadow:none!important;color:var(--desk-ink)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero-title{font:700 32px/1.2 Workbench Sans,sans-serif!important;letter-spacing:-.025em;max-width:24ch;color:var(--desk-ink)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio :is(.builder-hero-sub,.builder-hero-sub-m){font-size:16px;line-height:1.6;color:var(--desk-muted)!important;max-width:60ch;margin-top:8px}
-html body:has(#cfgtop) .cfg-studio .cfg-idea-guide{background:transparent!important;padding:0!important;color:var(--desk-muted)!important;font-size:14px;line-height:1.6;margin:0 0 8px}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .cfg-composer label,html body:has(#cfgtop) .cfg-studio .cfg-refine-consent{color:var(--desk-ink)!important;font-size:14px;line-height:1.6}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio #cfgIdea{background:#fff!important;color:var(--desk-ink)!important;border:1px solid #71879b!important;border-radius:8px!important;min-height:128px!important;padding:16px!important;font:16px/1.6 Workbench Sans,sans-serif!important;box-shadow:none!important}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell)>.card{width:min(1440px,calc(100% - 48px));max-width:1440px;margin:24px auto 48px;padding:24px 32px;background:var(--desk-surface);border:1px solid var(--desk-line);border-radius:12px;box-shadow:none}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #h{font:700 32px/1.2 Workbench Sans,sans-serif;letter-spacing:-.025em;margin:0 0 8px;color:var(--desk-ink)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #lead{font-size:14px;line-height:1.6;color:var(--desk-muted);max-width:75ch;margin-bottom:16px}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgtop.cfg-path-choice{background:var(--desk-soft);border:1px solid var(--desk-line);border-radius:8px;margin:0 0 24px;padding:4px}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgtop.cfg-path-choice button{color:var(--desk-muted);border-radius:4px;min-height:44px;font-size:14px}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgtop.cfg-path-choice button[aria-current=page]{background:var(--desk-action);color:#fff}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgtop .cfg-route-indicator{background:transparent;box-shadow:none;transition:none}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio{grid-template-columns:minmax(0,1fr) 300px;gap:24px;margin:0 0 24px;padding:24px 0 0;border-top:1px solid var(--desk-line);animation:none;align-items:start}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell).cfgtop-builder .cfg-studio .builder-hero,html body:has(#cfgtop) .cfg-studio .builder-hero{padding:24px;gap:16px;min-height:0;background:var(--desk-soft);background-image:none;border:1px solid var(--desk-line);border-radius:12px;box-shadow:none;color:var(--desk-ink)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero-title{font:700 32px/1.2 Workbench Sans,sans-serif;letter-spacing:-.025em;max-width:24ch;color:var(--desk-ink)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio :is(.builder-hero-sub,.builder-hero-sub-m){font-size:16px;line-height:1.6;color:var(--desk-muted);max-width:60ch;margin-top:8px}
+html body:has(#cfgtop) .cfg-studio .cfg-idea-guide{background:transparent;padding:0;color:var(--desk-muted);font-size:14px;line-height:1.6;margin:0 0 8px}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .cfg-composer label,html body:has(#cfgtop) .cfg-studio .cfg-refine-consent{color:var(--desk-ink);font-size:14px;line-height:1.6}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio #cfgIdea{background:#fff;color:var(--desk-ink);border:1px solid #71879b;border-radius:8px;min-height:128px;padding:16px;font:16px/1.6 Workbench Sans,sans-serif;box-shadow:none}
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio #cfgIdea::placeholder{color:var(--desk-muted)}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .cfg-improve-idea{background:var(--desk-surface)!important;color:var(--desk-action)!important;border:1px solid var(--desk-action)!important;border-radius:8px!important;min-height:44px;padding:8px 16px;font-size:14px!important;box-shadow:none!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .cfg-improve-idea:disabled{color:var(--desk-muted)!important;border-color:var(--desk-line)!important;opacity:1}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero-go{background:var(--desk-action)!important;color:#fff!important;border:1px solid var(--desk-action)!important;border-radius:8px;min-height:48px;padding:12px 24px;box-shadow:none!important;transform:none!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-chat-preview{align-self:start!important;background:var(--desk-surface)!important;border:1px solid var(--desk-line)!important;border-radius:12px;box-shadow:none}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-chat-preview>h2{font-size:18px!important;line-height:1.4;margin:16px 16px 0!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-feature-choice{margin:12px 16px!important}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .cfg-improve-idea{background:var(--desk-surface);color:var(--desk-action);border:1px solid var(--desk-action);border-radius:8px;min-height:44px;padding:8px 16px;font-size:14px;box-shadow:none}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .cfg-improve-idea:disabled{color:var(--desk-muted);border-color:var(--desk-line);opacity:1}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero-go{background:var(--desk-action);color:#fff;border:1px solid var(--desk-action);border-radius:8px;min-height:48px;padding:12px 24px;box-shadow:none;transform:none}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-chat-preview{align-self:start;background:var(--desk-surface);border:1px solid var(--desk-line);border-radius:12px;box-shadow:none}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-chat-preview>h2{font-size:18px;line-height:1.4;margin:16px 16px 0}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-feature-choice{margin:12px 16px}
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-preview-head{padding:16px;border-color:var(--desk-line);background:var(--desk-surface)}
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-preview-head strong{font:700 20px/1.4 Workbench Sans,sans-serif;color:var(--desk-ink)}
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-preview-head :is(label,small){font-size:14px;color:var(--desk-muted)}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(.cfg-video-copy,.cfg-video-credit){color:var(--desk-muted)!important;line-height:1.6!important;font-size:14px!important}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(.cfg-video-copy,.cfg-video-credit){color:var(--desk-muted);line-height:1.6;font-size:14px}
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-video-break video{object-fit:contain;background:var(--desk-soft)}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-walkthrough{background:var(--desk-soft);border:1px solid var(--desk-line);border-radius:12px;padding:24px;max-width:none;animation:none!important}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-walkthrough{background:var(--desk-soft);border:1px solid var(--desk-line);border-radius:12px;padding:24px;max-width:none;animation:none}
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-walkthrough :is(h2,p){font-family:Workbench Sans,sans-serif;color:var(--desk-ink)}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #settingsNavTop .category-tabs button[aria-selected=true]{background:var(--desk-soft)!important;color:var(--desk-action)!important;box-shadow:inset 0 -2px var(--desk-action)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #menu a.on{background:var(--desk-action)!important;color:#fff!important}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #settingsNavTop .category-tabs button[aria-selected=true]{background:var(--desk-soft);color:var(--desk-action);box-shadow:inset 0 -2px var(--desk-action)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #menu a.on{background:var(--desk-action);color:#fff}
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .tile{background:#fff;border-color:var(--desk-line);box-shadow:none}
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .tile .head{border-color:var(--desk-line)}
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .tile .head b{font:700 20px/1.4 Workbench Sans,sans-serif;color:var(--desk-ink)}
@@ -50,131 +50,131 @@ html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .ti
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(#sec-model,#sec-prompts) .head .ic{color:var(--desk-amber);background:#fff3dc}
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(#sec-sources,#sec-freshness) .head .ic{color:var(--desk-success);background:#e8f2eb}
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #sec-budget .head .ic{color:var(--desk-danger);background:#fbeceb}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(dialog.app-builder,.settings-help.app-builder){--studio-ink:var(--desk-ink);--studio-muted:var(--desk-muted);--studio-paper:var(--desk-surface);--studio-rule:var(--desk-line);background:var(--desk-surface)!important;color:var(--desk-ink)!important;border-color:var(--desk-line)!important;box-shadow:0 24px 64px #18355226;border-radius:16px}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .settings-help-head{background:var(--desk-surface)!important;color:var(--desk-ink)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder :is(h3,h4,.builder-intro,#builderProgress strong){font-family:Workbench Sans,sans-serif!important;color:var(--desk-ink)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-steps button{box-shadow:none!important;border-radius:8px!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-steps button[aria-current=step]{color:var(--desk-action)!important;border-color:var(--desk-action)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder :is(#builderSend,#builderReview,#builderNext,#builderSave){background:var(--desk-action)!important;border-color:var(--desk-action)!important;color:#fff!important;box-shadow:none!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder :is(#builderBrief,.builder-section){background:var(--desk-paper)!important;color:var(--desk-ink)!important;border-color:var(--desk-line)!important;box-shadow:none}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(dialog.app-builder,.settings-help.app-builder){--studio-ink:var(--desk-ink);--studio-muted:var(--desk-muted);--studio-paper:var(--desk-surface);--studio-rule:var(--desk-line);background:var(--desk-surface);color:var(--desk-ink);border-color:var(--desk-line);box-shadow:0 24px 64px #18355226;border-radius:16px}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .settings-help-head{background:var(--desk-surface);color:var(--desk-ink)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder :is(h3,h4,.builder-intro,#builderProgress strong){font-family:Workbench Sans,sans-serif;color:var(--desk-ink)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-steps button{box-shadow:none;border-radius:8px}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-steps button[aria-current=step]{color:var(--desk-action);border-color:var(--desk-action)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder :is(#builderSend,#builderReview,#builderNext,#builderSave){background:var(--desk-action);border-color:var(--desk-action);color:#fff;box-shadow:none}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder :is(#builderBrief,.builder-section){background:var(--desk-paper);color:var(--desk-ink);border-color:var(--desk-line);box-shadow:none}
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-section>summary{font-size:14px}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder #builderProgress{background:var(--desk-soft)!important;border-color:var(--desk-line)!important;color:var(--desk-ink)!important}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder #builderProgress{background:var(--desk-soft);border-color:var(--desk-line);color:var(--desk-ink)}
 html body:has(.about-nav) main>h1{font:700 40px/1.2 Workbench Sans,sans-serif;letter-spacing:-.025em;color:var(--desk-ink);max-width:24ch}
 html body:has(.about-nav) :is(h2,h3){font-family:Workbench Sans,sans-serif;color:var(--desk-ink)}
-html body:has(.about-nav) :is(p,.feature-note,article p,footer){color:var(--desk-muted)!important;max-width:75ch;line-height:1.6}
+html body:has(.about-nav) :is(p,.feature-note,article p,footer){color:var(--desk-muted);max-width:75ch;line-height:1.6}
 html body:has(.about-nav) .feature-showcase{background:#fff;border-color:var(--desk-line);box-shadow:none}
 html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) :is(p,label,small,b,textarea,.help){overflow-wrap:anywhere}
-html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) :is(button,a,input,textarea,select,summary):focus-visible{outline:3px solid var(--desk-action)!important;outline-offset:3px!important}
-@media(hover:hover) and (pointer:fine){html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero-go:hover{background:#183e6b!important}html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) .common-nav :is(a,button):hover{color:var(--desk-action)!important}}
-@media(max-width:1000px){html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio{grid-template-columns:minmax(0,1fr) 240px}html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero-title{font-size:28px!important}}
-@media(max-width:760px){html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell)>.card{width:calc(100% - 24px);padding:24px 16px;margin:16px 12px 32px}html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio{grid-template-columns:1fr}html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell).cfgtop-builder .cfg-studio .builder-hero{padding:24px!important}html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #h{font-size:28px!important}html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero-title{font-size:28px!important}html body:has(.about-nav) main>h1{font-size:32px}html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder{border-radius:0}}
-@media(prefers-reduced-motion:reduce){html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) .cfg-studio{animation:none!important;transition:none!important}}
-@media(forced-colors:active){html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) :is(button,a,input,textarea,select,summary):focus-visible{outline:3px solid Highlight!important}}
-@media print{html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)){background:#fff!important;color:#183552!important}html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) :is(.toolbar,.about-nav,.cc-boot){display:none!important}}
+html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) :is(button,a,input,textarea,select,summary):focus-visible{outline:3px solid var(--desk-action);outline-offset:3px}
+@media(hover:hover) and (pointer:fine){html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero-go:hover{background:#183e6b}html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) .common-nav :is(a,button):hover{color:var(--desk-action)}}
+@media(max-width:1000px){html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio{grid-template-columns:minmax(0,1fr) 240px}html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero-title{font-size:28px}}
+@media(max-width:760px){html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell)>.card{width:calc(100% - 24px);padding:24px 16px;margin:16px 12px 32px}html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio{grid-template-columns:1fr}html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell).cfgtop-builder .cfg-studio .builder-hero{padding:24px}html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #h{font-size:28px}html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero-title{font-size:28px}html body:has(.about-nav) main>h1{font-size:32px}html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder{border-radius:0}}
+@media(prefers-reduced-motion:reduce){html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) .cfg-studio{animation:none;transition:none}}
+@media(forced-colors:active){html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) :is(button,a,input,textarea,select,summary):focus-visible{outline:3px solid Highlight}}
+@media print{html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)){background:#fff;color:#183552}html body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) :is(.toolbar,.about-nav,.cc-boot){display:none}}
 /* Keep the optional paid refinement permission next to its action, with ink
    contrast on the pale work surface. No consent value or handler changes. */
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .cfg-composer{display:flex;gap:8px}
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .cfg-idea-guide{order:0}
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .cfg-composer>label:not(.cfg-refine-consent){order:1}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio #cfgIdea{order:2;min-height:104px!important}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio #cfgIdea{order:2;min-height:104px}
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .cfg-idea-tools{order:4}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .cfg-refine-consent{order:3;margin:0!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .cfg-refine-consent span{color:var(--desk-ink)!important}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .cfg-refine-consent{order:3;margin:0}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .cfg-refine-consent span{color:var(--desk-ink)}
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio :is(#cfgImproveStatus,.cfg-idea-proposal){order:5}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero-cost{order:6;margin:0!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero-title{font-size:28px!important;max-width:none}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio details>summary{color:var(--desk-action)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero{gap:16px!important}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero-cost{order:6;margin:0}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero-title{font-size:28px;max-width:none}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio details>summary{color:var(--desk-action)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero{gap:16px}
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .cfg-composer>:empty{display:none}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero-go{margin-top:0!important}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero-go{margin-top:0}
 
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-source-options{order:7;color:var(--desk-ink)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-source-options :is(summary,p,label,span,legend){color:var(--desk-ink)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #menu .nav-group a.on,html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell).simple #menu a.on{background:var(--desk-action)!important;color:#fff!important;box-shadow:none!important;border:1px solid var(--desk-action)!important;border-radius:8px!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #menu .nav-group a:not(.on){background:var(--desk-surface)!important;border:1px solid var(--desk-line)!important;border-radius:8px!important;box-shadow:none!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #menu a:not(.on) :is(b,small){color:var(--desk-muted)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #menu a.on :is(b,small){color:#fff!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #menu .section-card-icon,html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #settingsNavTop .category-tabs .tab-icon{background:var(--desk-soft)!important;color:var(--desk-action)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #menu a.on .section-card-icon{background:var(--desk-surface)!important;color:var(--desk-action)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgmode button[aria-checked=true]{color:var(--desk-action)!important;background:var(--desk-soft)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #sec-model #seg button[aria-checked=true]{background:var(--desk-action)!important;border-color:var(--desk-action)!important;color:#fff!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(#sec-model .go:not(.ghost),#saveBudget,#saveLook){background:var(--desk-action)!important;color:#fff!important;border-color:var(--desk-action)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .builder-steps .builder-step-mark{background:var(--desk-action)!important;border-color:var(--desk-action)!important;color:#fff!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-steps{background:var(--desk-surface)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-step-guide{background:var(--desk-soft)!important;color:var(--desk-ink)!important;border-color:var(--desk-line)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-step-guide :is(p,strong,span){color:var(--desk-ink)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-message{background:var(--desk-soft)!important;color:var(--desk-ink)!important;border:0!important;border-radius:8px!important;padding:16px!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-message :is(small,p){color:var(--desk-muted)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-tools{background:var(--desk-paper)!important;box-shadow:none!important}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-source-options{order:7;color:var(--desk-ink)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-source-options :is(summary,p,label,span,legend){color:var(--desk-ink)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #menu .nav-group a.on,html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell).simple #menu a.on{background:var(--desk-action);color:#fff;box-shadow:none;border:1px solid var(--desk-action);border-radius:8px}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #menu .nav-group a:not(.on){background:var(--desk-surface);border:1px solid var(--desk-line);border-radius:8px;box-shadow:none}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #menu a:not(.on) :is(b,small){color:var(--desk-muted)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #menu a.on :is(b,small){color:#fff}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #menu .section-card-icon,html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #settingsNavTop .category-tabs .tab-icon{background:var(--desk-soft);color:var(--desk-action)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #menu a.on .section-card-icon{background:var(--desk-surface);color:var(--desk-action)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgmode button[aria-checked=true]{color:var(--desk-action);background:var(--desk-soft)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #sec-model #seg button[aria-checked=true]{background:var(--desk-action);border-color:var(--desk-action);color:#fff}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(#sec-model .go:not(.ghost),#saveBudget,#saveLook){background:var(--desk-action);color:#fff;border-color:var(--desk-action)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .builder-steps .builder-step-mark{background:var(--desk-action);border-color:var(--desk-action);color:#fff}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-steps{background:var(--desk-surface)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-step-guide{background:var(--desk-soft);color:var(--desk-ink);border-color:var(--desk-line)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-step-guide :is(p,strong,span){color:var(--desk-ink)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-message{background:var(--desk-soft);color:var(--desk-ink);border:0;border-radius:8px;padding:16px}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-message :is(small,p){color:var(--desk-muted)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-tools{background:var(--desk-paper);box-shadow:none}
 html[data-theme=dark]{--desk-paper:var(--ui-ground);--desk-surface:var(--ui-surface);--desk-ink:var(--ui-ink);--desk-muted:var(--ui-muted);--desk-action:var(--ui-action);--desk-line:var(--ui-line);--desk-soft:var(--ui-soft)}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) :is(.cfg-studio .builder-hero-go,#cfgtop.cfg-path-choice button[aria-current=page]){color:#183552!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio #cfgIdea{background:var(--ui-surface)!important;color:var(--ui-ink)!important}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) :is(.cfg-studio .builder-hero-go,#cfgtop.cfg-path-choice button[aria-current=page]){color:#183552}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio #cfgIdea{background:var(--ui-surface);color:var(--ui-ink)}
 /* Match the existing settings navigation specificity at its source; avoid a
    new escalating selector chain for the selected section. */
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgmode{background:var(--desk-soft)!important;border-color:var(--desk-line)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgmode .seg-ind{background:var(--desk-action)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgmode.slide button[aria-checked=true]{color:#fff!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgmode button[aria-checked=false]{color:var(--desk-muted)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgtop button:not([aria-current=page]){background:transparent!important}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgmode{background:var(--desk-soft);border-color:var(--desk-line)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgmode .seg-ind{background:var(--desk-action)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgmode.slide button[aria-checked=true]{color:#fff}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgmode button[aria-checked=false]{color:var(--desk-muted)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgtop button:not([aria-current=page]){background:transparent}
 html body:has(.about-nav) .rl-hero h1{font:700 40px/1.2 Workbench Sans,sans-serif;letter-spacing:-.025em;color:var(--desk-ink);max-width:24ch}
 html body:has(.about-nav) :is(.rl-step,.rl-tips){background:var(--desk-surface);border-color:var(--desk-line);border-radius:8px;box-shadow:none}
 html body:has(.about-nav) .rl-step h3{font:700 20px/1.4 Workbench Sans,sans-serif;color:var(--desk-ink)}
 html body:has(.about-nav) .rl-step :is(pre,.rl-cmd){background:#183552;color:#fff;border-radius:8px}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(.settings-search input,.settings-search button){background:var(--desk-surface)!important;border-color:var(--desk-line)!important;color:var(--desk-ink)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .loaded-nerd-banner,html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #modehelp{color:var(--desk-muted)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #settingsNavTop .category-tabs{background:var(--desk-surface)!important;border-color:var(--desk-line)!important}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(.settings-search input,.settings-search button){background:var(--desk-surface);border-color:var(--desk-line);color:var(--desk-ink)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .loaded-nerd-banner,html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #modehelp{color:var(--desk-muted)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #settingsNavTop .category-tabs{background:var(--desk-surface);border-color:var(--desk-line)}
 html[data-theme=dark]{--desk-on-action:var(--ui-on-action)}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(.cfg-studio .builder-hero-go,#cfgtop.cfg-path-choice button[aria-current=page],#menu a.on,#cfgmode.slide button[aria-checked=true],#sec-model #seg button[aria-checked=true]){color:var(--desk-on-action)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #menu a.on :is(b,small){color:var(--desk-on-action)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder :is(#builderSend,#builderReview,#builderNext,#builderSave){color:var(--desk-on-action)!important}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(.cfg-studio .builder-hero-go,#cfgtop.cfg-path-choice button[aria-current=page],#menu a.on,#cfgmode.slide button[aria-checked=true],#sec-model #seg button[aria-checked=true]){color:var(--desk-on-action)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #menu a.on :is(b,small){color:var(--desk-on-action)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder :is(#builderSend,#builderReview,#builderNext,#builderSave){color:var(--desk-on-action)}
 /* Existing dark preference remains supported, including hidden panes that
    become visible through settings search. */
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(.cfg-chat-preview h2,.cfg-feature-choice,.cfg-walkthrough-choice,.settings-search>label,#loadedApp>summary,#settingsNavTop .tab-copy b,#settingsNavTop .tab-copy small,.pvhead b,.livetag,#pvcloud b,#pvcloud .h,#pvcloud a,#pvcap){color:var(--desk-ink)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-media-status{background:var(--desk-soft)!important;color:var(--desk-ink)!important;border-color:var(--desk-line)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cs-label{color:var(--desk-ink)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgtop.cfg-path-choice button[aria-current=false]{background:transparent!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #sec-model :is(label,.range-setting-label,.label-title,output,.check,.simple-more,.chipmore){color:var(--desk-ink)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #sec-model #seg button{background:var(--desk-surface)!important;border-color:var(--desk-line)!important;color:var(--desk-ink)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #sec-model #seg button[aria-checked=true]{background:var(--desk-action)!important;color:var(--desk-on-action)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #sec-model .go:not(.ghost){color:var(--desk-on-action)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(.pv,.pvcloud,.cloud-picks,#pvcloud,.cloud-pick){background:var(--desk-surface)!important;color:var(--desk-ink)!important;border-color:var(--desk-line)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .cfg-improve-idea:disabled{opacity:1;background:var(--desk-surface)!important;color:var(--desk-muted)!important;border-color:var(--desk-line)!important;cursor:not-allowed}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) .common-nav{background:var(--desk-surface)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #settingsNavTop{background:var(--desk-surface)!important}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(.cfg-chat-preview h2,.cfg-feature-choice,.cfg-walkthrough-choice,.settings-search>label,#loadedApp>summary,#settingsNavTop .tab-copy b,#settingsNavTop .tab-copy small,.pvhead b,.livetag,#pvcloud b,#pvcloud .h,#pvcloud a,#pvcap){color:var(--desk-ink)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-media-status{background:var(--desk-soft);color:var(--desk-ink);border-color:var(--desk-line)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cs-label{color:var(--desk-ink)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #cfgtop.cfg-path-choice button[aria-current=false]{background:transparent}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #sec-model :is(label,.range-setting-label,.label-title,output,.check,.simple-more,.chipmore){color:var(--desk-ink)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #sec-model #seg button{background:var(--desk-surface);border-color:var(--desk-line);color:var(--desk-ink)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #sec-model #seg button[aria-checked=true]{background:var(--desk-action);color:var(--desk-on-action)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #sec-model .go:not(.ghost){color:var(--desk-on-action)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(.pv,.pvcloud,.cloud-picks,#pvcloud,.cloud-pick){background:var(--desk-surface);color:var(--desk-ink);border-color:var(--desk-line)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .cfg-improve-idea:disabled{opacity:1;background:var(--desk-surface);color:var(--desk-muted);border-color:var(--desk-line);cursor:not-allowed}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,:has(.about-nav)) .common-nav{background:var(--desk-surface)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #settingsNavTop{background:var(--desk-surface)}
 /* Configuration chrome, not the user's chat preview or stored color swatches. */
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #col .tile :is(h3,h4,label,summary,output,.label-title,.range-setting-label,.flabel,.section-summary,.workspace-row b,.workspace-row span,.saved-api-recommendations p){color:var(--desk-ink)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #col .tile :is(.h,.help,small,.hint,.head small):not(.import-preview *){color:var(--desk-muted)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #col .tile :is(input:not([type=color]),textarea,select,button,.go,.source-provider-card){color:var(--desk-ink)!important;background:var(--desk-surface)!important;border-color:var(--desk-line)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #col .tile :is(.go.blue,.go.green,button[aria-checked=true]){background:var(--desk-action)!important;color:var(--desk-on-action)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #col .tile :is(.go.red,.danger){color:#ffb4ac!important;background:#472f36!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #pvbox :is(.pvnote,#pvextra,.livetag){color:var(--desk-muted)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #pvextra :is(b,span:not(.crs),.h){color:var(--desk-ink)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #pvextra .rt.green{color:#b0ddc1!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #pvextra .rt.red{color:#ffb4ac!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .source-provider-card{background:var(--desk-surface)!important;color:var(--desk-ink)!important;border-color:var(--desk-line)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #pvbox .pvnote{color:var(--desk-muted)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(.export-card>label,.workspace-body>p,.workspace-deploy-ai h3,.loaded-source-overview small,.source-key-top b,.source-key-notes summary,#docsFreshness p,#docsFreshness a,.status-card small,.status-card summary){color:var(--desk-ink)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) [data-source-provider]{background:var(--desk-surface)!important;color:var(--desk-ink)!important;border-color:var(--desk-line)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) [data-source-provider] :is(small,summary,b){color:var(--desk-ink)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #sec-prompts :is(summary,.sbody){background:var(--desk-surface)!important;color:var(--desk-ink)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #sec-prompts summary :is(b,small){color:var(--desk-ink)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #sec-presets :is(.pn span,.sv-t,.sub>b){color:var(--desk-ink)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(.export-card,.workspace-deploy-ai,.loaded-source-overview,.status-card){background:var(--desk-surface)!important;border-color:var(--desk-line)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(.export-card,.workspace-deploy-ai,.loaded-source-overview,.status-card) :is(b,p){color:var(--desk-ink)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder :is(#builderClose,.builder-retry,label,.builder-step-label strong,.builder-step-label small,.builder-progress-copy small,.builder-metrics p,.builder-metrics small,.builder-remaining-work){color:var(--desk-ink)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-group-board article{background:var(--desk-surface)!important;color:var(--desk-ink)!important;border-color:var(--desk-line)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .builder-activity{background:var(--desk-soft)!important;color:var(--desk-ink)!important;border-color:var(--desk-line)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .builder-activity-copy :is(strong,small){color:var(--desk-ink)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-group-board article p{color:var(--desk-muted)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder :is(.builder-shell-footer,.builder-step-guide){background:var(--desk-soft)!important;border-color:var(--desk-line)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-step-guide :is(strong,p,span){color:var(--desk-ink)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) button.builder-background{background:var(--desk-soft)!important;border-color:var(--desk-line)!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder #builderReset{color:var(--desk-muted)!important}
-html[data-theme=dark] body:has(.about-nav) .feature-showcase{background:var(--desk-surface)!important;border-color:var(--desk-line)!important}
-html[data-theme=dark] body:has(.about-nav) .feature-copy :is(small,a){color:var(--desk-muted)!important}
-html[data-theme=dark] body:has(.about-nav) .rl-cmd :is(code,.rl-copy){background:transparent!important;color:#edf3f8!important;border-color:#b8c6d2!important}
-html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-live-counts b{color:var(--desk-ink)!important}
-html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero-cost{color:var(--desk-muted)!important}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #col .tile :is(h3,h4,label,summary,output,.label-title,.range-setting-label,.flabel,.section-summary,.workspace-row b,.workspace-row span,.saved-api-recommendations p){color:var(--desk-ink)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #col .tile :is(.h,.help,small,.hint,.head small):not(.import-preview *){color:var(--desk-muted)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #col .tile :is(input:not([type=color]),textarea,select,button,.go,.source-provider-card){color:var(--desk-ink);background:var(--desk-surface);border-color:var(--desk-line)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #col .tile :is(.go.blue,.go.green,button[aria-checked=true]){background:var(--desk-action);color:var(--desk-on-action)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #col .tile :is(.go.red,.danger){color:#ffb4ac;background:#472f36}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #pvbox :is(.pvnote,#pvextra,.livetag){color:var(--desk-muted)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #pvextra :is(b,span:not(.crs),.h){color:var(--desk-ink)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #pvextra .rt.green{color:#b0ddc1}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #pvextra .rt.red{color:#ffb4ac}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .source-provider-card{background:var(--desk-surface);color:var(--desk-ink);border-color:var(--desk-line)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #pvbox .pvnote{color:var(--desk-muted)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(.export-card>label,.workspace-body>p,.workspace-deploy-ai h3,.loaded-source-overview small,.source-key-top b,.source-key-notes summary,#docsFreshness p,#docsFreshness a,.status-card small,.status-card summary){color:var(--desk-ink)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) [data-source-provider]{background:var(--desk-surface);color:var(--desk-ink);border-color:var(--desk-line)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) [data-source-provider] :is(small,summary,b){color:var(--desk-ink)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #sec-prompts :is(summary,.sbody){background:var(--desk-surface);color:var(--desk-ink)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #sec-prompts summary :is(b,small){color:var(--desk-ink)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #sec-presets :is(.pn span,.sv-t,.sub>b){color:var(--desk-ink)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(.export-card,.workspace-deploy-ai,.loaded-source-overview,.status-card){background:var(--desk-surface);border-color:var(--desk-line)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) :is(.export-card,.workspace-deploy-ai,.loaded-source-overview,.status-card) :is(b,p){color:var(--desk-ink)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder :is(#builderClose,.builder-retry,label,.builder-step-label strong,.builder-step-label small,.builder-progress-copy small,.builder-metrics p,.builder-metrics small,.builder-remaining-work){color:var(--desk-ink)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-group-board article{background:var(--desk-surface);color:var(--desk-ink);border-color:var(--desk-line)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .builder-activity{background:var(--desk-soft);color:var(--desk-ink);border-color:var(--desk-line)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .builder-activity-copy :is(strong,small){color:var(--desk-ink)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-group-board article p{color:var(--desk-muted)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder :is(.builder-shell-footer,.builder-step-guide){background:var(--desk-soft);border-color:var(--desk-line)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-step-guide :is(strong,p,span){color:var(--desk-ink)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) button.builder-background{background:var(--desk-soft);border-color:var(--desk-line)}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder #builderReset{color:var(--desk-muted)}
+html[data-theme=dark] body:has(.about-nav) .feature-showcase{background:var(--desk-surface);border-color:var(--desk-line)}
+html[data-theme=dark] body:has(.about-nav) .feature-copy :is(small,a){color:var(--desk-muted)}
+html[data-theme=dark] body:has(.about-nav) .rl-cmd :is(code,.rl-copy){background:transparent;color:#edf3f8;border-color:#b8c6d2}
+html[data-theme=dark] body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) dialog.app-builder .builder-live-counts b{color:var(--desk-ink)}
+html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cfg-studio .builder-hero-cost{color:var(--desk-muted)}
 
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #pvbox .ollamabox{background:var(--desk-surface);border-color:var(--desk-line)}
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #dirty,html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .preset-selected{color:var(--desk-muted)}
@@ -185,14 +185,14 @@ html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) .cf
 html body:is(.settings-tabs,.chatify-settings-shell,.chatify-settings-shell) #pvbox .ollamabox .h{color:var(--desk-muted)}
 /* Evidence chooser: scan the source role first, then its access caveat.
    Rows are one choice each, not separate decorative cards. */
-body .cfg-composer .builder-source-plan label,dialog.app-builder .builder-source-plan label{padding:12px 0;margin:0!important;border-bottom:1px solid var(--desk-line,#cdd9cf);min-height:44px;box-sizing:border-box}
+body .cfg-composer .builder-source-plan label,dialog.app-builder .builder-source-plan label{padding:12px 0;margin:0;border-bottom:1px solid var(--desk-line,#cdd9cf);min-height:44px;box-sizing:border-box}
 .builder-source-plan .source-choice-copy{display:grid;gap:4px;min-width:0}
 .builder-source-plan .source-choice-copy b{font-size:14px;line-height:1.5;color:var(--desk-ink,#173f35)}
 .builder-source-plan .source-choice-copy small{font-size:13px;line-height:1.5;color:var(--desk-muted,#52665a)}
 .builder-source-plan label[data-selected=true] .source-choice-copy b{color:var(--desk-action,#244f85)}
 body .cfg-composer .builder-source-plan .source-choice-summary,dialog.app-builder .builder-source-plan .source-choice-summary{margin:12px 0 0;font-size:13px;font-weight:700;color:var(--desk-ink,#173f35)}
 .cfg-composer .cfg-idea-limit{order:2;display:block;min-height:0;font-size:13px;line-height:1.5;color:var(--desk-ink,#173f35)}
-.cfg-composer .cfg-idea-limit:empty{display:none}
+
 /* Compact, actionable saved-draft states. No fake progress or illustration. */
 dialog.app-builder .builder-library-state{padding:16px 0;margin:8px 0;border-top:1px solid var(--desk-line);border-bottom:1px solid var(--desk-line);color:var(--desk-ink)}
 dialog.app-builder .builder-library-state>p{font-size:14px;line-height:1.5;max-width:65ch;color:var(--desk-muted)}

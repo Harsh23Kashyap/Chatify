@@ -23,8 +23,10 @@ class ThemeContrastSettle(unittest.TestCase):
   root=pathlib.Path(__file__).resolve().parents[1]/'chatify/web'
   self.assertIn('node.matches("button,a")&&node.querySelector("svg")',(root/'theme.js').read_text())
   app=(root/'app.js').read_text()
-  self.assertIn('const supported=e&&(CCEmoji.assets[e]||CCEmoji.staticAssets[e]',app)
-  self.assertIn('b.replaceChildren(supported ?',app)
+  controls=app.split("function applyIcons()")[1].split("function updatePreviewAvatars()")[0]
+  self.assertNotIn("CCEmoji",controls)
+  self.assertIn("replaceChildren(svg(name))",controls)
+  self.assertIn("const svg = CCIcons.node",app)
 
  def test_contrast_work_is_batched_and_impossible_targets_skip_search(self):
   js=(pathlib.Path(__file__).resolve().parents[1]/'chatify/web/theme.js').read_text()

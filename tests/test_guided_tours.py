@@ -4,7 +4,7 @@ W=Path(__file__).resolve().parents[1]/'chatify/web'
 class GuidedTours(unittest.TestCase):
  def test_both_pages_load_shared_guide_and_replay(self):
   for file,button in [('index.html','chatGuide'),('settings.html','configGuide')]:
-   s=(W/file).read_text();self.assertIn('/tour.css',s);self.assertIn('/tour.js',s);self.assertIn('id="'+button+'"',s)
+   s=(W/file).read_text();self.assertIn('@import "tour.css"',(W/('page-'+file.replace('.html','.css'))).read_text());self.assertIn('/tour.js',s);self.assertIn('id="'+button+'"',s)
  def test_configuration_has_thirteen_steps_and_independent_first_open(self):
   s=(W/'tour.js').read_text();config=s.split('const configSteps=[')[1].split('const chatSteps=')[0]
   self.assertEqual(config.count('"title":'),13);self.assertIn("key:'cc_cfg_tour_v1'",s);self.assertIn("key:'cc_tour'",s)

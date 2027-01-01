@@ -29,7 +29,7 @@ function patternImage(name, c, op) {
 
 function loadFonts(t) {
   const fams = [];
-  for (const k of [t.font, t.heading_font]) { const f = FONT_STACKS[k]; if (f && f[1]) fams.push(f[1]); }
+  for (const k of [t.font, t.heading_font]) { const f = FONT_STACKS[k]; if (f && f[1] && !["dm-sans", "fraunces"].includes(k)) fams.push(f[1]); }
   if (t.custom_font && (t.font === "custom" || t.heading_font === "custom")) fams.push(t.custom_font.trim().replace(/ /g, "+") + ":wght@400;500;700");
   const href = fams.length ? "https://fonts.googleapis.com/css2?" + [...new Set(fams)].map((f) => "family=" + f).join("&") + "&display=swap" : "";
   let l = document.getElementById("cc-fonts");
@@ -152,10 +152,19 @@ function apply(t, root = document.documentElement) {
   const dark = mode === "dark" || (mode === "auto" && matchMedia("(prefers-color-scheme:dark)").matches);
   const c = dark ? t.dark : t.light, s = root.style, set = (k, v) => s.setProperty(k, v);
   root.dataset.theme = dark ? "dark" : "light"; root.dataset.branded = t.logo ? "on" : "off";
-  set("--brand", c.brand); set("--on-brand", onColor(c.brand)); set("--accent", c.brand); set("--lime", c.accent); set("--accent2", c.accent); set("--on-lime", onColor(c.accent));
-  set("--cream", c.bg); set("--paper", c.surface); set("--ink", c.ink); set("--mut", c.muted); set("--line", c.line); set("--side-bg", c.sidebar);
-  set("--bot", c.bot); set("--you", c.you); set("--danger", c.danger); set("--soft", `color-mix(in srgb, ${c.sidebar} 70%, ${c.surface})`);
-  set("--tool", rgba(c.brand, 0.12));
+  const shell = !!window.CCIsShellTheme?.(t);
+  const palette = {
+    "--ui-ground": c.bg, "--ui-surface": c.surface, "--ui-ink": c.ink,
+    "--ui-muted": c.muted, "--ui-line": c.line, "--ui-danger": c.danger,
+    "--ui-action": c.brand, "--ui-on-action": onColor(c.brand), "--ui-link": c.brand,
+    "--ui-soft": `color-mix(in srgb, ${c.sidebar} 70%, ${c.surface})`,
+    "--lime": c.accent, "--accent2": c.accent, "--on-lime": onColor(c.accent),
+    "--side-bg": c.sidebar, "--bot": c.bot, "--you": c.you, "--tool": rgba(c.brand, 0.12),
+  };
+  for (const [key, value] of Object.entries(palette)) {
+    if (shell) s.removeProperty(key);
+    else set(key, value);
+  }
   set("--shadow", { none: "none", soft: dark ? "0 24px 70px rgba(0,0,0,.4)" : `0 24px 70px ${rgba(c.brand, 0.1)}`, strong: dark ? "0 30px 90px rgba(0,0,0,.65)" : `0 30px 90px ${rgba(c.brand, 0.28)}` }[t.shadow]);
   // fonts
   loadFonts(t);
@@ -170,7 +179,7 @@ function apply(t, root = document.documentElement) {
   // background and pattern
   const soft = c.bg;
   const layer = { soft, solid: c.bg, gradient: `linear-gradient(${t.bg_angle}deg,${c.bg},${t.bg_color2})`, image: t.bg_image ? `linear-gradient(${rgba(c.bg, 0.55)},${rgba(c.bg, 0.55)}),url("${t.bg_image}") center/cover fixed, ${c.bg}` : soft }[t.bg_style];
-  set("--bg-layer", layer);
+  if (shell) s.removeProperty("--bg-layer"); else set("--bg-layer", layer);
   const pc = t.pattern_color || c.ink, ps = t.pattern_size;
   set("--pat-img", patternImage(t.pattern, pc, t.pattern_opacity));
   set("--pat-size", t.pattern === "waves" ? `${ps * 2}px ${ps}px` : `${ps}px ${ps}px`);
