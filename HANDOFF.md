@@ -1,6 +1,16 @@
 # Chatify Render release handoff
 
-## Latest release · Unslop verification follow-up
+## Latest release · Native iPhone Safari and CI closeout
+
+Render reports **Deploy succeeded | Live** for `4d031481540ed5a30eb6c40580f1e1849dd201e1`. Production health returned HTTP 200. Served copies of the design stylesheet and settings script matched the checkout byte for byte. This revision fixes the remaining reduced-motion browser assertion, which still searched for a decorative headline element removed by Unslop. The application files are identical to the previous deployment. [Application commit](https://github.com/Harsh23Kashyap/Chatify/commit/4d031481) · [Render receipt](https://dashboard.render.com/web/srv-dbc4h1on74is73fbtas0/deploys/dep-dcrsdgp42hec73bjvba0)
+
+**Native iPhone Safari passed the full no-cost setup flow** on an iPhone 17 Pro simulator running iOS 26.0. Appium XCUITest and Safari Web Inspector drove the actual Safari app. The verified sequence covered gallery search, entering and leaving temporary chat, searching, adding, and removing a source, creating and resuming a draft, editing its title and returning to review, opening the live hosted workspace, and manual answer-option edit, discard, save, and reload persistence. The test workspace was stopped successfully. An earlier attempt timed out waiting for settings to initialize. The final run completed on the deployed revision without the settings reload fallback.
+
+Desktop Chrome at 1280 px and mobile WebKit at 390 px also passed the final live smoke checks for gallery, chat, temporary mode, builder, About, local setup, read-only settings, and 404 handling. The corrected light, dark, and reduced-motion case passed locally in Chrome. Native iPhone coverage is from a simulator. The flow used **Create starter without AI** and made no billable model calls.
+
+GitHub CI finished successfully on the deployed revision. The unit workflow, installer matrix, syntax/package check, and all 12 offline browser shards passed. [Unit workflow](https://github.com/Harsh23Kashyap/Chatify/actions/runs/53158766761) · [Installer matrix](https://github.com/Harsh23Kashyap/Chatify/actions/runs/53158766776) · [Offline browser regression](https://github.com/Harsh23Kashyap/Chatify/actions/runs/53158766825)
+
+## Previous release · Unslop verification follow-up
 
 Render reports **Deploy succeeded | Live** for `5df597c9`. Production health returned HTTP 200 and the served chat, settings, and design assets matched this revision. [Application commit](https://github.com/Harsh23Kashyap/Chatify/commit/5df597c9) · [Render receipt](https://dashboard.render.com/web/srv-dbc4h1on74is73fbtas0/deploys/dep-dcrqm7jl550s73blhr10)
 
