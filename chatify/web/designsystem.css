@@ -1035,3 +1035,69 @@ html body.settings-tabs:has(#cfgtop) #sec-model #answerDirty[data-changed=true] 
 @media (min-width: 761px) {
   .gallery-page .g-card-wrap:not(:has(.g-starter)) { padding-bottom: 48px; }
 }
+
+/* Numbered citations are the visual link between chat and the source reader. */
+html[data-chatify-shell=true] :is(.cite,.doc-scene text) {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+html[data-chatify-shell=true] .cite {
+  color: var(--ui-link);
+  background: var(--ui-soft);
+  border-radius: 4px;
+}
+html[data-chatify-shell=true] .doc-scene rect {
+  fill: var(--ui-surface);
+  stroke: var(--ui-control);
+}
+html[data-chatify-shell=true] .doc-scene text { fill: var(--ui-link); }
+html[data-chatify-shell=true] .doc-scene path { stroke: var(--ui-control); }
+html[data-chatify-shell=true] .hero.playground .rise,
+html[data-chatify-shell=true] .doc-scene g,
+.gallery-page :is(.top,.hero,.sec,.g-card,.g-ico,.g-feature,.g-info,.foot) {
+  animation: none !important;
+}
+html[data-chatify-shell=true] .hero.playground .playground-question:hover {
+  background: var(--ui-soft) !important;
+  box-shadow: none !important;
+  transform: none;
+}
+html[data-chatify-shell=true] .hero.playground .playground-question:hover b { transform: none; }
+html[data-chatify-shell=true] .temp-concept {
+  text-align: start;
+  max-width: 480px;
+  width: 100%;
+  margin: 24px auto;
+  padding: 24px;
+  border-block-start: 1px solid var(--ui-line);
+}
+html[data-chatify-shell=true] .temp-concept p { margin-block: 8px 16px; }
+html[data-chatify-shell=true] .temp-concept button {
+  border-radius: 8px;
+  min-height: 44px;
+}
+html body.chatify-info :is(.build-eyebrow,.rl-hero .eyebrow),
+.gallery-page :is(.eyebrow,.g-f-eyebrow) {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 650;
+}
+html body.chatify-info .build-screen h1 { text-wrap: balance; }
+html body.settings-tabs:has(#cfgtop) .cfg-chat-preview .cfg-preview-head {
+  gap: 4px 12px;
+  padding: 12px 16px;
+  background: var(--ui-surface);
+}
+@media (max-width: 600px) {
+  html[data-chatify-shell=true] .temp-concept { padding: 16px; margin-block: 16px; }
+}
+.gallery-page .eyebrow::before { display: none; }
+.gallery-page .g-f-eyebrow::before { display: none; }
+html body.settings-tabs:has(#cfgtop) .cfg-chat-preview .cfg-preview-head small {
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+html body.settings-tabs:has(#cfgtop) #sec-model #answerDirty[data-changed=true] {
+  border-inline-start-width: 2px;
+  padding: 8px 12px;
+}
