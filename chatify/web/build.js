@@ -29,7 +29,7 @@ const CONNECTORS = [
   { id: "openalex", name: "OpenAlex", icon: "graph", what: "Open scholarly metadata: papers, authors, venues and citation links across all fields.", key: "Needs a free OpenAlex API key, saved privately below before it can answer.", why: "Broad scholarly coverage that fits research questions in any field.", kw: ["research", "paper", "scholar", "citation", "literature", "studies", "study", "journal", "academic", "science"], names: ["openalex", "open alex"] },
   { id: "crossref", name: "Crossref", icon: "graph", what: "DOI registration metadata for scholarly works across publishers.", why: "Complements scholarly coverage with publisher metadata and DOIs.", kw: ["doi", "publisher metadata"], names: ["crossref"] },
   { id: "wikipedia", name: "Wikipedia", icon: "globe", what: "General encyclopedic background: people, places, concepts and history.", why: "Reliable background and definitions alongside more specialized sources.", kw: ["history", "biograph", "general", "encyclop", "concept", "geograph", "culture", "war", "politic", "background", "explain"], names: ["wikipedia", "wiki"] },
-  { id: "local_files", name: "Your documents", icon: "folder", what: "Files you provide - Markdown, text, CSV or PDF - indexed as the app's evidence.", why: "Grounds every answer in material you supply yourself.", kw: ["document", "file", "pdf", "notes", "upload", "internal", "lecture", "course", "slides", "our data", "my data"], names: ["documents", "files", "local files"] },
+  { id: "local_files", name: "Your documents", icon: "folder", what: "Use PDFs, notes, spreadsheets, or other files you provide.", why: "Choose this for questions that should be answered from your own material.", kw: ["document", "file", "pdf", "notes", "upload", "internal", "lecture", "course", "slides", "our data", "my data", "handbook", "policy manual"], names: ["documents", "files", "local files"] },
   { id: "web_search", name: "Live web search", icon: "globe", what: "Recent public web results for current events and fast-moving topics.", key: "Needs an API key for a search provider (Tavily, Exa, Firecrawl or Parallel), saved in Settings under Web search after the build, before it can answer.", why: "Keeps answers current where published sources lag.", kw: ["news", "current", "recent", "today", "latest", "breaking", "headline", "this week"], names: ["web search", "web"] },
   { id: "http_json", name: "Custom JSON API", icon: "plug", what: "Any documented HTTP JSON API you point the app at.", why: "Connects a specific service you name, once you supply its endpoint.", kw: [], names: ["api", "json api"] }
 ];
@@ -56,6 +56,7 @@ const state = { brief: "", selected: [], provider: null, model: "", canEdit: fal
 
 const screens = [$("#buildDescribe"), $("#buildSources"), $("#buildProgress"), $("#buildReview"), $("#buildYourApp"), $("#buildPublish")];
 function goStep(i) {
+  const changing = screens[i].hidden;
   screens.forEach((s, j) => { s.hidden = j !== i; });
   const stepEls = [...document.querySelectorAll(".build-step")];
   stepEls.forEach((n, j) => {
@@ -72,6 +73,7 @@ function goStep(i) {
   const stepsNav = document.querySelector(".build-steps");
   if (stepsNav) { stepsNav.removeAttribute("data-open"); const t = $("#buildStepsToggle"); if (t) t.setAttribute("aria-expanded", "false"); }
   window.scrollTo({ top: 0, behavior: "instant" });
+  if (changing) screens[i].querySelector("h1")?.focus({ preventScroll: true });
   const rr = $("#buildReturnReview"); if (rr) rr.hidden = !(i === 1 && state.currentYaml);
   if (i === 4) loadVersions();
 }
@@ -86,14 +88,47 @@ if (stepsToggle) stepsToggle.addEventListener("click", () => {
 
 /* ---------- Step 1: describe ---------- */
 const brief = $("#buildBrief"), toSources = $("#buildToSources");
-brief.addEventListener("input", () => { toSources.disabled = brief.value.trim().length < 12; brief.style.height = "auto"; brief.style.height = Math.min(180, brief.scrollHeight + 2) + "px"; });
+const setupKey = "cc_build_setup_v2:" + BASE;
+function rememberSetup() {
+  try {
+    sessionStorage.setItem(setupKey, JSON.stringify({ brief: brief.value, matchedBrief: state.brief, sources: state.selected }));
+  } catch (_) {}
+}
+function updateBrief() {
+  toSources.disabled = !brief.value.trim();
+  brief.style.height = "auto";
+  brief.style.height = Math.min(180, brief.scrollHeight + 2) + "px";
+  rememberSetup();
+}
+const undoExample = $("#undoBuildExample");
+let previousDescription = "";
+brief.addEventListener("input", () => {
+  undoExample.hidden = true;
+  updateBrief();
+});
+undoExample.addEventListener("click", () => {
+  brief.value = previousDescription;
+  brief.dispatchEvent(new Event("input"));
+  brief.focus();
+});
 const EXAMPLE_PUBMED = "A research assistant that answers questions about recent cancer immunotherapy papers, for graduate students. Answers must cite the papers they use.";
 const EXAMPLES = [
   EXAMPLE_PUBMED,
-  "A nutrition Q&A for my students that answers questions about diet and health, cited from biomedical research.",
-  "A helper over our internal lecture notes and slides that answers questions with citations to the documents."
+  "A campus handbook assistant for new graduate students. Answer questions about deadlines and campus services from the handbook I provide, with citations.",
+  "A study assistant for my class. Use our lecture notes to explain concepts, cite the relevant passage, and suggest a practice question."
 ];
-document.querySelectorAll(".build-chip").forEach((chip, i) => { chip.addEventListener("click", () => { brief.value = EXAMPLES[i] || chip.textContent; brief.dispatchEvent(new Event("input")); brief.focus(); }); });
+document.querySelectorAll(".build-chip").forEach((chip, i) => {
+  chip.addEventListener("click", () => {
+    const example = EXAMPLES[i] || chip.textContent;
+    if (brief.value === example) { brief.focus(); return; }
+    previousDescription = brief.value;
+    brief.value = example;
+    brief.dispatchEvent(new Event("input"));
+    undoExample.hidden = !previousDescription.trim();
+    brief.focus();
+  });
+});
+window.addEventListener("pageshow", event => { if (event.persisted) checkProvider(); });
 if (BASE) { const g = $("#buildGalleryLink"); g.href = "/"; g.textContent = "Browse the app gallery"; }
 
 function suggest(text) {
@@ -122,19 +157,19 @@ function paintSources() {
     const body = el("div", "build-card-body");
     const head = el("div", "build-card-head");
     head.append(el("b", null, c.name));
-    head.append(el("span", "build-card-tag" + (idx > 0 ? " optional" : ""), idx === 0 ? "Recommended" : "Optional"));
+    head.append(el("span", "build-card-tag", id === "local_files" ? "Add files in preview" : c.key ? "Key required" : id === "http_json" ? "Endpoint required" : "Check in preview"));
     body.append(head);
     body.append(el("p", null, c.what));
-    body.append(el("p", "why", "Why it fits: " + c.why));
-    body.append(el("p", "status", "Suggested - not connected or tested yet. Chatify checks sources after the build."));
+    body.append(el("p", "why", c.why));
     if (c.key) body.append(el("p", "status", c.key));
+    card.dataset.source = id;
     const remove = el("button", "build-card-remove", "Remove"); remove.type = "button";
     remove.setAttribute("aria-label", "Remove " + c.name);
-    remove.onclick = () => { state.selected = state.selected.filter(x => x !== id); paintSources(); };
+    remove.onclick = () => { state.selected = state.selected.filter(x => x !== id); paintSources(); cat.querySelector(`[data-source="${id}"]`)?.focus(); };
     card.append(icon, body, remove);
     wrap.append(card);
   });
-  if (!state.selected.length) wrap.append(el("p", "build-note", "No sources selected. Pick from the catalog below, or go back and describe what your app should answer in more detail."));
+  if (!state.selected.length) wrap.append(el("p", "build-note", "Choose at least one source to create a starter. Pick Your documents if you plan to add files."));
   const named = NAMED_SOURCES.filter(n => n.re.test(state.brief));
   if (named.length) {
     const note = el("p", "build-note build-named-source");
@@ -143,15 +178,17 @@ function paintSources() {
     wrap.append(note);
   }
   const cat = $("#sourceCatalog"); cat.replaceChildren();
-  for (const c of CONNECTORS) {
-    const b = el("button", "build-cat", "+ " + c.name); b.type = "button"; b.setAttribute("role", "listitem");
+  for (const c of [connById("local_files"), ...CONNECTORS.filter(c => c.id !== "local_files")]) {
+    const b = el("button", "build-cat", "+ " + c.name); b.type = "button";
+    b.dataset.source = c.id;
     b.disabled = state.selected.includes(c.id);
     b.title = c.what;
-    b.onclick = () => { state.selected.push(c.id); paintSources(); };
+    b.onclick = () => { state.selected.push(c.id); paintSources(); wrap.querySelector(`[data-source="${c.id}"] button`)?.focus(); };
     cat.append(b);
   }
   updateStart();
   paintSourceKeySetup();
+  rememberSetup();
 }
 function paintWhy() {
   $("#sourcesWhy").textContent = "Chatify matched words in your description against a small fixed registry of supported source types - no AI was used for these suggestions, and no source has been contacted yet. The build drafts the full configuration for the sources you confirm; you review everything before saving.";
@@ -177,7 +214,12 @@ function paintSourceKeySetup() {
   };
   box.append(summary, label, save, note); host.append(box);
 }
-async function checkProvider() {
+let providerCheck;
+function checkProvider() {
+  if (!providerCheck) providerCheck = readProvider().finally(() => { providerCheck = null; });
+  return providerCheck;
+}
+async function readProvider() {
   const note = $("#buildProviderNote");
   note.textContent = "";
   try {
@@ -194,14 +236,15 @@ async function checkProvider() {
 
     const hasKey = state.provider === "ollama" || state.provider === "openai_compatible" || k.has || k.needed === false;
     state.providerOk = !!state.model && state.provider && state.provider !== "mock" && !!hasKey && state.canBuild;
+    $("#buildModeStatus").textContent = state.providerOk ? `AI model selected · ${state.model}` : state.canBuild ? "A starter is available without AI" : "Building requires an editable app";
     if (!state.providerOk) {
       if (state.canBuild !== true) note.textContent = "Only the app owner can build on this app. On the shared demo, open this page from a chat session to build your own app.";
       else if (!state.provider || state.provider === "mock") note.textContent = "The offline Demo has no AI model, so the AI build is unavailable. The free starter draft still works.";
       else if (!state.model) note.textContent = "Choose a model in Configuration first - or use the free starter draft below.";
       else note.textContent = "Save an API key for " + state.provider + " below, or use the free starter draft.";
-      if (state.canEdit === true) { const go = el("a", null, "Open Configuration"); go.href = BASE + "/settings.html"; go.style.marginLeft = "6px"; note.append(go); }
+      if (state.canEdit === true) { const go = el("a", null, "Open model settings"); go.href = BASE + "/settings.html#sec-model"; note.append(" ", go); }
     }
-  } catch (e) { note.textContent = "Could not read model settings: " + e.message; state.providerOk = false; $("#buildModelKeySetup").hidden = true; }
+  } catch (e) { note.textContent = "Could not read model settings: " + e.message; $("#buildModeStatus").textContent = "Model setup could not be checked"; state.providerOk = false; $("#buildModelKeySetup").hidden = true; }
   $("#buildStarter").disabled = !state.canBuild || !state.selected.length;
   paintSourceKeySetup();
   updateStart();
@@ -228,16 +271,24 @@ function paintCostNote() {
   note.hidden = false;
   note.textContent = "Build requests go to " + state.model + " (" + (PROVIDER_NAMES[state.provider] || state.provider) + "). A full build makes several requests; the progress screen counts them as they happen. Chatify has no price list for your provider, so check its pricing before you confirm.";
 }
+let starterPending = false;
 function updateStart() {
-  $("#buildStart").disabled = !(state.providerOk && $("#buildConsent").checked);
-  $("#buildStarter").disabled = !(state.canBuild && state.selected.length);
+  $("#buildStart").disabled = starterPending || !(state.providerOk && $("#buildConsent").checked);
+  $("#buildStarter").disabled = starterPending || !(state.canBuild && state.selected.length);
+  $("#buildSources").classList.toggle("starter-first", state.canBuild && !state.providerOk);
+  const consentLabel = $("#buildConsent").closest("label");
+  if (consentLabel) consentLabel.hidden = !state.providerOk;
+  $("#buildStarterHint").textContent = !state.selected.length ? "Choose a source above to create a starter." : state.providerOk ? "Drafting is free. Questions in the preview use your selected model and may incur charges." : "Starts with default wording and your chosen sources.";
   paintCostNote();
 }
 $("#buildConsent").addEventListener("change", updateStart);
 
 toSources.addEventListener("click", () => {
-  state.brief = brief.value.trim();
-  state.selected = suggest(state.brief);
+  const nextBrief = brief.value.trim();
+  if (nextBrief !== state.brief) {
+    state.brief = nextBrief;
+    state.selected = suggest(nextBrief);
+  }
   $("#sourcesRecap").textContent = "Your app: “" + (state.brief.length > 160 ? state.brief.slice(0, 157) + "…" : state.brief) + "”";
   paintWhy(); paintSources(); checkProvider();
   goStep(1);
@@ -331,7 +382,7 @@ $("#buildStart").addEventListener("click", async () => {
   const btn = $("#buildStart"); btn.disabled = true;
   // Keep the description on this device so a build lost to a restart can be started
   // again without retyping it. Nothing leaves the browser here.
-  try { localStorage.setItem("cc_build_brief", state.brief); } catch (e) {}
+  rememberSetup();
   const names = state.selected.map(id => connById(id).name).join(", ");
   const plan = state.selected.length
     ? "\n\nEvidence plan confirmed by the user: " + names + ". Treat these as the chosen sources: recommend and configure exactly these connectors for this app, and do not propose unrelated sources."
@@ -457,7 +508,9 @@ function starterConfig() {
   return { cfg, skipped: src.skipped };
 }
 $("#buildStarter").addEventListener("click", async () => {
-  const btn = $("#buildStarter"); btn.disabled = true;
+  if (starterPending) return;
+  starterPending = true;
+  updateStart();
   const note = $("#buildProviderNote"); note.textContent = "";
   try {
     const { cfg, skipped } = starterConfig();
@@ -469,12 +522,44 @@ $("#buildStarter").addEventListener("click", async () => {
     state.draftId = draft.id || "";
     await openReview();
   } catch (e) { note.textContent = e.message; }
-  finally { btn.disabled = false; }
+  finally { starterPending = false; updateStart(); }
 });
 
 /* ---------- Step 4: review ---------- */
 function rvCard(title) { const c = el("div", "build-rv-card"); c.append(el("h2", null, title)); return c; }
 function rvRow(label, value) { const r = el("div", "build-rv-row"); r.append(el("b", null, label)); const s = el("span", null, value); r.append(s); return r; }
+function sampleChat(cfg) {
+  const panel = el("section", "build-look-preview build-sample-chat");
+  const theme = cfg.appearance || {};
+  if (theme.font) panel.style.setProperty("--sample-font", String(theme.font).replaceAll("_", " "));
+  const mode = theme.mode === "dark" ? "dark" : "light";
+  const colors = theme[mode] || {};
+  panel.dataset.mode = mode;
+  if (colors.accent) panel.style.setProperty("--sample-accent", colors.accent);
+  if (colors.bg) panel.style.setProperty("--sample-bg", colors.bg);
+  const question = el("p", "build-look-q");
+  question.setAttribute("role", "status");
+  const choices = el("div", "build-sample-questions");
+  const examples = (cfg.app?.examples || []).slice(0, 3);
+  for (const prompt of examples.length ? examples : ["What can I ask this app?"]) {
+    const button = el("button", "build-ghost", prompt);
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(!choices.children.length));
+    button.onclick = () => {
+      question.textContent = prompt;
+      for (const item of choices.children) item.setAttribute("aria-pressed", String(item === button));
+    };
+    choices.append(button);
+  }
+  question.textContent = choices.firstElementChild.textContent;
+  const evidence = el("details", "build-sample-evidence");
+  const list = el("ul");
+  for (const source of cfg.sources || []) list.append(el("li", null, source.label || source.id));
+  if (!list.children.length) list.append(el("li", null, "No evidence sources in this draft yet."));
+  evidence.append(el("summary", null, "See planned sources"), list);
+  panel.append(el("h2", null, "Try a sample question"), el("p", "build-look-meta", "Layout preview. Choose a question to see how it appears. Run a real question after opening your app."), choices, question, evidence);
+  return panel;
+}
 async function openReview() {
   goStep(3);
   const body = $("#reviewBody"); body.replaceChildren();
@@ -490,6 +575,7 @@ async function openReview() {
     err.hidden = false; err.textContent = "The draft could not be reviewed: " + e.message + " You can fix it in the full builder.";
     return;
   }
+  $("#reviewSave").textContent = "Save and open preview";
   state.reviewTicket = plan.ticket;
   state.launchTicket = null;
   const cfg = plan.config || {};
@@ -500,7 +586,7 @@ async function openReview() {
   if (cfg.app && cfg.app.tagline) id.append(el("p", "build-rv-tag", cfg.app.tagline));
   const ex = (cfg.app && cfg.app.examples || []).slice(0, 3);
   if (ex.length) { const list = el("ul", "build-rv-examples"); ex.forEach(q => list.append(el("li", null, q))); id.append(list); }
-  body.append(id);
+  body.append(id, sampleChat(cfg));
 
   const ev = rvCard("The evidence it uses");
   const sources = cfg.sources || [];
@@ -548,17 +634,6 @@ async function openReview() {
     if (colors.accent) { const sw = el("span", "build-swatch"); sw.style.background = colors.accent; s.append(sw); }
     s.append(document.createTextNode(mode + (colors.accent ? " · accent " + colors.accent : "") + (ap.font ? " · " + ap.font : "")));
     r.append(s); look.append(r);
-    const sample = el("div", "build-look-preview");
-    sample.dataset.mode = mode;
-    if (colors.accent) sample.style.setProperty("--sample-accent", colors.accent);
-    if (colors.bg) sample.style.setProperty("--sample-bg", colors.bg);
-    if (ap.font) sample.style.setProperty("--sample-font", String(ap.font).replaceAll("_", " "));
-    const sampleQuestion = (cfg.app && cfg.app.examples && cfg.app.examples[0]) || "What does the evidence say about this?";
-    const ask = el("p", "build-look-q", sampleQuestion);
-    const answer = el("p", "build-look-a", "Answers show the passages they came from, so you can check them before you rely on them.");
-    const meta = el("p", "build-look-meta", "Sample only. This is the app's theme, not an answer.");
-    sample.append(ask, answer, meta);
-    look.append(sample);
   } else {
     look.append(el("p", "build-rv-muted", "Keeps this app's current look. Change colors, fonts and motion in Configuration after the app starts."));
   }
@@ -588,12 +663,15 @@ async function openReview() {
   if (apis) look.append(el("p", "build-rv-muted", "The build also recommends " + apis + " API" + (apis > 1 ? "s" : "") + " for later - review them in the full builder; nothing is connected."));
   body.append(look);
 
-  if (plan.notice) $("#reviewNotice").textContent = plan.notice;
+  $("#reviewNotice").textContent = plan.notice || "Guided setup takes you through sources, a starter draft, and review. The full builder opens this same saved draft so you can edit more settings; your source and app choices carry over. You can return here to save and try it when you are ready.";
   $("#reviewSave").disabled = false;
 }
-$("#reviewBack").addEventListener("click", () => goStep(1));
+$("#reviewBack").addEventListener("click", () => {
+  goStep(state.brief ? 1 : 0);
+  if (state.brief) paintSources();
+});
 $("#buildReturnReview").addEventListener("click", () => { openReview(); });
-$("#reviewAdjust").addEventListener("click", () => { if (state.draftId) location.href = BASE + "/settings.html#build-draft=" + state.draftId; else location.href = BASE + "/settings.html?parent=1"; });
+$("#reviewAdjust").addEventListener("click", () => { if (state.draftId) location.href = BASE + "/settings.html?from=guided&draft=" + encodeURIComponent(state.draftId); else location.href = BASE + "/settings.html?parent=1"; });
 $("#reviewSave").addEventListener("click", async () => {
   const btn = $("#reviewSave"); btn.disabled = true;
   const busy = $("#reviewBusy"), phase = $("#reviewPhase"), err = $("#reviewError");
@@ -620,13 +698,14 @@ $("#reviewSave").addEventListener("click", async () => {
       const launched = await api("launch", { ticket: state.launchTicket });
       state.workspace = launched;
 
-      try { sessionStorage.setItem("cc_build_ws", JSON.stringify({ workspace: launched.workspace, title: launched.title, url: launched.url, default_for_owner: !!launched.default_for_owner, at: Date.now() })); } catch (e) {}
+      try { sessionStorage.setItem("cc_build_ws", JSON.stringify({ workspace: launched.workspace, title: launched.title, url: launched.url, draft_id: state.draftId || "", default_for_owner: !!launched.default_for_owner, at: Date.now() })); } catch (e) {}
       paintYourApp();
       goStep(4);
     } catch (e) {
       if (e.data && e.data.retry_ticket) {
         state.launchTicket = e.data.retry_ticket;
-        err.hidden = false; err.textContent = (e.message || "Starting failed") + " Tap the button again to retry starting - your saved app is safe.";
+        btn.textContent = "Retry opening preview";
+        err.hidden = false; err.textContent = (e.message || "Preview could not start") + " Your app was saved. You can retry opening it.";
       } else { throw e; }
     }
   } catch (e) {
@@ -645,13 +724,20 @@ function paintYourApp() {
   // Never claim a workspace is running before it answers: a cleared or expired
   // workspace used to read as running with a link that returned 404.
   $("#yourappTitle").textContent = title + " is starting…";
+  $("#previewStatus").textContent = "Checking workspace";
+  $("#sourceCheckStatus").textContent = "Waiting for a check";
   $("#yourappSub").textContent = "Checking that this workspace is answering…";
   $("#yourappExpired").hidden = true;
+  $("#expiredDownload").hidden = !state.draftId;
+  $("#expiredRestart").textContent = state.draftId ? "Review and restart from saved draft" : "Start a new draft";
+  $("#expiredExplanation").textContent = state.draftId
+    ? "The server no longer has this workspace, so its links would only return “not found”. Your saved draft on this server is the way back: review it and start a fresh workspace, or download its YAML configuration as a backup. The old workspace and its chats are not guaranteed to have survived."
+    : "The server no longer has this workspace, so its links would only return “not found”. No saved draft is linked to this session. Start a new draft, or open Saved drafts in the full builder to look for an earlier configuration. The old workspace and its chats are not guaranteed to have survived.";
   $("#yourappOpen").removeAttribute("href");
   $("#yourappOpen").setAttribute("aria-disabled", "true");
   $("#yourappOpen").replaceChildren(document.createTextNode("Open " + title + " "), el("span", null, "→"));
   $("#yourappUrl").textContent = ws.url;
-  $("#iterPrompts").href = ws.url + "/settings.html#sec-prompts";
+  $("#iterPrompts").href = String(ws.url).replace(/\/$/, "") + "/settings.html#sec-prompts";
   $("#checkResults").replaceChildren();
   probeYourApp(ws);
 }
@@ -674,6 +760,7 @@ async function probeYourApp(ws) {
   if (token !== yourAppProbe || state.workspace !== ws) return;
   if (!ok) {
     $("#yourappTitle").textContent = title + " is not available";
+    $("#previewStatus").textContent = "Workspace unavailable";
     $("#yourappSub").textContent = "This workspace is not answering right now. It may have expired, or the demo may have restarted and dropped it. Start a new draft to get a fresh one - the parent app is unchanged.";
     $("#yourappExpired").hidden = false;
     $("#iterBuilder").disabled = true;
@@ -689,6 +776,7 @@ async function probeYourApp(ws) {
   $("#yourappExpired").hidden = true;
   $("#iterBuilder").disabled = false;
   $("#checkSources").disabled = false;
+  $("#previewStatus").textContent = "Preview ready";
   $("#yourappOpen").href = ws.url;
   $("#yourappOpen").removeAttribute("aria-disabled");
   $("#yourappOpen").classList.remove("disabled");
@@ -697,7 +785,7 @@ async function probeYourApp(ws) {
   $("#yourappTitle").textContent = title + " is running";
   if(ws.default_for_owner)$("#yourappSub").textContent="This is your default chat and configuration for this app while its workspace is running. Other visitors and saved data stay unchanged. Use Build to create another app or return to the parent app.";
   else $("#yourappSub").textContent="Your workspace is separate from the parent app. Opening it does not change your current default. Saved data stay unchanged.";
-  $("#iterPrompts").href = ws.url + "/settings.html#sec-prompts";
+  $("#iterPrompts").href = String(ws.url).replace(/\/$/, "") + "/settings.html#sec-prompts";
   $("#checkResults").replaceChildren();
 }
 $("#iterSources").addEventListener("click", () => goStep(0));
@@ -711,25 +799,42 @@ function fullBuilderUrl() {
 }
 $("#iterBuilder").addEventListener("click", () => { location.href = fullBuilderUrl(); });
 $("#expiredRecheck").addEventListener("click", () => { if (state.workspace) paintYourApp(); });
-$("#expiredRestart").addEventListener("click", () => {
-  // Restart from the saved draft, never by reviving the dead workspace URL.
-  if (state.draftId) { openReview(); return; }
-  if (state.currentYaml) { openReview(); return; }
-  goStep(0);
+$("#expiredRestart").addEventListener("click", async () => {
+  // Restore the owner-scoped saved draft after a page reload, never by reviving
+  // the dead workspace URL or silently substituting a blank new draft.
+  const btn = $("#expiredRestart"), note = $("#expiredNote");
+  btn.disabled = true;
+  try {
+    if (state.draftId) {
+      const draft = await getJson("/api/settings/build/draft?id=" + encodeURIComponent(state.draftId));
+      if (!draft.yaml || typeof draft.yaml !== "string") throw Error("The saved draft did not contain an app configuration.");
+      state.currentYaml = draft.yaml;
+      state.currentSections = Array.isArray(draft.sections) ? draft.sections : [];
+      state.draftId = draft.id || state.draftId;
+      await openReview();
+      return;
+    }
+    if (state.currentYaml) { await openReview(); return; }
+    goStep(0);
+    brief.focus();
+  } catch (e) {
+    note.textContent = "Could not open the saved draft. " + (e.message || "Check the saved drafts in the full builder.");
+  } finally { btn.disabled = false; }
 });
 $("#expiredDownload").addEventListener("click", async () => {
   const btn = $("#expiredDownload"), note = $("#expiredNote");
-  btn.disabled = true; note.textContent = "Preparing the app ZIP…";
+  btn.disabled = true; note.textContent = "Preparing the saved draft…";
   try {
-    const r = await fetch("/api/settings/publish/package", { method: "POST", headers: headers(), body: "{}" });
-    if (!r.ok) { const d = await r.json().catch(() => ({})); throw Error(d.error || "Download failed"); }
-    const blob = await r.blob();
+    if (!state.draftId) throw Error("No saved draft is linked to this workspace. Start a new draft or open Saved drafts in the full builder.");
+    const draft = await getJson("/api/settings/build/draft?id=" + encodeURIComponent(state.draftId));
+    if (!draft.yaml || typeof draft.yaml !== "string") throw Error("The saved draft did not contain an app configuration.");
+    const blob = new Blob([draft.yaml], {type:"application/yaml;charset=utf-8"});
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "chatify-app.zip";
+    a.download = (String(draft.title || "chatify-draft").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"") || "chatify-draft") + ".yaml";
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    note.textContent = "Downloaded. Keep this ZIP outside the demo; load it again to start a fresh workspace.";
+    note.textContent = "Downloaded the saved app configuration. Keep it outside the demo as a backup.";
   } catch (e) { note.textContent = e.message; }
   finally { btn.disabled = false; }
 });
@@ -737,10 +842,15 @@ $("#expiredDownload").addEventListener("click", async () => {
 $("#checkSources").addEventListener("click", async () => {
   const btn = $("#checkSources"), busy = $("#checkBusy"), out = $("#checkResults");
   btn.disabled = true; busy.hidden = false; out.replaceChildren();
+  const summary = $("#sourceCheckStatus");
+  summary.textContent = "Checking configured sources";
   try {
     const d = await api("workspace-check", { workspace: state.workspace && state.workspace.workspace });
+    const results = d.results || [];
+    const ready = results.filter(row => row.ok).length;
+    summary.textContent = results.length ? ready + " of " + results.length + " checks passed" : "No check results reported";
     if (d.message) out.append(el("p", "build-note", d.message));
-    (d.results || []).forEach(r => {
+    results.forEach(r => {
       const row = el("div", "build-checkrow");
       row.append(el("span", "mark " + (r.ok ? "ok" : "bad"), r.ok ? "✓" : "✕"));
       const what = el("div", "what");
@@ -753,7 +863,7 @@ $("#checkSources").addEventListener("click", async () => {
       out.append(row);
     });
     if (d.notice) out.append(el("p", "build-note", d.notice));
-  } catch (e) { out.append(el("p", "build-note", e.message)); }
+  } catch (e) { summary.textContent = "Check failed. Try again."; out.append(el("p", "build-note", e.message)); }
   finally { btn.disabled = false; busy.hidden = true; }
 });
 
@@ -876,12 +986,43 @@ paintDefault();
 
 /* ---------- resume ---------- */
 const m = (location.search || "").match(/[?&]job=([0-9a-f]{32})/);
+const resumeDraft = new URLSearchParams(location.search).get("draft");
+try {
+  const setup = JSON.parse(sessionStorage.getItem(setupKey) || "null");
+  if (setup && typeof setup.brief === "string") {
+    brief.value = setup.brief.slice(0, 4000);
+    state.brief = typeof setup.matchedBrief === "string" ? setup.matchedBrief : "";
+    state.selected = Array.isArray(setup.sources) ? [...new Set(setup.sources.filter(connById))] : [];
+    updateBrief();
+  }
+} catch (_) {}
+const ideaParams = new URLSearchParams(location.search);
+const inspiration = ideaParams.get("inspiration")?.trim().slice(0, 120);
+if (inspiration && !m && !resumeDraft) {
+  const purpose = (ideaParams.get("purpose") || "").trim().slice(0, 600);
+  const seed = `Build an app inspired by ${inspiration}.${purpose ? " " + purpose : ""}`;
+  previousDescription = brief.value;
+  brief.value = seed;
+  undoExample.hidden = !previousDescription.trim() || previousDescription === seed;
+  ideaParams.delete("inspiration");
+  ideaParams.delete("purpose");
+  const query = ideaParams.toString();
+  history.replaceState(null, "", location.pathname + (query ? "?" + query : "") + location.hash);
+  updateBrief();
+}
+checkProvider();
+if (!m && /^[0-9a-f]{32}$/.test(resumeDraft || "")) {
+  const note = $("#buildResume");
+  getJson("/api/settings/build/draft?id=" + encodeURIComponent(resumeDraft)).then(draft => {
+    if (!draft.yaml) throw Error("No saved draft was found.");
+    state.draftId = draft.id || resumeDraft;
+    state.currentYaml = draft.yaml;
+    state.currentSections = draft.sections || SECTIONS_ALL.slice();
+    return openReview();
+  }).catch(e => { note.hidden = false; note.textContent = "Could not reopen your draft. " + e.message; });
+}
 if (m) { state.jobId = m[1]; goStep(2); poll(); }
 $("#buildLostRestart").addEventListener("click", () => {
-  let saved = "";
-  try { saved = localStorage.getItem("cc_build_brief") || ""; } catch (e) {}
-  if (saved && !brief.value.trim()) brief.value = saved;
-  state.brief = brief.value.trim();
   $("#buildLostWrap").hidden = true;
   goStep(0);
   brief.focus();
@@ -890,6 +1031,7 @@ try {
   const saved = JSON.parse(sessionStorage.getItem("cc_build_ws") || "null");
   if (saved && saved.url) {
     state.workspace = saved;
+    state.draftId = typeof saved.draft_id === "string" ? saved.draft_id : (typeof saved.draftId === "string" ? saved.draftId : "");
     paintYourApp();
     const r = $("#buildResume"); r.hidden = false;
     r.append(document.createTextNode("Welcome back. "));

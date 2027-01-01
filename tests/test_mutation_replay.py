@@ -18,7 +18,7 @@ class SendButton(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "Node required for client test")
     def test_double_click_neither_resends_nor_stops(self):
         js = (Path(__file__).parents[1] / "chatify/web/app.js").read_text()
-        handler = js[js.index("function sendClick("):js.index("async function stream(")]
+        handler = js[js.index("function sendClick("):js.index("const FAILED_QUESTION_KEY")]
         subprocess.run(["node", "-e", handler + """
             const assert = require("assert");
             const S = {busy: false};

@@ -186,7 +186,7 @@ const longAnswer = {
 
   // Search empty state must not sit beside Loading history... while clearing.
   await p.locator('#history-chats').click();
-  assert.equal(await p.locator('#search').getAttribute('placeholder'), 'Search chats');
+  assert.equal(await p.locator('#search').getAttribute('placeholder'), 'Search chats and answers');
   await p.locator('#search').fill('zzz-no-match');
   await p.getByText('No chats match your search. Try another word or clear the search.', { exact: true }).waitFor();
   delayChats = true;

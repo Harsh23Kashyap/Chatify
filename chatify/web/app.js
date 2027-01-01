@@ -57,6 +57,43 @@ function plainText(t) {
   t = t.replace(/[ \t]{2,}/g, " ");
   return t.trim();
 }
+// Weather sources bundle current conditions and three forecast days. Their
+// structured facts let the display select the period that answers the question
+// instead of a later paragraph that happens to repeat the place name.
+function weatherEvidenceText(raw, question) {
+  const records = [];
+  for (const line of String(raw || "").split("\n")) {
+    const match = line.trim().match(/^WEATHERAPI_FACTS_JSON:(.+)$/);
+    if (!match) continue;
+    try {
+      const record = JSON.parse(match[1]);
+      if (record && record.meta && Array.isArray(record.fields)) records.push(record);
+    } catch (_) { /* Malformed optional metadata falls back to source prose. */ }
+  }
+  if (!records.length) return plainText(raw);
+  const q = String(question || "").toLowerCase();
+  let chosen = records;
+  if (/\b(now|right now|currently|current conditions|at the moment)\b/.test(q)) {
+    chosen = records.filter((r) => !r.meta.forecast);
+  } else if (/\btomorrow\b/.test(q)) {
+    const forecast = records.filter((r) => r.meta.forecast);
+    chosen = /\btoday\b/.test(q) ? forecast.slice(0, 2) : forecast.length > 1 ? [forecast[1]] : forecast;
+  } else if (/\btoday\b/.test(q)) {
+    const forecast = records.filter((r) => r.meta.forecast);
+    chosen = forecast.length ? [forecast[0]] : records.filter((r) => !r.meta.forecast);
+  }
+  if (!chosen.length) chosen = records;
+  const first = chosen[0].meta;
+  const lines = [];
+  for (const [index, record] of chosen.entries()) {
+    const meta = record.meta;
+    const label = meta.forecast ? "Daily forecast" : "Current conditions reported by WeatherAPI";
+    lines.push((index === 0 ? first.place + " " : "") + label + ", valid " + meta.valid + " (" + meta.timezone + "): " + record.fields.map((f) => f.label + ": " + f.value + " " + f.unit).join("; ") + (index === 0 ? "; retrieved " + first.retrieved : "") + ".");
+  }
+  if (first.place_note) lines.push(first.place_note);
+  lines.push("Weather data by WeatherAPI.com (https://www.weatherapi.com/).");
+  return lines.filter(Boolean).join(" ");
+}
 // Display-time mirror of the server-side match-span window: the evidence
 // excerpt must show the span that supports the displayed answer, not the chunk
 // head (design review 2026-10-25: the sources panel showed generic intro text
@@ -422,7 +459,7 @@ function showSources(evidence, hl, trigger, question) {
     list.replaceChildren(...evidence.filter((e) => !only || e.source === only).map((e) => el("div", { class: "src" + (e.n === hl ? " hl" : "") },
       el("b", { text: e.n + ". " + plainText(e.title) }),
       el("small", { text: [(e.authors || []).slice(0, 3).join(", "), e.year, e.venue, e.document, e.page ? "page " + e.page : e.section, e.attribution, e.date_src === "facts current as of" && e.year ? "facts current as of " + e.year : "", e.retrieved ? "fetched " + e.retrieved : "", e.ocr ? "OCR text, check original" : "", e.content_kind === "title_only" ? "Title only; no abstract or article text" : ""].filter(Boolean).join(" · ") }),
-      highlight(el("p", {class:e.text ? "source-text" : "source-unavailable"}), e.text ? excerptWindow(plainText(e.text), basis, 280) : "Source excerpt unavailable. This saved reference has no text to inspect.", terms),
+      highlight(el("p", {class:e.text ? "source-text" : "source-unavailable"}), e.text ? excerptWindow(weatherEvidenceText(e.text, basis), basis, 420) : "Source excerpt unavailable. This saved reference has no text to inspect.", terms),
       e.url ? el("a", { href: e.url, target: "_blank", rel: "noopener noreferrer", text: "Open source" }) : null)));
   };
   if (types.length > 1) types.forEach((t) => filters.append(el("button", { class: "chip", "aria-pressed":"false", onclick: (ev) => {
@@ -446,10 +483,10 @@ const unverifiedAnswerNote='Not independently verified. Citations point to retri
 function turnView(t, prev) {
   const nodes = [];
   if (prev && prev.chat !== t.chat) nodes.push(el("div", { class: "divider", text: "Earlier chat" }));
-  // A Shorter or Deeper turn is a variant of the answer above it, not a
-  // second question: keep the original visible, label the variant, and
-  // never render the same question twice.
-  const variant = prev && prev.question === t.question && (t.style === "quick" || t.style === "deep");
+  // Only an explicitly linked regenerate is a Shorter or Deeper variant.
+  // A normal Retry can have the same question and Quick/Deep style, so
+  // question text and style alone must not hide its question bubble.
+  const variant = !!t.variant_of && S.turns.some((x) => x.id === t.variant_of);
   if (variant) nodes.push(el("div", { class: "row variant" }, el("div", { class: "variant-label", text: t.style === "quick" ? "Shorter answer" : "Deeper answer" })));
   else nodes.push(el("div", { class: "row u" }, avatar("you"), el("div", { class: "bubble ub", text: t.question })));
   const failedStatus = ["unreachable", "invalid_answer", "cut", "no_key"].includes(t.model_status);
@@ -507,8 +544,8 @@ function turnView(t, prev) {
   }
   if(/\b(chart|graph|plot)\b/i.test(t.question)){const chart=answerChart(t.answer,t.evidence);if(chart)bub.append(chart);}
   const failedSources = Object.entries(t.source_errors || {});
+  const srcName = (id) => (S.cfg.sources.find((x) => x.id === id) || {}).label || id;
   if (failedSources.length) {
-    const srcName = (id) => (S.cfg.sources.find((x) => x.id === id) || {}).label || id;
     const allFailed = failedSources.length >= ((S.cfg.sources || []).length || 1);
     // A sentence-valued error names the concrete cause (for example a missing free API
     // key); a bare exception type name stays behind the generic wording.
@@ -566,7 +603,7 @@ function turnView(t, prev) {
     }
   }
   const srcLabel = (e) => (S.cfg.sources.find((x) => x.id === e.source) || {}).label || e.source || "";
-  const srcs = !t.evidence.length ? null : (el("div", { class: "srcs" }, el("div", { class: "srcs-h", text: "Evidence for this answer" }), t.evidence.slice(0, 5).map((e) => el("button", { class: "s", title: plainText(e.title), onclick: (ev) => showSources(t.evidence, e.n, ev.currentTarget, t.question) }, el("span", { class: "n", text: "[" + e.n + "]" }), el("span", { class: "sx" }, el("span", { class: "st" }, plainText(e.title), el("span", { class: "go", "aria-hidden": "true" })), el("span", { class: "sm", text: [srcLabel(e), e.year || "No date", e.page ? "page " + e.page : e.section, e.attribution, e.retrieved ? "fetched " + e.retrieved : "", e.ocr ? "OCR text, check original" : "", e.content_kind === "title_only" ? "Title only; no abstract or article text" : "", e._demoted ? "loosely related" : ""].filter(Boolean).join(" \u00b7 ") }), el("span", { class: "source-excerpt", text: e.text ? excerptSentence(plainText(e.text), t.question, 240) : "Source excerpt unavailable" }))))));
+  const srcs = !t.evidence.length ? null : (el("div", { class: "srcs" }, el("div", { class: "srcs-h", text: "Evidence for this answer" }), t.evidence.slice(0, 5).map((e) => el("button", { class: "s", title: plainText(e.title), onclick: (ev) => showSources(t.evidence, e.n, ev.currentTarget, t.question) }, el("span", { class: "n", text: "[" + e.n + "]" }), el("span", { class: "sx" }, el("span", { class: "st" }, plainText(e.title), el("span", { class: "go", "aria-hidden": "true" })), el("span", { class: "sm", text: [srcLabel(e), e.year || "No date", e.page ? "page " + e.page : e.section, e.attribution, e.retrieved ? "fetched " + e.retrieved : "", e.ocr ? "OCR text, check original" : "", e.content_kind === "title_only" ? "Title only; no abstract or article text" : "", e._demoted ? "loosely related" : ""].filter(Boolean).join(" \u00b7 ") }), el("span", { class: "source-excerpt", text: e.text ? excerptSentence(weatherEvidenceText(e.text, t.question), t.question, 360) : "Source excerpt unavailable" }))))));
   nodes.push(el("div", { class: "row", "data-turn": t.id || "" }, avatar("bot"), bub));
   const meta = el("div", { class: "meta" });
   const weak = (t.ledger || []).filter((l) => !l.supported || (l.overlap !== undefined && l.overlap < 0.35));
@@ -575,6 +612,22 @@ function turnView(t, prev) {
   if (t.standalone && t.standalone !== t.question) meta.append(el("span", { class: "chip understood-as", title: "Understood as" }, "Understood as: " + t.standalone));
   if (t.scope) meta.append(el("span", {class:"chip scope-used", text:"Scoped: " + scopeLabel(t.scope)}));
   meta.append(el("button", { "data-more": "1", "data-group": "read", class: "chip", title: "How this answer was built", onclick: () => contextDialog(t) }, "Context"));
+  const copiedAnswer = () => {
+    const lines = [t.answer, "", unverifiedAnswerNote];
+    if (t.evidence && t.evidence.length) {
+      lines.push("", "Sources");
+      for (const e of t.evidence) {
+        const source = srcLabel(e) || e.source || "";
+        const location = [e.document, e.page ? "page " + e.page : e.section, e.year].filter(Boolean).join(" · ");
+        const details = [source, location].filter(Boolean).join(" · ");
+        lines.push("[" + e.n + "] " + plainText(e.title) + (details ? " — " + details : ""));
+        if (e.url) lines.push(e.url);
+        const excerpt = String(e.text || "").replace(/\s+/g, " ").trim();
+        if (excerpt) lines.push("Passage: " + excerpt.slice(0, 180) + (excerpt.length > 180 ? "…" : ""));
+      }
+    }
+    return lines.join("\n");
+  };
   let answerCopyStatus;
   if (canCopy) {
     const status=el("span",{class:"copy-status","role":"status",hidden:true});
@@ -583,12 +636,7 @@ function turnView(t, prev) {
       if(copying)return;copying=true;clearTimeout(resetTimer);copy.classList.remove("done");copy.textContent="Copying...";copy.setAttribute("aria-busy","true");status.hidden=true;
       try{
         if(!navigator.clipboard)throw Error("Clipboard unavailable. Select and copy the answer instead.");
-        // A pasted answer keeps its bracketed markers but loses the cards that explain
-        // them, so "[2]" identified nothing outside the chat (19 Dec review, copy spot
-        // check). Copy carries the sources with the answer.
-        const sources=(t.evidence||[]).map(e=>"["+e.n+"] "+(e.title||"")+(e.url?"\n"+e.url:"")).join("\n");
-        const copied=t.answer+(sources?"\n\nSources\n"+sources:"")+"\n\n"+unverifiedAnswerNote;
-        await navigator.clipboard.writeText(copied);copy.textContent="Copied";copy.classList.add("done");status.textContent=sources?"Answer and sources copied.":"Answer copied.";status.hidden=false;
+        await navigator.clipboard.writeText(copiedAnswer());copy.textContent="Copied";copy.classList.add("done");status.textContent="Answer and source details copied.";status.hidden=false;
         resetTimer=setTimeout(()=>{copy.textContent="Copy";copy.classList.remove("done");status.hidden=true},1600);
       }catch(e){copy.textContent="Copy";copy.classList.remove("done");status.textContent=e.message||"Could not copy. Select and copy the answer instead.";status.hidden=false}
       finally{copying=false;copy.removeAttribute("aria-busy")}
@@ -860,18 +908,29 @@ function focusBack(...candidates) {
 async function scopeDialog() {
  const origin=document.activeElement,trigger=toolTrigger("#scopeBtn","#toolsScope");if(toolState.scope.busy)return;const original=trigger.textContent,originalMinWidth=trigger.style.minWidth;trigger.style.minWidth=trigger.getBoundingClientRect().width+"px";setToolState("scope",{busy:true,label:"Loading...",error:""});
  try {
-  const rows=await api("/api/scopes");const dialog=el("dialog",{class:"reading-dialog scope-dialog","aria-label":"Choose source scope"});
+  const availableRows=await api("/api/scopes"),rows=S.temp?availableRows.filter(row=>row.source!=="uploads"):availableRows;const dialog=el("dialog",{class:"reading-dialog scope-dialog","aria-label":"Choose source scope"});
   dialog.append(el("header",{class:"reading-head"},el("h2",{text:"Choose source scope"})));
   const options=el("div",{class:"scope-options"});
+  options.append(el("button",{class:"scope-add-sources",type:"button",onclick:()=>{dialog.close();setTimeout(()=>uploadDialog(),0)}},"Add files or web page"));
   for (const row of rows) {
    const choose=(doc)=>{S.scope={source:row.source,...(doc?{document:doc.name||doc,...(doc.id?{id:doc.id}:{})}:{})};scopeChip();dialog.close()};
    options.append(el("button",{class:"chip",onclick:()=>choose()},"Collection: "+row.label));
    row.documents.forEach(doc=>{const name=doc.name||doc,key=doc.id||doc;options.append(el("button",{class:"chip",onclick:()=>choose(doc)},name+(row.details&&row.details[key]?" \u00b7 "+row.details[key]:"")))});
   }
-  if (rows.some(row=>row.source==="uploads")) options.append(el("p",{class:"scope-note",text:"My uploads are ready to search. Pick the collection or one document to search only that, or Done to search everything including uploads."}));
+  if (S.temp) options.append(el("p",{class:"scope-note",text:"Saved uploads stay out of temporary chats. Add sources are saved to your workspace and are available in saved chats."}));
+  else if (rows.some(row=>row.source==="uploads")) options.append(el("p",{class:"scope-note",text:"My uploads are ready to search. Pick the collection or one document to search only that, or Done to search everything including uploads."}));
   if (!rows.length) options.append(el("p",{class:"scope-empty",role:"status",text:"No configured sources"}));
   dialog.append(options,el("footer",{},el("button",{class:"reading-done",onclick:()=>dialog.close()},"Done")));
-  dialog.addEventListener("close",()=>{dialog.remove();focusBack(origin,trigger,$("#toolsScope"),$("#toolsToggle"),$("#q"))});document.body.append(dialog);dialog.showModal();
+  dialog.addEventListener("close",()=>{
+    dialog.remove();
+    const toolsToggle=$("#toolsToggle"), scopeItem=$("#toolsScope");
+    if(origin===toolsToggle&&toolsToggle&&scopeItem){
+      if(toolsToggle.getAttribute("aria-expanded")!=="true")toolsToggle.click();
+      scopeItem.focus({preventScroll:true});
+      return;
+    }
+    focusBack(trigger,origin,$("#toolsScope"),toolsToggle,$("#q"));
+  });document.body.append(dialog);dialog.showModal();
  } catch(e){setToolState("scope",{error:"Could not load sources: "+e.message+". Try Source scope again."})}finally{setToolState("scope",{busy:false,label:""});trigger.textContent=original;trigger.style.minWidth=originalMinWidth}
 }
 async function loadSuggestions() {
@@ -1197,7 +1256,7 @@ async function openTopic(id, title) {
   S.chat = S.turns.length ? S.turns[S.turns.length - 1].chat : null;
   $("#chatTitle").textContent = title || "Conversation"; document.title = $("#chatTitle").textContent + " - " + (S.cfg?.app?.title || "Chatify"); $("#app").classList.remove("menu-open"); resetSources(); drawThread(true); loadList(); $("#q").focus();
 }
-async function newChat() { if (!(await confirmTemporaryExit())) return; retrySend = null; S.view = "chat"; setTemp(false); loadSuggestions(); S.gone = false; S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; S.scope = null; if (S.sources) S.sources.clear(); if (typeof scopeChip === "function") scopeChip(); document.querySelectorAll?.(".pills .pill").forEach((p) => { p.style.opacity = 1; }); $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("menu-open"); resetSources(); drawThread(); loadList(); $("#q").focus(); }
+async function newChat() { if (!(await confirmTemporaryExit())) return; retrySend = null; clearFailedQuestion(); S.view = "chat"; setTemp(false); loadSuggestions(); S.gone = false; S.chat = null; S.topic = null; S.newTopic = false; S.turns = []; S.scope = null; if (S.sources) S.sources.clear(); if (typeof scopeChip === "function") scopeChip(); document.querySelectorAll?.(".pills .pill").forEach((p) => { p.style.opacity = 1; }); $("#chatTitle").textContent = "New chat"; $("#app").classList.remove("menu-open"); resetSources(); drawThread(); loadList(); $("#q").focus(); }
 
 let aborter = null;
 let retrySend = null;
@@ -1206,6 +1265,33 @@ function sendClick(event) {
   if (event.detail > 1) return;
   if (S.busy) aborter?.abort();
   else send();
+}
+const FAILED_QUESTION_KEY = "cc_failed_question_v1";
+function rememberFailedQuestion(question, error, intent) {
+  try { sessionStorage.setItem(FAILED_QUESTION_KEY, JSON.stringify({ question, intent, error: String(error || "The request did not finish.").slice(0, 240), savedAt: Date.now() })); } catch (_) {}
+}
+function clearFailedQuestion() { try { sessionStorage.removeItem(FAILED_QUESTION_KEY); } catch (_) {} }
+function restoreFailedQuestion() {
+  let saved;
+  try { saved = JSON.parse(sessionStorage.getItem(FAILED_QUESTION_KEY) || "null"); } catch (_) { clearFailedQuestion(); return; }
+  if (!saved || typeof saved.question !== "string" || !saved.question.trim()) return;
+  const question = saved.question.trim(), input = $("#q"), thread = $("#thread"), target = thread?.querySelector(".wrap") || thread;
+  if (!input || !target) return;
+  if (!input.value.trim()) {
+    input.value = question; autosize(); rdy();
+    if (Date.now() - saved.savedAt < 120000) retrySend = saved.intent || null;
+  }
+  if (target.querySelector(".failed-question-recovery")) return;
+  const box = el("div", { class: "failed-question-recovery", role: "status" });
+  box.append(el("p", { text: "Your last question did not finish, so no saved answer is available. The question is restored in the composer." }));
+  if (saved.error) box.append(el("p", { class: "failed-question-detail", text: "Last attempt: " + saved.error }));
+  const actions = el("div", { class: "failed-question-actions" });
+  actions.append(el("button", { type: "button", class: "chip", text: "Retry question", onclick: async () => {
+    if (input.value.trim() && input.value.trim() !== question) return toast("Your current draft is different. Clear it before retrying the restored question.");
+    input.value = question; autosize(); clearFailedQuestion(); await send();
+  }}));
+  actions.append(el("button", { type: "button", class: "chip", text: "Dismiss", onclick: () => { clearFailedQuestion(); box.remove(); }}));
+  box.append(actions); target.append(box);
 }
 async function stream(body, onEvent) {
   aborter = new AbortController();
@@ -1231,6 +1317,10 @@ async function send() {
     return;
   }
   const q = $("#q").value.trim(); if (!q || S.busy) return;
+  if (!S.temp) clearFailedQuestion();
+  // A previous action toast (for example a stopped request's Retry or a newly
+  // created branch) becomes misleading once a fresh request is actually sent.
+  $(".toast")?.dismissNotice?.();
   const sentChat = S.chat; // the chat this question is against, for a late "not found"
   const status = $("#pipelineStatus"); status.hidden = true; status.dataset.state="working"; status.textContent = "Preparing your answer";
   resetSources();
@@ -1280,10 +1370,14 @@ async function send() {
   if (!result && !err) err = text ? "The answer was cut short" : "No answer came back";
   if (!result && err !== "Stopped" && !$("#q").value) retrySend = intent;
   if (result) {
+    if (!S.temp) clearFailedQuestion();
     if (!S.temp) { S.chat = result.chat; S.topic = result.topic; S.newTopic = false; }
     S.turns.push(result);
     if (S.turns.length === 1 && !S.temp) $("#chatTitle").textContent = chatTitleFrom(q);
   } else {
+    // Temporary-chat questions are not retained across a reload, including
+    // failed requests. Keep their text only in the live composer.
+    if (!S.temp) rememberFailedQuestion(q, err, err === "Stopped" ? null : intent);
     if (isChatGone(err) && markChatGone(sentChat)) { if (!$("#q").value.trim()) { $("#q").value=q; autosize(); } toast("This chat is no longer available in this browser. Your question is still in the box.", "New chat", () => newChat()); }
     else if (/disabled for this public preview|verified spending limit|daily limit reached|over the daily|question limit for today/i.test(err || "")) {
       // A limit is not the reader's mistake and it does not pass: keep it on screen
@@ -1373,7 +1467,7 @@ const WITHHELD_WHY = {
 function withheldNote(w) {
   const box = el("div", { class: "withheld-note", role: "note" });
   box.append(el("p", { class: "withheld-why", text: "Why: " + (WITHHELD_WHY[w.reason] || "the answer did not pass the source check") + "." }));
-  if (w.claim) box.append(el("p", { class: "withheld-claim", text: "The sentence that failed the check: " + w.claim }));
+  if (w.claim) box.append(el("p", { class: "withheld-claim", text: "Claim that failed the check: " + w.claim }));
   return box;
 }
 function contextDialog(t) {
@@ -1395,7 +1489,7 @@ function contextDialog(t) {
     el("p", { text: "You asked: " + t.question }),
     el("p", { text: "Understood as: " + (t.standalone || t.question) }),
     el("p", { text: outcome }),
-    ...(t.withheld && t.withheld.claim ? [el("p", { class: "withheld-claim", text: "The sentence that failed the check: " + t.withheld.claim })] : []),
+    ...(t.withheld && t.withheld.claim ? [el("p", { class: "withheld-claim", text: "Claim that failed the check: " + t.withheld.claim })] : []),
     el("div", { class: "modal-act" }, el("button", { class: "btn-out", onclick: () => m.remove() }, "Close"))));
   mountModal(m);
 }
@@ -1525,19 +1619,7 @@ async function loadConfig() {
   if (!r.ok) throw startFailure(r.status >= 500 ? "server" : "other");
   try { return await r.json(); } catch (_) { throw startFailure("server"); }
 }
-// A recovery link is worse than no link when the route it points at is disabled in
-// this deployment. The hosted demo runs locked, where /settings.html answers 404 and
-// every /api/settings/... call the builder makes is locked too, so "Configuration" and
-// "Rebuild from your saved draft" were both dead ends on a stopped workspace (19 Dec
-// review, item 17). Ask the routes themselves rather than a flag: this page exists
-// because /api/config already 404'd, so it cannot read a flag from there.
-async function routeAlive(href) {
-  try {
-    const r = await fetch(href, { method: "GET", redirect: "manual", cache: "no-store" });
-    return r.status === 0 || r.status < 400;   // 0 is an opaque redirect: the route exists
-  } catch (_) { return true; }                  // cannot tell: keep the link rather than hide a working route
-}
-async function renderStartFailure(kind) {
+function renderStartFailure(kind) {
   const [title, msg, code] = START_FAIL[kind] || START_FAIL.other;
   const boot = document.getElementById("cc-boot");
   const name = (boot && boot.querySelector(".cc-boot-name") || {}).textContent || "Chatify";
@@ -1545,28 +1627,15 @@ async function renderStartFailure(kind) {
   document.body.classList.add("start-failed");
   const retry = el("button", { type: "button", class: "btn-dark txt", id: "startRetry", text: "Retry" });
   retry.addEventListener("click", () => location.reload());
-  const msgEl = el("p", { class: "start-fail-msg", text: msg });
   const main = el("main", { class: "start-fail", role: "alert" },
     el("a", { class: "start-fail-brand", href: "/" }, el("img", { src: "/icons/chatify.svg", alt: "" }), el("span", { text: name })),
     el("p", { class: "start-fail-code", text: code }),
     el("h1", { class: "start-fail-title", text: title }),
-    msgEl,
+    el("p", { class: "start-fail-msg", text: msg }),
     el("div", { class: "start-fail-acts" }, retry,
-      el("a", { class: "btn-out", href: "/", text: "Home" })));
-  {
-    // Probe before the page is shown, so a dead link never flashes up and vanishes. The
-    // Configuration entry is offered on any failure whose route answers: a 500 leaves the
-    // settings page alive, only a workspace that is gone takes it away too.
-    const acts = main.querySelector(".start-fail-acts");
-    const [settings, build] = await Promise.all([
-      routeAlive("/settings.html"),
-      kind === "expired" ? routeAlive("/build.html").then((ok) => ok && routeAlive("/api/settings")) : Promise.resolve(false),
-    ]);
-    if (settings) acts.append(el("a", { class: "btn-out", href: "/settings.html", text: "Configuration" }));
-    if (build) main.append(el("p", { class: "start-fail-rebuild" }, el("a", { href: "/build.html", text: "Rebuild from your saved draft" })));
-    // Without the builder link the page must not promise a builder the reader cannot reach.
-    else msgEl.textContent = "It was stopped, restarted, or never started on this address. Retry starts it again.";
-  }
+      el("a", { class: "btn-out", href: "/", text: "Home" }),
+      el("a", { class: "btn-out", href: "/settings.html", text: "Configuration" })));
+  if (kind === "expired") main.append(el("p", { class: "start-fail-rebuild" }, el("a", { href: "/build.html", text: "Rebuild from your saved draft" })));
   document.body.append(main);
   document.title = title;
   retry.focus();
@@ -1683,7 +1752,7 @@ async function init() {
   syncSidebar();
   $("#search").addEventListener("input", () => loadList());
   const historyTabs = [...document.querySelectorAll(".tabs [role=tab]")];
-  historyTabs.forEach((b, index) => { b.addEventListener("click", () => { historyTabs.forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", String(x === b)); x.tabIndex = x === b ? 0 : -1; }); $("#list").setAttribute("aria-labelledby", b.id); S.tab = b.dataset.tab; const searchLabel = S.tab === "topics" ? "Search topics" : "Search chats"; $("#search").placeholder = searchLabel; $("#search").setAttribute("aria-label", searchLabel); loadList(); }); b.addEventListener("keydown", e => { let next; if(e.key === "ArrowRight") next=(index+1)%historyTabs.length; else if(e.key === "ArrowLeft") next=(index+historyTabs.length-1)%historyTabs.length; else if(e.key === "Home") next=0; else if(e.key === "End") next=historyTabs.length-1; else return; e.preventDefault(); historyTabs[next].focus(); historyTabs[next].click(); }); });
+  historyTabs.forEach((b, index) => { b.addEventListener("click", () => { historyTabs.forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", String(x === b)); x.tabIndex = x === b ? 0 : -1; }); $("#list").setAttribute("aria-labelledby", b.id); S.tab = b.dataset.tab; const searchLabel = S.tab === "topics" ? "Search topics" : "Search chats and answers"; $("#search").placeholder = searchLabel; $("#search").setAttribute("aria-label", S.tab === "topics" ? searchLabel : "Search chat titles, questions, and answers"); loadList(); }); b.addEventListener("keydown", e => { let next; if(e.key === "ArrowRight") next=(index+1)%historyTabs.length; else if(e.key === "ArrowLeft") next=(index+historyTabs.length-1)%historyTabs.length; else if(e.key === "Home") next=0; else if(e.key === "End") next=historyTabs.length-1; else return; e.preventDefault(); historyTabs[next].focus(); historyTabs[next].click(); }); });
   document.addEventListener("keydown", (e) => {
     if ($("#app").classList.contains("src")) {
       if (e.key === "Escape" && !document.querySelector('dialog[open],.more[open],.history-menu,.acct-menu:not([hidden])') && $("#toolsMenu")?.hidden !== false) { e.preventDefault(); e.stopImmediatePropagation(); closeSources(); return; }
@@ -1714,7 +1783,7 @@ async function init() {
   document.addEventListener("keydown", (e) => { const t = e.target.tagName; if (["INPUT", "TEXTAREA", "SELECT"].includes(t) || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === "j") jumpQ(1); else if (e.key === "k") jumpQ(-1); });
   applyWording(); applyIcons();
   if (PREVIEW) { previewMode(); return; }
-  drawThread(); loadList(); loadSuggestions();
+  drawThread(); loadList(); restoreFailedQuestion(); loadSuggestions().finally(restoreFailedQuestion);
   if (new URLSearchParams(location.search).get("temporary") === "1" && !S.temp) toggleTemp();
   tour();
 }

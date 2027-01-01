@@ -41,6 +41,11 @@ class FreshnessTests(unittest.TestCase):
     def test_symlink(self):
         (self.docs/'link.txt').symlink_to(self.file)
         with self.assertRaises(OSError):self.conn.refresh()
+    def test_symlinked_source_folder_is_still_rejected(self):
+        alias=self.root/'docs-link';alias.symlink_to(self.docs,target_is_directory=True)
+        cfg=schema.validate({'sources':[{'id':'linked','type':'local_files','path':str(alias)}]});cfg['_dir']=str(self.root)
+        conn=LocalFiles(cfg['sources'][0],str(self.root))
+        self.assertIn('symlink',conn.last_error.lower())
     def test_missing_at_startup(self):
         self.file.unlink(); self.docs.rmdir()
         conn=LocalFiles(self.cfg['sources'][0],str(self.root))

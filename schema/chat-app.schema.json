@@ -186,6 +186,11 @@
           "type": "boolean",
           "default": false,
           "description": "Explicit opt-in unverified retrieved-passage preview, not a synthesized answer."
+        },
+        "verify_support": {
+          "type": "boolean",
+          "default": false,
+          "description": "Run a model check after each answer for unsupported claims or contradictions."
         }
       }
     },

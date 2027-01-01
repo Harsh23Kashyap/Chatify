@@ -32,6 +32,21 @@ class RemovedNoteTests(unittest.TestCase):
         self.assertIn("a kept sentence", note)
         self.assertNotIn("\u201c\u201d", note)
 
+    def test_source_metadata_is_counted_without_quoting_urls_or_archive_labels(self):
+        note = removed_note([
+            "https://example.org/guidance",
+            "Exact selected excerpts, not the full source",
+            "The soil result is only an index value",
+        ])
+        self.assertIn("The soil result is only an index value", note)
+        self.assertIn("2 source-metadata lines", note)
+        self.assertNotIn("https://", note)
+        self.assertNotIn("Exact selected excerpts", note)
+
+    def test_generator_input_is_materialized_once_for_remaining_count(self):
+        note = removed_note(iter(["claim one", "claim two", "claim three", "claim four"]))
+        self.assertIn("and 2 more", note)
+
 
 if __name__ == "__main__":
     unittest.main()
