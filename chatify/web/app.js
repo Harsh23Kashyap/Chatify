@@ -1723,9 +1723,7 @@ async function init() {
     if (!r.ok) { const failure = await r.json().catch(() => ({})); return toast(typeof failure.error === "string" ? failure.error : "Download failed"); }
     const a = el("a", { href: URL.createObjectURL(await r.blob()), download: "chat.md" }); a.click();
   });
-  $("#q").addEventListener("input", () => { retrySend = null; rdy(); }); rdy();
-  $("#send").addEventListener("click", sendClick);
-  $("#newChat").addEventListener("click", newChat);
+  $("#q").addEventListener("input", () => { retrySend = null; rdy(); }); rdy(); $("#send").addEventListener("click", sendClick); $("#newChat").addEventListener("click", newChat);
   const sidebarOverlay = () => matchMedia("(max-width:860px)").matches || document.documentElement.dataset.sidebar === "hidden";
   const syncSidebar = () => {
     const open = sidebarOverlay() ? $("#app").classList.contains("menu-open") : !$("#app").classList.contains("side-collapsed");
