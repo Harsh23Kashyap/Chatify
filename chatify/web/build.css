@@ -287,3 +287,34 @@ html body .common-nav .active::after{content:"";position:absolute;left:12px;righ
 @media (max-width: 640px) {
   .build-preview-checklist { grid-template-columns: 1fr; gap: 4px; }
 }
+
+/* Source choices expose their purpose and setup requirements before selection. */
+#sourceFilter {
+  box-sizing: border-box;
+  display: block;
+  width: min(100%, 30rem);
+  min-height: 44px;
+  margin-block: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+#sourceCatalog {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 10px;
+}
+.build-catalog-option {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+.build-catalog-option p { margin: 6px 0; font-size: .9rem; }
+.build-catalog-option small { color: var(--mut); }
+.build-catalog-option .build-cat { border-radius: 8px; }
+.build-catalog-option .build-cat:disabled { text-decoration: none; opacity: 1; color: var(--mut); }
+.build-catalog-option[data-selected="true"] { border-color: var(--build-action); }

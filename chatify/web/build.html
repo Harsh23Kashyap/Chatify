@@ -23,7 +23,12 @@
 <p class="build-sub" id="sourcesRecap"></p>
 <p class="build-note" id="sourcesNote">Choose the materials your app should look up. You can test access in the preview workspace.</p>
 <div id="sourceCards" class="build-cards" role="list"></div>
-<div class="build-addwrap"><p class="build-addlabel">Choose a source</p><div id="sourceCatalog" class="build-catalog"></div></div>
+<div class="build-addwrap">
+<label for="sourceFilter" class="build-addlabel">Find a source</label>
+<input id="sourceFilter" type="search" placeholder="Try PDFs, research, or web search" aria-controls="sourceCatalog">
+<p id="sourceChoicesStatus" class="build-note" role="status"></p>
+<div id="sourceCatalog" class="build-catalog"></div>
+</div>
 <details class="build-why"><summary>Why did Chatify choose these?</summary><p id="sourcesWhy"></p></details>
 <p class="build-note" id="buildProviderNote" role="status"></p>
 <div id="buildSourceKeySetup"></div>

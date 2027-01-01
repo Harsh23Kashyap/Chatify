@@ -961,3 +961,6 @@ body.settings-tabs[data-settings-section="model"]:has(#seg [data-p="mock"][aria-
     font-size: 1rem;
   }
 }
+
+#sec-model #answerDirty[data-changed="false"] { color: var(--ui-muted); font-weight: 500; }
+#sec-model #answerDirty[data-changed="true"] { color: var(--ui-action); }
