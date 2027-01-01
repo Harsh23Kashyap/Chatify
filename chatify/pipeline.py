@@ -1909,23 +1909,25 @@ class Engine:
         # A lead-in ending in a colon introduces what follows and is its own chunk; gluing it
         # to the first item made the item cite for the intro and made structure look like a claim.
         splitter = r"\n\n(?=\#{1,6}\s)|(?<=:)\s+(?=[A-Z0-9|*-])|(?<=[.!?])\s+(?!\[\d+\])|(?<=[.!?]\*\*)\s+(?!\[\d+\])|(?<=\])\s+(?=[A-Z0-9*])"
-        if diagnostic:
-            # A sentence can end with punctuation followed by citations, then
-            # a lowercase name. Keep the citations on the preceding sentence.
-            protected = re.sub(r"([.!?](?:[ \t]*\[\d+\])+)[ \t]+(?=[^\s|])(?!\[\d+\])", r"\1\f", protected)
-            splitter += r"|\f"
+        def split_prose(text):
+            # Recognize complete bibliography entries before splitting their
+            # prose. A new sentence after citations can start in lowercase.
+            if diagnostic:
+                text = re.sub(r"([.!?](?:[ \t]*\[\d+\])+)[ \t]+(?=[^\s|])(?!\[\d+\])", r"\1\f", text)
+            return re.split(splitter + (r"|\f" if diagnostic else ""), text)
+
         for line in protected.splitlines(keepends=True):
             parts = Engine.bibliographic_parts(line, evidence)
             if parts:
-                chunks.extend(re.split(splitter, "".join(prose))); prose = []
+                chunks.extend(split_prose("".join(prose))); prose = []
                 chunks.append(parts[0])
-                chunks.extend(re.split(splitter, parts[1]))
+                chunks.extend(split_prose(parts[1]))
             elif Engine.bibliographic_record(line, evidence):
-                chunks.extend(re.split(splitter, "".join(prose))); prose = []
+                chunks.extend(split_prose("".join(prose))); prose = []
                 chunks.append(line)
             else:
                 prose.append(line)
-        chunks.extend(re.split(splitter, "".join(prose)))
+        chunks.extend(split_prose("".join(prose)))
         for sent in chunks:
             sent = sent.replace("\uff0e", ".")
             cites = [int(n) for n in re.findall(r"\[(\d+)\]", sent)]

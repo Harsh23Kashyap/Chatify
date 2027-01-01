@@ -19,6 +19,13 @@ class InlineBibliography(unittest.TestCase):
     if item['call']==7:self.assertEqual(bad,[])
     else:
      self.assertEqual(len(bad),2);self.assertIn('In simpler terms',bad[0]['claim']);self.assertFalse(bad[0]['supported']);self.assertIn('The titles, authors',bad[1]['claim']);self.assertTrue(bad[1]['weak_cites'])
+ def test_diagnostic_keeps_metadata_separate_from_failed_description(self):
+  line=self.line.replace('knowledge-intensive tasks.', '999 knowledge-intensive tasks.')
+  rows=Engine.ledger(line,self.rows,diagnostic=True)
+  self.assertTrue(rows[0]['supported'])
+  record=Engine._withhold_record('local_ledger_rejected',rows)
+  self.assertTrue(record['claim'].startswith('Its description'),record)
+  self.assertEqual(record['citations'],[1])
  def test_trailing_metadata_cite_not_lent_to_description(self):
   no_own_cite=self.line.replace('tasks. [1]','tasks.')
   parts=Engine.bibliographic_parts(no_own_cite,self.rows);self.assertIsNotNone(parts);self.assertNotIn('[1]',parts[1]);led=Engine.ledger(no_own_cite,self.rows);desc=next(r for r in led if r['claim'].startswith('Its description'));self.assertFalse(desc['supported']);self.assertTrue(desc['uncited'])
