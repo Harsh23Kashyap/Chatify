@@ -27,7 +27,14 @@ function draw() {
   document.querySelectorAll("#seg button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.p === cur.provider)));
   buildChips();
   provExtras();
-  for (const id of ["model", "apikey", "keysave", "keyclear", "modelPick", "refreshModels", "testconn", "base", "temp", "outputLimit", "topk", "rewrite", "apply", "load", "saveLook", "resetAll", "imp", "exportApp", "checkDocs", "saveBudget"]) $("#" + id).disabled = !canEdit || !settingsReady; $("#testconn").disabled = !canEdit || testBlocked || $("#testconn").dataset.running==="true";
+  const gated = !canEdit || !settingsReady;
+  for (const id of ["model", "apikey", "keysave", "keyclear", "modelPick", "refreshModels", "testconn", "base", "temp", "outputLimit", "topk", "rewrite", "apply", "load", "saveLook", "resetAll", "imp", "exportApp", "checkDocs", "saveBudget"]) {
+    const field = $("#" + id);
+    if (gated) { field.disabled = true; continue; }
+    // #load follows the chosen saved setup (syncDeleteLook); draw() must not re-enable it.
+    if (id === "load") continue;
+    field.disabled = false;
+  } $("#testconn").disabled = !canEdit || testBlocked || $("#testconn").dataset.running==="true";
 }
 // Endpoint overrides belong to one provider, never silently migrate across providers.
 function switchProvider(provider, model = "") {
