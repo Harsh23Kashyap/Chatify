@@ -101,6 +101,18 @@ class WithheldReason(unittest.TestCase):
         self.assertEqual(record['claim'], 'Wrong conclusion.')
         self.assertEqual(record['invalid_citations'], [999])
 
+    def test_diagnostic_preserves_adjacent_citations_at_end_of_line(self):
+        rows = Engine.ledger('Wrong conclusion. [999] [888]\n', [], diagnostic=True)
+        record = Engine._withhold_record('no_citations', rows)
+        self.assertEqual(record['claim'], 'Wrong conclusion.')
+        self.assertEqual(record['invalid_citations'], [999, 888])
+
+    def test_diagnostic_preserves_citations_inside_table_row(self):
+        rows = Engine.ledger('| Result. [999] | Estimate |', [], diagnostic=True)
+        record = Engine._withhold_record('no_citations', rows)
+        self.assertIn('Estimate', record['claim'])
+        self.assertEqual(record['invalid_citations'], [999])
+
     def test_keep_short_and_non_latin_failed_claims(self):
         for claim in ('pH is 7.', '水は安全です。'):
             rows = Engine.ledger(claim, [], diagnostic=True)
