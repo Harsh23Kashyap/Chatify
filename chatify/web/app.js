@@ -1283,7 +1283,7 @@ function restoreFailedQuestion() {
   }
   if (target.querySelector(".failed-question-recovery")) return;
   const box = el("div", { class: "failed-question-recovery", role: "status" });
-  box.append(el("p", { text: "Your last question did not finish, so no saved answer is available. The question is restored in the composer." }));
+  box.append(el("p", { text: "Your browser did not finish receiving the reply. Your question is restored in the composer. Check your history before retrying." }));
   if (saved.error) box.append(el("p", { class: "failed-question-detail", text: "Last attempt: " + saved.error }));
   const actions = el("div", { class: "failed-question-actions" });
   actions.append(el("button", { type: "button", class: "chip", text: "Retry question", onclick: async () => {
