@@ -6,7 +6,9 @@ const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const BASE = window.CC_APP_BASE || "";
 const headers = () => { const h = { "Content-Type": "application/json" }; const t = localStorage.getItem("cc_token"); if (t) h.Authorization = "Bearer " + t; return h; };
-async function api(path, body) { const r = await fetch("/api/settings/build/" + path, { method: "POST", headers: headers(), body: JSON.stringify(body || {}) }); const d = await r.json().catch(() => ({})); if (!r.ok) { const err = new Error(d.error || "Request failed"); err.data = d; throw err; } return d; }
+async function api(path, body) {
+  if (path === "save" || path === "launch") body = { ...body, request_id: body.ticket };
+  const r = await fetch("/api/settings/build/" + path, { method: "POST", headers: headers(), body: JSON.stringify(body || {}) }); const d = await r.json().catch(() => ({})); if (!r.ok) { const err = new Error(d.error || "Request failed"); err.data = d; throw err; } return d; }
 async function getJson(path) { const r = await fetch(path, { headers: headers() }); const d = await r.json().catch(() => ({})); if (!r.ok) throw Error(d.error || "Request failed"); return d; }
 async function postJson(path, body) { const r = await fetch(path, { method: "POST", headers: headers(), body: JSON.stringify(body || {}) }); const d = await r.json().catch(() => ({})); if (!r.ok) throw Error(d.error || "Request failed"); return d; }
 
