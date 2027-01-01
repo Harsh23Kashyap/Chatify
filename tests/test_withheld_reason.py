@@ -118,6 +118,12 @@ class WithheldReason(unittest.TestCase):
         record = Engine._withhold_record('no_citations', rows)
         self.assertEqual(record['claim'], '-10 degrees was observed.')
 
+    def test_link_can_start_the_next_sentence_after_citations(self):
+        rows = Engine.ledger('First. [9] [8] [Another](https://example.org) claim. [7]', [], diagnostic=True)
+        record = Engine._withhold_record('no_citations', rows)
+        self.assertEqual(record['claim'], 'First.')
+        self.assertEqual(record['invalid_citations'], [9, 8])
+
     def test_keep_short_and_non_latin_failed_claims(self):
         for claim in ('pH is 7.', '水は安全です。'):
             rows = Engine.ledger(claim, [], diagnostic=True)

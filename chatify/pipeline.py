@@ -1912,7 +1912,7 @@ class Engine:
         if diagnostic:
             # A sentence can end with punctuation followed by citations, then
             # a lowercase name. Keep the citations on the preceding sentence.
-            protected = re.sub(r"([.!?](?:[ \t]*\[\d+\])+)[ \t]+(?=[^\s\[|])", r"\1\f", protected)
+            protected = re.sub(r"([.!?](?:[ \t]*\[\d+\])+)[ \t]+(?=[^\s|])(?!\[\d+\])", r"\1\f", protected)
             splitter += r"|\f"
         for line in protected.splitlines(keepends=True):
             parts = Engine.bibliographic_parts(line, evidence)
