@@ -22,7 +22,7 @@ html body:is(.settings-tabs,.chatify-settings-shell,:is(.chatify-info,:has(.abou
 .gallery-page .g-f-tags i{color:var(--ui-on-action);border-color:currentColor}.gallery-page .sec h2{font:700 22px/1.3 'DM Sans',sans-serif}
 .gallery-page .grid{gap:16px}.gallery-page .g-card{background:var(--ui-surface);border-color:var(--ui-line);border-radius:12px;padding:24px;box-shadow:none}.gallery-page .g-card:hover{border-color:var(--ui-action);box-shadow:var(--ui-shadow);transform:translateY(-2px)}
 .gallery-page .g-ico{background:var(--ui-soft);color:var(--ui-link);border-radius:10px;width:44px;height:44px}.gallery-page .g-ico svg{width:26px;height:26px}.gallery-page .g-name{background:none;padding:0;font-size:18px}.gallery-page .g-arrow{color:var(--ui-link)}
-.gallery-page .g-tags i{background:var(--ui-soft);color:var(--ui-muted);font-size:11px;letter-spacing:0}.gallery-page .g-info{background:var(--ui-soft);border-radius:12px}.gallery-page .g-info-t svg{color:var(--ui-link)}
+.gallery-page .g-info{background:var(--ui-soft);border-radius:12px}.gallery-page .g-info-t svg{color:var(--ui-link)}
 /* Settings: task first, one form surface and one action grammar. */
 html body:is(.settings-tabs,.chatify-settings-shell)>.card{width:min(1240px,calc(100% - 64px));max-width:1240px;padding:32px 40px;margin:24px auto 48px;border:0!important;border-radius:16px;background:var(--ui-surface)!important}
 html body:is(.settings-tabs,.chatify-settings-shell) #h{font:700 30px/1.2 'DM Sans',sans-serif!important;letter-spacing:-.035em}
@@ -418,7 +418,7 @@ html body:is(.settings-tabs,.chatify-settings-shell):has(#cfgtop) dialog.app-bui
 html body:is(.settings-tabs,.chatify-settings-shell):has(#cfgtop) dialog.app-builder .builder-shell-footer{padding:16px 32px!important}
 html body:is(.settings-tabs,.chatify-settings-shell):has(#cfgtop) dialog.app-builder .builder-group-board article{border-radius:8px!important;padding:16px!important}
 /* Other shared pages use the same hierarchy, without boxed-everything chrome. */
-.gallery-page .grid{gap:24px}.gallery-page .g-card{padding:24px;border-radius:12px}.gallery-page .g-ico{background:transparent!important;color:var(--ui-muted)!important;border-radius:0}.gallery-page .g-tags i{background:transparent!important;border:1px solid var(--ui-line);border-radius:4px;padding:4px 8px}
+.gallery-page .grid{gap:24px}.gallery-page .g-card{padding:24px;border-radius:12px}.gallery-page .g-ico{background:transparent;color:var(--card-accent);border-radius:0}
 .gallery-page .g-feature{background:var(--ui-surface)!important;border:1px solid var(--ui-line)!important;padding:32px;min-height:208px}.gallery-page .g-feature :is(.g-f-name,.g-f-tag,.g-f-note,.g-f-sub){color:var(--ui-ink)!important}.gallery-page .g-feature .g-f-eyebrow{color:var(--ui-muted)!important}.gallery-page .g-feature .g-f-tags i{color:var(--ui-muted)!important;border-color:var(--ui-line)!important}.gallery-page .g-feature .g-f-cta{background:var(--ui-action)!important;color:var(--ui-on-action)!important;border-color:var(--ui-action)!important;min-height:48px}.gallery-page .g-f-svg{color:var(--ui-link)}
 html body:is(.chatify-info,:has(.about-nav)) :is(.rl-step,.people article){padding:24px!important;border-radius:12px!important}
 html body:is(.chatify-info,:has(.about-nav)) :is(.feature-copy p,.lead,.rl-hero p){max-width:70ch;line-height:1.6;color:var(--ui-muted)!important}
@@ -1028,8 +1028,7 @@ html body.settings-tabs:has(#cfgtop) #sec-model #answerDirty[data-changed=true] 
   padding-bottom: 12px;
   border-bottom: 1px solid var(--ui-line);
 }
-.gallery-page .gallery-directory::after,
-.gallery-page .g-card .g-arrow { display: none; }
+.gallery-page .gallery-directory::after { display: none; }
 .gallery-page .g-card .g-open { color: var(--ui-link); }
 @media (min-width: 761px) {
   .gallery-page .g-card-wrap:not(:has(.g-starter)) { padding-bottom: 48px; }
