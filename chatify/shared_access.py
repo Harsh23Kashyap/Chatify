@@ -25,7 +25,7 @@ BUILD_POSTS = frozenset(('/api/settings/build/draft','/api/settings/build/talk',
 # the shared app. The gate cannot see which workspace a request names, so it lets
 # this one route reach the handler, which refuses any workspace the caller did not
 # launch. Every other build write stays listed in BUILD_POSTS.
-OWNER_CHECKED_POSTS = frozenset(('/api/settings/build/workspace-check',))
+OWNER_CHECKED_POSTS = frozenset(('/api/settings/build/workspace-check','/api/settings/build/restart','/api/settings/build/take-home'))
 
 def allowed(path, method):
     return ((method == 'GET' and path in PUBLIC_READS | VISITOR_READS | BUILD_READS)

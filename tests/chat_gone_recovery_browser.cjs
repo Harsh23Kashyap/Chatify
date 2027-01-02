@@ -41,6 +41,8 @@ const stop = (proc) => { try { process.kill(-proc.pid, 'SIGTERM'); } catch (_) {
   const b = await chromium.launch({ executablePath: process.env.CHROME_EXECUTABLE || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   try {
     const p = await b.newPage({ viewport: { width: 1024, height: 664 } });
+    const errors = [];
+    p.on('pageerror', e => errors.push(e.message));
     await p.addInitScript(() => { localStorage.setItem('cc_tour', '1'); });
     await p.goto(BASE + '/');
     await p.locator('#q').fill('What is Chatify?');
@@ -88,6 +90,7 @@ const stop = (proc) => { try { process.kill(-proc.pid, 'SIGTERM'); } catch (_) {
     assert.strictEqual(await p.locator('#list .item').count(), 0, 'the saved list must not keep rows for chats the server no longer has');
 
     await p.screenshot({ path: '/downloads/chatify-chat-gone-state.png' });
+    assert.deepEqual(errors, [], 'redrawing a missing chat should not throw');
 
     // 4. Try again carries the question into a new chat instead of retrying the dead id.
     await p.locator('.chat-gone-note').getByRole('button', { name: 'Try again' }).click();

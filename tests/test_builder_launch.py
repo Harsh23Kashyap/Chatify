@@ -41,6 +41,10 @@ class BuilderLaunch(unittest.TestCase):
     with urllib.request.urlopen(url+'/api/nerds') as r:rows=json.load(r)['workspaces']
     stop=urllib.request.Request(url+'/api/nerds/stop',data=json.dumps({'id':rows[0]['id']}).encode(),headers={'Content-Type':'application/json'})
     urllib.request.urlopen(stop).close()
+    restarted=post('/api/settings/build/restart',{'id':rows[0]['id']})
+    self.assertNotEqual(restarted['id'],rows[0]['id'])
+    self.assertTrue((Path(restarted['workspace'])/'assets/source-1/guide.md').exists())
+    post('/api/nerds/stop',{'id':restarted['id']})
     raw['app']['title']='Unsaved app';bad=urllib.request.Request(url+'/api/settings/build/launch',data=json.dumps({'yaml':yaml.safe_dump(raw),'sections':['app','sources']}).encode(),headers={'Content-Type':'application/json'})
     with self.assertRaises(urllib.error.HTTPError) as error:urllib.request.urlopen(bad)
     self.assertEqual(error.exception.code,400)

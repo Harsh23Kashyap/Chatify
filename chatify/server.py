@@ -423,6 +423,7 @@ def make_handler(cfg, engine):
                 view['app']=effective_app()
                 view['configuration_readonly']=bool(cfg.get('_shared_gallery_builtin'))
                 view['can_build']=can_build(self)
+                view['generated_workspace']=os.environ.get('CHATIFY_GENERATED_WORKSPACE')=='1' and can_edit(self)
                 # A passages-only app answers with records and never calls a model; the
                 # composer says "Search records" instead of promising an answer.
                 view['preview_only']=bool(cfg['prompt'].get('source_preview_only'))
@@ -695,6 +696,18 @@ def make_handler(cfg, engine):
                         if history:z.writestr('REVIEW-HISTORY.txt',history.encode('utf-8'))
                         z.writestr('README.md','Generated app draft. Review app.yaml before loading. Keys and documents are not included. Import using Chatify Load and share Nerds. Helper drafts, if present, are inert code for review. No code is installed or run by downloading or importing this draft. Review them before any execution. Review-history companions, when present, are unverified historical text, not current validation. YAML-only copies omit that history. Keep this ZIP outside the demo: hosted drafts and workspaces can disappear on restart, redeploy or spin-down. A download does not make hosted storage durable.\n')
                     return self._send(200,buf.getvalue(),'application/zip',{'Content-Disposition':'attachment; filename=chatify-draft.zip'})
+                if path.endswith('/take-home') and method=='POST':
+                    from .portable import generated_bundle
+                    if 'id' in b:
+                        folder=loader.generated(str(b['id']),o)
+                    elif os.environ.get('CHATIFY_GENERATED_WORKSPACE')=='1' and can_edit(self):
+                        folder=Path(cfg['_dir'])
+                    else:
+                        raise ValueError('Choose a generated workspace')
+                    payload=generated_bundle(folder,o)
+                    return self._send(200,payload,'application/zip',{'Content-Disposition':'attachment; filename=chatify-app.zip'})
+                if path.endswith('/restart') and method=='POST':
+                    return self._send(200,loader.restart_generated(str(b.get('id','')),o))
                 if path.endswith('/launch'):
                     try:launch=management.reviews.take(o,'app-launch',str(b.get('ticket','')),True)
                     except ValueError as e:return self._send(400,{'error':str(e)+' Validate and save the draft once more, then choose Use this app.','retry':'resave'})
@@ -714,9 +727,15 @@ def make_handler(cfg, engine):
                                 if path.is_symlink() or (path.read_text() if path.exists() else None)!=expected:raise ValueError('Saved setup changed. Review and save again before using it')
                             from .portable import bundle
                             clean['_dir']=cfg.get('_dir',os.getcwd())
-                            payload,_=bundle(clean,theme_value=clean.get('appearance'),prompt_value=clean.get('pipeline_prompts'),include_keys=not nerdloadmod._hosted(),include_docs=not nerdloadmod._hosted(),review_history=({'REVIEW-HISTORY.txt':launch['review_note'].encode('utf-8')} if launch.get('review_note') else None))
+                            options=dict(theme_value=clean.get('appearance'),prompt_value=clean.get('pipeline_prompts'),
+                                         review_history=({'REVIEW-HISTORY.txt':launch['review_note'].encode('utf-8')} if launch.get('review_note') else None))
+                            payload,_=bundle(clean,include_keys=not nerdloadmod._hosted(),include_docs=not nerdloadmod._hosted(),**options)
                             reviewed=loader.review('built-app.zip',base64.b64encode(payload).decode())
-                            launched=loader.load(reviewed['token'],owner=o)
+                            draft=payload
+                            if reviewed['imported_key_count']:
+                                if nerdloadmod._hosted():raise ValueError('Hosted workspace drafts cannot contain keys')
+                                draft,_=bundle(clean,include_keys=False,**options)
+                            launched=loader.load(reviewed['token'],owner=o,launch_draft=draft)
                             launched['setup_url']=launched['url'].rstrip('/')+'/settings.html?setup=1#sec-model'
                             launched['setup_required']=True
                             launched['readiness']=reviewed['readiness']
@@ -1606,6 +1625,8 @@ def serve_gallery(path, host=None, port=None):
             seg = raw.lstrip("/").split("/", 1)[0].lower() if raw != "/" else ""
             if seg and seg in children:
                 return self._proxy(seg)
+            if re.fullmatch(r'nerd-[a-z0-9_-]{4,40}',seg) and seg not in redirects:
+                return self._send(410,error_page_html(410).encode(),"text/html; charset=utf-8",extra={"Cache-Control":"no-store"})
             if seg and seg in redirects:
                 target = redirects[seg]
                 if _redirect_probe_cached(target):
@@ -1711,6 +1732,7 @@ def _regenerate_once(key, build):
 
 
 ERR_PAGES = {
+    410: ("Workspace expired", "This workspace stopped or the server restarted. Go back to the original builder to restart from the saved draft, if it is still available.", '<path d="M75 26a49 49 0 1 1-44 28M20 29l10 26 26-10M75 47v30l19 12"/>'),
     401: ("Sign in needed", "This app asks visitors to sign in first. Sign in, then try again.", '<rect x="52" y="68" width="46" height="38" rx="8"/><path d="M62 68V56a13 13 0 0 1 26 0v12"/><circle cx="75" cy="86" r="4.5"/>'),
     403: ("Not allowed here", "You are signed in, but this page or action is not available to your account.", '<path d="M75 28l36 13v27c0 25-16 42-36 51-20-9-36-26-36-51V41z"/><path d="M60 60l30 32"/>'),
     404: ("Page not found", "That page does not exist. It may have moved, or the link has a typo in it.", _DOC + '<circle cx="96" cy="100" r="18" fill="var(--bg)"/><path d="m109 113 16 16"/>'),

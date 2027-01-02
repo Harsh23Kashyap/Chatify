@@ -46,6 +46,29 @@ class NerdLoadTests(unittest.TestCase):
  def test_discover_stopped(self):
   f=self.root/'nerds'/'nerd-saved';f.mkdir(parents=True);(f/'app.yaml').write_text('app: {title: Saved}')
   l=NerdLoader(self.root);self.assertEqual(l.list()[0]['title'],'Saved');self.assertFalse(l.list()[0]['running']);l.remove('nerd-saved',True)
+ def test_generated_restart_after_registry_loss_is_owner_scoped(self):
+  cfg=schema.validate({'app':{'title':'Saved launch'},'sources':[]})
+  cfg['_dir']=str(self.root)
+  draft,_=bundle(cfg)
+  owner='visitor:'+'a'*32
+  reviewed=self.loader.review('built.zip',base64.b64encode(draft).decode())
+  launched=self.loader.load(reviewed['token'],owner=owner,launch_draft=draft)
+  key=launched['id']
+  with self.assertRaisesRegex(ValueError,'already running'):self.loader.restart_generated(key,owner)
+  self.loader.stop(key,owner)
+  loader=NerdLoader(self.root);self.addCleanup(loader.close)
+  self.assertNotIn(owner,(Path(launched['workspace'])/'.launch.json').read_text())
+  for other in ('local','visitor:'+'b'*32):
+   self.assertEqual(loader.list(other),[])
+   with self.assertRaises(ValueError):loader.restart_generated(key,other)
+   with self.assertRaises(ValueError):loader.remove(key,True,other)
+  row,=loader.list(owner)
+  self.assertEqual(row['status'],'expired')
+  self.assertFalse(row['running']);self.assertTrue(row['recoverable'])
+  restarted=loader.restart_generated(key,owner)
+  self.assertNotEqual(key,restarted['id'])
+  self.assertEqual(restarted['title'],'Saved launch')
+  self.assertTrue(any(r['running'] for r in loader.list(owner)))
  def test_bounded_import_default(self):
   d=self.loader.review('demo.zip',self.encoded({'app.yaml':'sources: [{id: p, type: python, entry: plugin:search}]','plugin.py':'def search(q,k):return []'}));cfg=self.loader.pending[d['token']][1];self.assertEqual(cfg['sources'][0]['execution'],'bounded');self.assertFalse(cfg['actions']['writes'])
 
@@ -98,6 +121,38 @@ class HostedNerdLoadTests(unittest.TestCase):
   slug=r['url'].strip('/');self.assertRegex(slug,r'^nerd-[A-Za-z0-9_-]+$');self.assertTrue(r['hosted'])
   self.assertEqual(self.registry[slug]['owner'],'visitor:'+'a'*32);self.assertIsInstance(self.registry[slug]['port'],int)
   row=self.loader.list(owner='visitor:'+'a'*32)[0];self.assertTrue(row['hosted']);self.assertEqual(row['slug'],slug)
+ def test_restart_after_child_exit_at_capacity(self):
+  from unittest.mock import patch
+  data,_=self.bundle_cfg()
+  ticket=self.loader.review('built.zip',base64.b64encode(data).decode())
+  owner='visitor:'+'a'*32
+  with patch.dict(os.environ,CHATIFY_NERD_GLOBAL_CAP='1'):
+   key=self.loader.load(ticket['token'],owner=owner,launch_draft=data)['id']
+   proc=self.loader.workspaces[key]['process']
+   proc.terminate();proc.wait(timeout=5)
+   fresh=self.loader.restart_generated(key,owner)
+   self.assertEqual(list(self.registry),[fresh['id']])
+ def test_restart_preserves_nested_registration(self):
+  from unittest.mock import patch
+  data,_=self.bundle_cfg()
+  ticket=self.loader.review('built.zip',base64.b64encode(data).decode())
+  owner='visitor:'+'a'*32
+  key=self.loader.load(ticket['token'],owner=owner,launch_draft=data)['id']
+  proc=self.loader.workspaces[key]['process']
+  proc.terminate();proc.wait(timeout=5)
+  import socket
+  with socket.socket() as nested, socket.socket() as stopped:
+   nested.bind(('127.0.0.1',0));nested.listen()
+   stopped.bind(('127.0.0.1',0))
+   self.registry['nested']={'port':nested.getsockname()[1],'parent':key,'owner':owner}
+   self.registry['stopped']={'port':stopped.getsockname()[1],'parent':key,'owner':owner}
+   connect=socket.create_connection
+   def probe(addr,*args,**kw):
+    if addr[1]==nested.getsockname()[1]:raise TimeoutError('slow workspace')
+    return connect(addr,*args,**kw)
+   with patch.object(socket,'create_connection',side_effect=probe):
+    fresh=self.loader.restart_generated(key,owner)
+   self.assertEqual(set(self.registry),{'nested',fresh['id']})
  def test_hosted_child_gets_no_host_key_env(self):
   os.environ['OPENAI_API_KEY']='sk-host-fixture-key'
   self.addCleanup(os.environ.pop,'OPENAI_API_KEY')

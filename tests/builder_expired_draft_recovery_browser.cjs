@@ -48,6 +48,21 @@ const assert = require('node:assert/strict');
     assert.equal(await fs.readFile(file, 'utf8'), yaml, 'download is the built app draft, not the parent app package');
     await p.close();
 
+    const gallery = await b.newPage();
+    await gallery.addInitScript(() => {
+      window.CC_APP_BASE = '/gallery';
+      sessionStorage.setItem('cc_build_ws', JSON.stringify({
+        workspace: '/nerd-gone', title: 'Legacy app', draft_id: 'legacy-draft'
+      }));
+    });
+    await gallery.route('**/api/settings/build/draft?id=legacy-draft', r => r.fulfill({ json: { id: 'legacy-draft', yaml } }));
+    await gallery.route('**/api/nerds', r => r.fulfill({ json: { workspaces: [] } }));
+    await gallery.goto((process.env.CHATIFY_TEST_URL || 'http://127.0.0.1:8145') + '/build.html');
+    await gallery.locator('#buildResume a').click();
+    await gallery.locator('#expiredDownload').waitFor();
+    assert.equal(await gallery.evaluate(() => JSON.parse(sessionStorage.getItem('cc_build_ws/gallery')).draft_id), 'legacy-draft');
+    await gallery.close();
+
     const noDraft = await b.newPage({ viewport: { width: 1024, height: 664 } });
     await noDraft.addInitScript(() => sessionStorage.setItem('cc_build_ws', JSON.stringify({
       workspace: '/older-nerd', title: 'Older app', url: location.origin + '/older-nerd', at: Date.now()

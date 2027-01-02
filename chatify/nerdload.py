@@ -1,5 +1,5 @@
 """Review portable Nerds without importing code, then launch in a separate local workspace."""
-import base64,hashlib,hmac,io,json,os,re,shutil,socket,subprocess,sys,threading,zipfile
+import base64,hashlib,hmac,io,json,os,re,shutil,socket,subprocess,sys,threading,time,zipfile
 from pathlib import Path,PurePosixPath
 import yaml
 from . import schema
@@ -43,18 +43,40 @@ def _register_remote(payload):
 MAX_UPLOAD=8*1024*1024
 MAX_EXPANDED=32*1024*1024
 _ALLOWED={'.yaml','.yml','.json','.md','.txt','.csv','.pdf','.py'}
+_LAUNCH_META='.launch.json'
+_LAUNCH_DRAFT='.launch.zip'
+
+def _owner_id(owner):
+ # Visitor identities include the cookie; only retain a comparison digest.
+ return hashlib.sha256(str(owner).encode()).hexdigest()
+
+def _owned(item,owner):
+ if item.get('owner_id'):return _owner_id(owner)==item['owner_id']
+ return (item.get('owner') or 'local')==owner
+
 class NerdLoader:
  def __init__(self,folder):
   # A host that persists a directory can point workspaces at it, so a container
   # replacement does not destroy a visitor's work. Default stays beside the app.
   self.root=Path(os.environ.get('CHATIFY_NERD_ROOT') or (Path(folder)/'nerds'));self.pending={};self.children=[];self.workspaces={};self.lock=threading.Lock()
+  self.parent=str(Path(folder).resolve());self.restarting=set()
   if self.root.is_dir():
    for folder in self.root.glob('nerd-*'):
     if folder.is_symlink() or not folder.is_dir():continue
     try:
      config=yaml.safe_load((folder/'app.yaml').read_text());title=str(config['app']['title'])[:120]
-     self.workspaces[folder.name]={'folder':folder,'process':None,'title':title,'url':''}
-    except (OSError,ValueError,TypeError,KeyError):pass
+     meta=folder/_LAUNCH_META
+     row={'folder':folder,'process':None,'title':title,'url':'','slug':folder.name,'expired':True}
+     if meta.is_symlink():continue
+     if meta.is_file():
+      record=json.loads(meta.read_text())
+      if record['parent']!=self.parent or not re.fullmatch('[a-f0-9]{64}',record['owner_id']):continue
+      row.update(owner_id=record['owner_id'],hosted=record['hosted'],created=record['created'],generated=True)
+     elif _hosted():
+      # Older hosted folders have no owner record. Never assume they belong to the caller.
+      continue
+     self.workspaces[folder.name]=row
+    except (OSError,ValueError,TypeError,KeyError,yaml.YAMLError):pass
  def review(self,name,encoded):
   try:data=base64.b64decode(encoded,validate=True)
   except Exception:raise ValueError('Invalid upload') from None
@@ -168,10 +190,11 @@ class NerdLoader:
   result_warnings=['Python uses a bounded process, NOT a sandbox. Host files/network remain accessible; code review required.','Separate local workspace. Current app is not overwritten.',str(len(imported_keys))+' API key entries will be placed in this workspace private key storage. Values are not shown. Accounts and chat history are not imported.','Imported local apps disable write actions. Review remote sources before asking a question.']
   if _hosted():result_warnings[1]=warnings_hosted
   return {'review_history':review_history,'hosted':_hosted(),'auto_review':bundle_review.review(cfg,files),'preview':preview,'readiness':readiness,'token':token,'title':cfg['app']['title'],'tagline':cfg['app']['tagline'],'provider':cfg['provider']['type'],'model':cfg['provider']['model'],'sources':[{'id':s['id'],'label':s.get('label',s['id']),'type':s['type']} for s in cfg['sources']],'required_env':envs,'imported_key_count':len(imported_keys),'code':[{'path':n,'text':files[n].decode('utf-8')} for n in code],'warnings':result_warnings}
- def load(self,token,allow_code=False,owner='local'):
+ def load(self,token,allow_code=False,owner='local',launch_draft=None):
   with self.lock:item=self.pending.get(token)
   if not item:raise ValueError('Review the bundle first')
   files,cfg,code,imported_keys=item
+  cfg={**cfg,'server':dict(cfg['server'])}
   hosted=_hosted()
   if code and not allow_code:raise ValueError('Review Python code and explicitly allow it before loading')
   depth=0
@@ -185,6 +208,10 @@ class NerdLoader:
   folder=Path(tempfile.mkdtemp(prefix='nerd-',dir=str(self.root)))
   for name,data in files.items():
    p=folder/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data)
+  created=time.time()
+  if launch_draft is not None:
+   (folder/_LAUNCH_DRAFT).write_bytes(launch_draft)
+   (folder/_LAUNCH_META).write_text(json.dumps({'parent':self.parent,'owner_id':_owner_id(owner),'hosted':hosted,'created':created}))
   for src in cfg['sources']:
    if src['type']=='local_files':(folder/src.get('path','docs')).mkdir(parents=True,exist_ok=True)
   port=pick_port(8090)
@@ -201,6 +228,7 @@ class NerdLoader:
   # the workspace Configuration. Desktop loads keep declared env keys only.
   declared_env=set() if hosted else {cfg['provider'].get('api_key_env','')}|{src.get('api_key_env','') for src in cfg['sources']}
   child_env={k:v for k,v in os.environ.items() if not re.search(r'(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)',k,re.I) or k in declared_env}
+  child_env['CHATIFY_GENERATED_WORKSPACE']='1' if launch_draft is not None else '0'
   if hosted:
    # Nested launches register through the dispatcher: hand the endpoint, this
    # workspace's registration credential (re-added after the key scrub), its
@@ -222,8 +250,8 @@ class NerdLoader:
     log.close();raise ValueError('This demo server is at its workspace limit (%d). Stop a running workspace before loading more.'%_global_cap())
    child=subprocess.Popen([sys.executable,'-m','chatify','run',str(folder/'app.yaml'),'--no-browser'],stdout=log,stderr=subprocess.STDOUT,cwd=str(Path(__file__).resolve().parents[1]),env=child_env)
    self.children.append(child)
-  log.close();self.workspaces[folder.name]={'folder':folder,'process':child,'title':cfg['app']['title'],'url':url,'owner':owner,'slug':slug,'hosted':hosted}
-  import time,urllib.request
+  log.close()
+  import urllib.request
   probe='http://127.0.0.1:'+str(port)
   for _ in range(READY_POLLS):
    if child.poll() is not None:raise ValueError('Nerd could not start. Check dependencies and connector setup in '+str(folder/'run.log'))
@@ -238,7 +266,9 @@ class NerdLoader:
         try:child.wait(timeout=3)
         except subprocess.TimeoutExpired:child.kill();child.wait()
         raise ValueError('The workspace started but could not register with the demo server. Try again.')
-     return {'url':url,'title':cfg['app']['title'],'workspace':str(folder),'hosted':hosted}
+     with self.lock:
+      self.workspaces[slug]={'folder':folder,'process':child,'title':cfg['app']['title'],'url':url,'owner':owner,'slug':slug,'hosted':hosted,'generated':launch_draft is not None,'created':created}
+     return {'url':url,'title':cfg['app']['title'],'workspace':str(folder),'id':slug,'hosted':hosted}
    except OSError:time.sleep(READY_INTERVAL)
   child.terminate();raise ValueError('Nerd did not become ready; current app is unchanged')
  def _unregister(self,slug):
@@ -249,19 +279,59 @@ class NerdLoader:
    except Exception:pass
  def list(self,owner=None):
   with self.lock:
-   return [{'id':key,'title':v['title'],'url':v['url'],'slug':v.get('slug'),'hosted':bool(v.get('hosted')),'running':v['process'] is not None and v['process'].poll() is None} for key,v in self.workspaces.items() if owner is None or (v.get('owner') or 'local')==owner]
+   rows=[]
+   for key,v in self.workspaces.items():
+    if owner is not None and not _owned(v,owner):continue
+    running=v['process'] is not None and v['process'].poll() is None
+    if running and v.get('hosted') and GALLERY_CHILDREN is not None:
+     running=key in GALLERY_CHILDREN
+    rows.append({'id':key,'title':v['title'],'url':v['url'] if running else '',
+      'slug':v.get('slug'),'hosted':bool(v.get('hosted')),'running':running,
+      'status':'running' if running else ('expired' if v.get('expired') or v.get('generated') else 'stopped'),
+      'recoverable':bool(v.get('generated'))})
+   return rows
+ def generated(self,key,owner):
+  with self.lock:item=self.workspaces.get(key)
+  if not item or not _owned(item,owner) or not item.get('generated'):
+   raise ValueError('Saved workspace not found')
+  folder=item['folder']
+  if folder.is_symlink() or folder.parent.resolve()!=self.root.resolve() or not folder.is_dir():
+   raise ValueError('Saved workspace files are no longer available')
+  return folder
+ def restart_generated(self,key,owner):
+  folder=self.generated(key,owner)
+  with self.lock:
+   if key in self.restarting:raise ValueError('A restart is already in progress')
+   self.restarting.add(key)
+  try:
+   row=next((r for r in self.list(owner) if r['id']==key),None)
+   if row and row['running']:raise ValueError('This workspace is already running')
+   with self.lock:proc=self.workspaces.get(key,{}).get('process')
+   # An exited process needs only its route released. Nested routes and their files stay intact.
+   if proc is not None and proc.poll() is not None:
+    self._live_descendants(key)
+    self._unregister(key)
+   draft=folder/_LAUNCH_DRAFT
+   if draft.is_symlink() or not draft.is_file():raise ValueError('The saved draft is no longer available')
+   data=draft.read_bytes()
+   reviewed=self.review('saved-draft.zip',base64.b64encode(data).decode('ascii'))
+   return self.load(reviewed['token'],owner=owner,launch_draft=data)
+  finally:
+   with self.lock:self.restarting.remove(key)
+ def _live_descendants(self,slug):
+  alive=[]
+  if GALLERY_CHILDREN is not None and slug:
+   for s,v in list(GALLERY_CHILDREN.items()):
+    if isinstance(v,dict) and v.get('parent')==slug:
+     try:socket.create_connection(('127.0.0.1',v['port']),timeout=.5).close();alive.append(s)
+     except ConnectionRefusedError:GALLERY_CHILDREN.pop(s,None)
+     except OSError:alive.append(s)
+  return alive
  def stop(self,key,owner=None):
   with self.lock:item=self.workspaces.get(key)
-  if not item or (owner is not None and (item.get('owner') or 'local')!=owner):raise ValueError('Unknown imported workspace')
-  if GALLERY_CHILDREN is not None and item.get('slug'):
-   # Never orphan a nested workspace: a parent cannot stop while a registered
-   # descendant is alive. Dead registrations are forgotten on sight.
-   alive=[]
-   for s,v in list(GALLERY_CHILDREN.items()):
-    if isinstance(v,dict) and v.get('parent')==item['slug']:
-     try:socket.create_connection(('127.0.0.1',v['port']),timeout=.5).close();alive.append(s)
-     except OSError:GALLERY_CHILDREN.pop(s,None)
-   if alive:raise ValueError('This workspace has a running workspace of its own (%s). Stop it from inside the workspace first.'%', '.join(sorted(alive)))
+  if not item or (owner is not None and not _owned(item,owner)):raise ValueError('Unknown imported workspace')
+  alive=self._live_descendants(item.get('slug'))
+  if alive:raise ValueError('This workspace has a running workspace of its own (%s). Stop it from inside the workspace first.'%', '.join(sorted(alive)))
   proc=item['process']
   if proc and proc.poll() is None:
    proc.terminate()
@@ -272,7 +342,7 @@ class NerdLoader:
  def remove(self,key,confirmed,owner=None):
   if confirmed is not True:raise ValueError('Confirm removal of this imported workspace')
   with self.lock:item=self.workspaces.get(key)
-  if not item or (owner is not None and (item.get('owner') or 'local')!=owner):raise ValueError('Unknown imported workspace')
+  if not item or (owner is not None and not _owned(item,owner)):raise ValueError('Unknown imported workspace')
   self.stop(key,owner=owner);folder=item['folder']
   if folder.is_symlink() or folder.parent.resolve()!=self.root.resolve():raise ValueError('Workspace path changed; removal stopped')
   # A just-stopped child can still be releasing its files on a loaded host; give
