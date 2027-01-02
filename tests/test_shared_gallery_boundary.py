@@ -55,6 +55,14 @@ class SharedBoundary(unittest.TestCase):
   # the API boundary instead.
   self.assertEqual(self.call('/shared-settings.html')[0],403)
   self.assertEqual(self.call('/foo/../shared-settings.html')[0],403)
+ def test_guided_draft_uses_editor_shell_without_shared_settings(self):
+  status,body,_=self.call('/settings.html?from=guided&parent=1&draft='+'a'*32)
+  self.assertEqual(status,200)
+  self.assertIn(b'guided-draft-only',body)
+  self.assertIn(b'/appbuilder.js',body)
+  self.assertNotIn(b'/settings.js',body)
+  self.assertIn(b'This shared app is read-only',self.call('/settings.html?from=guided&draft=invalid')[1])
+
  def test_build_page_is_the_real_builder_and_settings_alias_stays_readonly(self):
   status,body,_=self.call('/build.html');self.assertEqual(status,200)
   self.assertIn(b'Build with AI',body);self.assertIn(b'id="buildBrief"',body);self.assertNotIn(b'This shared app is read-only',body)

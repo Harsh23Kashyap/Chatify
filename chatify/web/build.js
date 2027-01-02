@@ -89,6 +89,13 @@ if (stepsToggle) stepsToggle.addEventListener("click", () => {
 /* ---------- Step 1: describe ---------- */
 const brief = $("#buildBrief"), toSources = $("#buildToSources");
 const setupKey = "cc_build_setup_v2:" + BASE;
+const recentDraftKey = "cc_build_recent_draft:" + BASE;
+brief.addEventListener("keydown", event => {
+  if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.isComposing && !toSources.disabled) {
+    event.preventDefault();
+    toSources.click();
+  }
+});
 function rememberSetup() {
   try {
     sessionStorage.setItem(setupKey, JSON.stringify({ brief: brief.value, matchedBrief: state.brief, sources: state.selected }));
@@ -157,7 +164,7 @@ function paintSources() {
     const body = el("div", "build-card-body");
     const head = el("div", "build-card-head");
     head.append(el("b", null, c.name));
-    head.append(el("span", "build-card-tag", id === "local_files" ? "Add files in preview" : c.key ? "Key required" : id === "http_json" ? "Endpoint required" : "Check in preview"));
+    head.append(el("span", "build-card-tag", sourceRequirement(c)));
     body.append(head);
     body.append(el("p", null, c.what));
     body.append(el("p", "why", c.why));
@@ -165,7 +172,7 @@ function paintSources() {
     card.dataset.source = id;
     const remove = el("button", "build-card-remove", "Remove"); remove.type = "button";
     remove.setAttribute("aria-label", "Remove " + c.name);
-    remove.onclick = () => { state.selected = state.selected.filter(x => x !== id); paintSources(); cat.querySelector(`[data-source="${id}"]`)?.focus(); };
+    remove.onclick = () => { state.selected = state.selected.filter(x => x !== id); paintSources(); ($("#sourceCatalog").querySelector(`[data-source="${id}"]`) || sourceFilter).focus(); };
     card.append(icon, body, remove);
     wrap.append(card);
   });
@@ -177,21 +184,56 @@ function paintSources() {
     note.textContent = "You named " + named.map(n => n.name).join(" and ") + ". Chatify has no connector for that, so the suggestions above do not cover it and the build will not pretend they do. Add it below with + Custom JSON API if it publishes a JSON API, or with + Live web search to read its public pages (that needs a search-provider key after the build), or narrow the description so it does not promise a source you cannot supply.";
     wrap.append(note);
   }
-  const cat = $("#sourceCatalog"); cat.replaceChildren();
-  for (const c of [connById("local_files"), ...CONNECTORS.filter(c => c.id !== "local_files")]) {
-    const b = el("button", "build-cat", "+ " + c.name); b.type = "button";
-    b.dataset.source = c.id;
-    b.disabled = state.selected.includes(c.id);
-    b.title = c.what;
-    b.onclick = () => { state.selected.push(c.id); paintSources(); wrap.querySelector(`[data-source="${c.id}"] button`)?.focus(); };
-    cat.append(b);
-  }
+  paintSourceCatalog();
   updateStart();
   paintSourceKeySetup();
   rememberSetup();
 }
+const sourceFilter = $("#sourceFilter");
+sourceFilter.addEventListener("input", paintSourceCatalog);
+
+function sourceRequirement(source) {
+  if (source.id === "local_files") return "Upload files in your preview";
+  if (source.key) return "Source API key required";
+  if (source.id === "http_json") return "API endpoint required";
+  return "Check access in your preview";
+}
+
+function paintSourceCatalog() {
+  const catalog = $("#sourceCatalog");
+  const selected = $("#sourceCards");
+  const terms = sourceFilter.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const options = [...CONNECTORS].sort((a, b) => Number(b.id === "local_files") - Number(a.id === "local_files"));
+  const matches = options.filter(source => {
+    const text = [source.name, source.what, source.why, sourceRequirement(source)].join(" ").toLowerCase();
+    return terms.every(term => text.includes(term));
+  });
+  catalog.replaceChildren();
+  $("#sourceChoicesStatus").textContent = matches.length
+    ? `${state.selected.length} selected · ${matches.length} matching sources`
+    : `${state.selected.length} selected · No matches. Try another search.`;
+  for (const source of matches) {
+    const included = state.selected.includes(source.id);
+    const card = el("div", "build-catalog-option");
+    card.dataset.selected = String(included);
+    const button = el("button", "build-cat", included ? source.name + " · Added" : "+ " + source.name);
+    button.type = "button";
+    button.dataset.source = source.id;
+    button.disabled = included;
+    button.onclick = () => {
+      state.selected.push(source.id);
+      paintSources();
+      selected.querySelector(`[data-source="${source.id}"] button`)?.focus();
+    };
+    const description = el("div", "build-source-description");
+    description.append(el("p", null, source.what), el("small", null, sourceRequirement(source)));
+    card.append(button, description);
+    catalog.append(card);
+  }
+}
+
 function paintWhy() {
-  $("#sourcesWhy").textContent = "Chatify matched words in your description against a small fixed registry of supported source types - no AI was used for these suggestions, and no source has been contacted yet. The build drafts the full configuration for the sources you confirm; you review everything before saving.";
+  $("#sourcesWhy").textContent = "Suggestions match words in your description. You can add or remove any source here, then test access in your preview.";
 }
 function paintSourceKeySetup() {
   const host = $("#buildSourceKeySetup");
@@ -334,7 +376,7 @@ function paintJob(d) {
     state.currentYaml = d.yaml || ""; state.currentSections = SECTIONS_ALL.slice(); state.draftId = d.id;
     const actions = $("#buildDoneActions"); actions.hidden = false;
     $("#buildToReview").onclick = () => openReview();
-    $("#buildFullBuilder").onclick = () => { location.href = BASE + "/settings.html#build-draft=" + d.id; };
+    $("#buildFullBuilder").onclick = () => { location.href = BASE + "/settings.html?parent=1#build-draft=" + d.id; };
   } else if (d.state === "partial") {
     phase.textContent = "Some areas need a retry";
     $("#buildRetryWrap").hidden = false;
@@ -572,10 +614,18 @@ async function openReview() {
     plan = await api("review", { yaml: state.currentYaml, sections: state.currentSections });
   } catch (e) {
     body.replaceChildren();
-    err.hidden = false; err.textContent = "The draft could not be reviewed: " + e.message + " You can fix it in the full builder.";
+    err.hidden = false; err.textContent = "Could not review this draft. " + e.message;
+    const retry = el("button", "build-ghost", "Try review again");
+    retry.type = "button";
+    retry.onclick = openReview;
+    body.append(retry);
+    retry.focus();
     return;
   }
   $("#reviewSave").textContent = "Save and open preview";
+  if (/^[0-9a-f]{32}$/.test(state.draftId)) {
+    try { sessionStorage.setItem(recentDraftKey, state.draftId); } catch (_) {}
+  }
   state.reviewTicket = plan.ticket;
   state.launchTicket = null;
   const cfg = plan.config || {};
@@ -671,7 +721,7 @@ $("#reviewBack").addEventListener("click", () => {
   if (state.brief) paintSources();
 });
 $("#buildReturnReview").addEventListener("click", () => { openReview(); });
-$("#reviewAdjust").addEventListener("click", () => { if (state.draftId) location.href = BASE + "/settings.html?from=guided&draft=" + encodeURIComponent(state.draftId); else location.href = BASE + "/settings.html?parent=1"; });
+$("#reviewAdjust").addEventListener("click", () => { if (state.draftId) location.href = BASE + "/settings.html?from=guided&parent=1&draft=" + encodeURIComponent(state.draftId); else location.href = BASE + "/settings.html?parent=1"; });
 $("#reviewSave").addEventListener("click", async () => {
   const btn = $("#reviewSave"); btn.disabled = true;
   const busy = $("#reviewBusy"), phase = $("#reviewPhase"), err = $("#reviewError");
@@ -719,7 +769,7 @@ const workspaceKey = "cc_build_ws" + BASE;
 function rememberWorkspace(ws) {
   state.workspace = ws;
   try {
-    sessionStorage.setItem(workspaceKey, JSON.stringify({ id: ws.id, workspace: ws.workspace, title: ws.title, url: ws.url, draft_id: ws.draft_id || "", default_for_owner: !!ws.default_for_owner, at: Date.now() }));
+    sessionStorage.setItem(workspaceKey, JSON.stringify({ id: ws.id, workspace: ws.workspace, title: ws.title, url: ws.url, hosted: ws.hosted, draft_id: ws.draft_id || "", default_for_owner: !!ws.default_for_owner, at: Date.now() }));
   } catch (e) {}
 }
 function workspaceId(ws) {
@@ -782,7 +832,7 @@ async function probeYourApp(ws) {
       const probeUrl = new URL(probePath, location.origin);
       // Desktop children run on a different port without CORS. Their owner registry
       // records them only after the server-side readiness probe succeeds.
-      ok = probeUrl.origin !== location.origin ||
+      ok = (!row.hosted && !ws.hosted && probeUrl.origin !== location.origin) ||
         (await fetch(probeUrl.href, { credentials: "include", cache: "no-store" })).ok;
     }
   } catch (e) { ok = false; }
@@ -1084,6 +1134,18 @@ if (!m && /^[0-9a-f]{32}$/.test(resumeDraft || "")) {
     state.currentSections = draft.sections || SECTIONS_ALL.slice();
     return openReview();
   }).catch(e => { note.hidden = false; note.textContent = "Could not reopen your draft. " + e.message; });
+}
+if (!m && !resumeDraft) {
+  try {
+    const recent = sessionStorage.getItem(recentDraftKey);
+    if (/^[0-9a-f]{32}$/.test(recent || "")) {
+      const notice = $("#buildResume");
+      const link = el("a", "build-ghost", "Resume your last draft");
+      link.href = BASE + "/build.html?draft=" + encodeURIComponent(recent);
+      notice.hidden = false;
+      notice.append(link);
+    }
+  } catch (_) {}
 }
 if (m) { state.jobId = m[1]; goStep(2); poll(); }
 $("#buildLostRestart").addEventListener("click", () => {
