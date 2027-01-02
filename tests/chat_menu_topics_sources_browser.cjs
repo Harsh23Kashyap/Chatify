@@ -148,24 +148,29 @@ const longAnswer = {
   await p.locator('#thread').click({ position: { x: 40, y: 40 } });
   await p.waitForFunction(() => !document.querySelector('details.more[open]'));
 
-  // Sources panel must not stay stale across a Topics switch (either direction).
-  await p.locator('.cite', { hasText: '[3]' }).last().click();
-  await p.getByText('3 used for this answer', { exact: true }).waitFor();
-  await topicRows.nth(1).click();
-  await p.getByText('Unscoped answer', { exact: false }).first().waitFor();
-  // closeSources() plays a 160ms exit animation and clears the class when it finishes,
-  // so wait for the panel to close instead of sampling a single instant.
-  await p.waitForFunction(() => !document.querySelector('#app').classList.contains('src'), null, { timeout: 4000 }).catch(() => {});
-  assert.equal(await p.evaluate(() => document.querySelector('#app').classList.contains('src')), false,
-    'Sources panel should close on topic switch');
-  await p.locator('.cite', { hasText: '[3]' }).last().click();
-  await p.getByText('5 used for this answer', { exact: true }).waitFor();
-  await topicRows.first().click();
-  await p.getByText('Scoped answer', { exact: false }).first().waitFor();
-  await p.waitForFunction(() => !document.querySelector('#app').classList.contains('src'), null, { timeout: 4000 }).catch(() => {});
-  assert.equal(await p.evaluate(() => document.querySelector('#app').classList.contains('src')), false,
-    'Sources panel should close on topic switch back');
-  await p.keyboard.press('Escape').catch(() => {});
+  // Open the same citation number on both topics: the count and passage must
+  // follow the topic even though the title and marker are identical.
+  async function checkSources(turn) {
+    await p.locator('.cite', { hasText: '[3]' }).last().click();
+    const pane = p.locator('#sources');
+    await pane.locator('.src.hl').waitFor();
+    const count = await pane.locator('.src').count();
+    const passage = await pane.locator('.src.hl b').textContent();
+    assert.equal(count, turn.evidence.length);
+    assert.equal(await pane.locator('.sub').innerText(), count + ' used for this answer');
+    assert.equal(passage, '3. ' + turn.evidence[2].title);
+    console.log(turn.topic + ': ' + count + ' sources; highlighted ' + passage);
+  }
+  await checkSources(scoped);
+  for (let round = 0; round < 3; round++) {
+    for (const [index, turn] of [[1, unscoped], [0, scoped]]) {
+      await topicRows.nth(index).click();
+      await p.locator('.row[data-turn="' + turn.id + '"]').waitFor();
+      await p.locator('#app.src').waitFor({state:'detached', timeout:4000});
+      await checkSources(turn);
+    }
+  }
+  await p.locator('#sources [aria-label="Close sources"]').click();
 
   // Details menu on a no-evidence answer sits above the recovery links.
   await topicRows.nth(2).click();

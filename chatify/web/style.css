@@ -1167,7 +1167,7 @@ html.no-sr #toolsDictate{display:none}
    colour, and an underline only on hover. The bracket text stays, because it is what gets
    copied, exported and read out. The 24px touch target is an invisible overlay, so the
    visual size stays the size of the text. */
-.cite{position:relative;background:none;border:0;padding:0;margin:0 1px;color:var(--brand);font:inherit;font-size:.92em;font-weight:600;line-height:inherit;cursor:pointer;text-decoration:none}
+.cite{position:relative;background:none;border:0;padding:0;margin:0 1px;color:var(--brand);font:inherit;font-size:.8em;font-weight:600;line-height:1;vertical-align:super;cursor:pointer;text-decoration:none}
 .cite::after{content:"";position:absolute;left:50%;top:50%;width:24px;height:24px;transform:translate(-50%,-50%)}
 .cite:hover,.cite:focus-visible{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px}
 .cite-pair>.cite{padding-right:0}
@@ -1195,7 +1195,13 @@ html.no-sr #toolsDictate{display:none}
 .srcs button.s:hover .st .go{transform:translateX(2px)}
 .srcs button.s .sm{order:2}
 .srcs button.s .source-excerpt{order:3}
-.srcs button.s .st{order:1}
+.srcs button.s .st{order:1;display:flex;align-items:center;max-width:100%}
+.srcs button.s .st .go{flex:none;margin-left:4px;vertical-align:middle}
+.srcs .source-title,.srcs .sm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.linked-evidence{position:relative}
+.srcs .linked-evidence button.s{padding-right:40px}
+.linked-evidence>a{position:absolute;right:4px;top:4px;display:grid;place-items:center;width:32px;height:32px;color:var(--brand);text-decoration:none}
+.linked-evidence>a:is(:focus-visible,:hover){background:var(--soft);border-radius:6px}
 
 /* B4: one menu, three groups and a danger tail. A rule between groups, nothing between
    the items of a group, and Delete last in the danger colour. */

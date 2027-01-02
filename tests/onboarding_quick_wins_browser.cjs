@@ -25,7 +25,7 @@ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),
 // About: plain import label after expanding the feature index.
 await p.setViewportSize({width:1024,height:664});
 await p.goto(process.env.CHATIFY_TEST_URL+'/about.html');
-await p.locator('#featureMore').click();
+await p.locator('#feature-goal-build-share').click();
 await p.getByRole('tab',{name:'Import an app (ZIP/YAML)'}).waitFor();
 assert.equal(await p.getByText('Drop in a Nerd').count(),0);
 await b.close();console.log('PASS onboardingQuickWins splashLabel tourDepthHighlight runLocallyCopy430 aboutImportLabel')})().catch(e=>{console.error(e);process.exit(1)});

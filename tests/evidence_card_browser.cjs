@@ -74,6 +74,15 @@ const EVIDENCE=[
    }
    assert.match(m.cards[0].meta,/2026/,'a dated source shows its year: '+m.cards[0].meta);
    assert.match(m.cards[1].meta,/No date/,'a source with no date says so: '+m.cards[1].meta);
+   const links=p.locator('.srcs .linked-evidence > a');
+   assert.equal(await links.count(), EVIDENCE.length);
+   await p.context().route('https://example.org/**',r=>r.fulfill({body:'fixture'}));
+   for (const [i,source] of EVIDENCE.entries()) {
+    const [opened]=await Promise.all([p.waitForEvent('popup'),links.nth(i).click()]);
+    await opened.waitForLoadState();
+    assert.equal(opened.url(), source.url);
+    await opened.close();
+   }
    await p.screenshot({path:OUT+'/b3-evidence-'+width+'.png',fullPage:true});
    m.colors.settled=settled;
    console.log('COLORS '+width+' '+JSON.stringify(m.colors));
