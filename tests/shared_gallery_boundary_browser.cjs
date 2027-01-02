@@ -11,7 +11,7 @@ async function checkStaticLayouts(page, root) {
       descSize:getComputedStyle(desc).fontSize,descOpacity:getComputedStyle(desc).opacity,
       label:link.getAttribute('aria-label'),text:action.textContent.trim(),
       arrowCount:link.querySelectorAll('.g-arrow').length,
-      arrowInAction:!!action.querySelector('.g-arrow')};
+      arrowInAction:action.querySelector('.g-arrow').getBoundingClientRect().width>0};
   }));
   assert.equal(bounds[0].y,bounds[1].y);
   assert(bounds[0].x<bounds[1].x,'the cards form two columns');
@@ -23,6 +23,13 @@ async function checkStaticLayouts(page, root) {
     assert.equal(card.arrowCount,1);
     assert(card.arrowInAction);
   }
+
+  const search=page.locator('#gallerySearch');
+  await search.fill('Plain Beta');
+  assert.equal(await page.locator('.g-card:visible').count(),1);
+  assert.equal(await page.locator('.g-starter:visible').count(),1);
+  await search.clear();
+  assert.equal(await page.locator('.g-card:visible').count(),2);
 
   await page.goto(root+'/alpha/settings.html');
   const gate=page.getByRole('navigation',{name:'Available actions'}).getByRole('link');

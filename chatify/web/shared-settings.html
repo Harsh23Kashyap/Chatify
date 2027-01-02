@@ -13,7 +13,7 @@ body{margin:0;background:var(--ui-ground);color:var(--ui-ink);font:16px/1.6 "DM 
 .site,.brand,nav,nav a{display:flex;align-items:center;gap:12px}
 .site{justify-content:space-between}
 .brand{font-weight:700;color:var(--ui-ink);text-decoration:none}
-article{background:var(--ui-surface);border:1px solid var(--ui-line);border-radius:16px;padding:36px}
+article{background:var(--ui-surface);border:1px solid var(--ui-line);border-radius:8px;padding:clamp(20px,5vw,32px)}
 h1{font-size:30px;line-height:1.2;margin:0 0 20px}
 p{margin:14px 0;color:var(--ui-muted);max-width:70ch}
 nav{flex-wrap:wrap;margin-top:28px}
@@ -36,7 +36,7 @@ a:focus-visible{outline:3px solid var(--ui-action);outline-offset:4px}
 <main>
 <article>
 <h1>This shared app is read-only</h1>
-<p>Use the public chat to explore this example. Create your own app to choose sources, edit prompts, and change the design in a separate workspace.</p>
+<p>Try the public chat, or create your own app to choose sources, edit prompts and change the design.</p>
 <nav aria-label="Available actions">
   <a class="primary" href="/build.html">Create a new configuration</a>
   <a class="secondary" href="/">Open public chat</a>

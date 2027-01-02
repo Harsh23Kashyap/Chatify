@@ -1,6 +1,6 @@
 /* Shared Chatify shell. App-selected themes and preview frames are independent. */
-:root{--ui-ground:#f8f3ed;--ui-surface:#fffdf9;--ui-ink:#342e2b;--ui-muted:#695f59;--ui-line:#d8cbc2;--ui-soft:#f0e8e1;--ui-action:#b34329;--ui-action-hover:#92351f;--ui-on-action:#fff;--ui-link:#9b3821;--ui-highlight:#e6b44c;--ui-success:#246247;--ui-warning:#815000;--ui-danger:#a51d48;--ui-danger-soft:#faedf1;--ui-success-soft:#edf4ee;--ui-warning-soft:#f8f0df;--ui-control:#9b8980;--ui-code:#352b27;--ui-code-ink:#fff5ee;--ui-shadow:0 16px 48px #38281e18;--desk-paper:var(--ui-ground);--desk-surface:var(--ui-surface);--desk-ink:var(--ui-ink);--desk-muted:var(--ui-muted);--desk-action:var(--ui-action);--desk-line:var(--ui-line);--desk-soft:var(--ui-soft);--desk-amber:var(--ui-warning);--desk-success:var(--ui-success);--desk-danger:var(--ui-danger);--desk-on-action:var(--ui-on-action)}
-:root[data-theme=dark]{--ui-ground:#242321;--ui-surface:#2e2c29;--ui-ink:#f3eee7;--ui-muted:#c1b8ad;--ui-line:#524d46;--ui-soft:#393630;--ui-action:#ed9274;--ui-action-hover:#f4aa91;--ui-on-action:#302019;--ui-link:#f1a58b;--ui-highlight:#dfba76;--ui-success:#a2cfb4;--ui-warning:#e5c58c;--ui-danger:#f3a6b6;--ui-danger-soft:#493039;--ui-success-soft:#303e34;--ui-warning-soft:#433b2c;--ui-control:#9a8f81;--ui-code:#201f1d;--ui-code-ink:#f3eee7;--ui-shadow:0 16px 48px #15141155}
+:root{--ui-ground:#f6f3ee;--ui-surface:#fffdfa;--ui-ink:#2f2925;--ui-muted:#625950;--ui-line:#d9d0c6;--ui-soft:#eee8e0;--ui-action:#b34329;--ui-action-hover:#92351f;--ui-on-action:#fff;--ui-link:#9b3821;--ui-highlight:#e6b44c;--ui-success:#246247;--ui-warning:#815000;--ui-danger:#a51d48;--ui-danger-soft:#faedf1;--ui-success-soft:#edf4ee;--ui-warning-soft:#f8f0df;--ui-control:#9b8980;--ui-code:#352b27;--ui-code-ink:#fff5ee;--ui-shadow:0 16px 48px #38281e18;--desk-paper:var(--ui-ground);--desk-surface:var(--ui-surface);--desk-ink:var(--ui-ink);--desk-muted:var(--ui-muted);--desk-action:var(--ui-action);--desk-line:var(--ui-line);--desk-soft:var(--ui-soft);--desk-amber:var(--ui-warning);--desk-success:var(--ui-success);--desk-danger:var(--ui-danger);--desk-on-action:var(--ui-on-action)}
+:root[data-theme=dark]{--ui-ground:#22211f;--ui-surface:#2b2926;--ui-ink:#f4eee6;--ui-muted:#c6baae;--ui-line:#544c44;--ui-soft:#37312c;--ui-action:#ed9274;--ui-action-hover:#f4aa91;--ui-on-action:#302019;--ui-link:#f1a58b;--ui-highlight:#dfba76;--ui-success:#a2cfb4;--ui-warning:#e5c58c;--ui-danger:#f3a6b6;--ui-danger-soft:#493039;--ui-success-soft:#303e34;--ui-warning-soft:#433b2c;--ui-control:#9a8f81;--ui-code:#201f1d;--ui-code-ink:#f3eee7;--ui-shadow:0 16px 48px #15141155}
 html[data-chatify-shell=true]{--brand:var(--ui-action)!important;--lime:var(--ui-action)!important;--on-lime:var(--ui-on-action)!important;--accent:var(--ui-action)!important;--on-brand:var(--ui-on-action)!important;--cream:var(--ui-ground)!important;--paper:var(--ui-surface)!important;--ink:var(--ui-ink)!important;--mut:var(--ui-muted)!important;--line:var(--ui-line)!important;--soft:var(--ui-soft)!important;--side-bg:var(--ui-surface)!important;--bot:var(--ui-surface)!important;--you:var(--ui-soft)!important;--danger:var(--ui-danger)!important;--tool:var(--ui-line)!important;--bg-layer:var(--ui-ground)!important}
 html body:is(.settings-tabs,.chatify-settings-shell,:is(.chatify-info,:has(.about-nav)),.gallery-page),html[data-chatify-shell=true] body{background:var(--ui-ground)!important;color:var(--ui-ink);font-family:'DM Sans',system-ui,sans-serif}
 html body:is(.settings-tabs,.chatify-settings-shell,:is(.chatify-info,:has(.about-nav))) :is(button,input,select,textarea){font-family:'DM Sans',system-ui,sans-serif!important}
@@ -957,4 +957,141 @@ body.settings-tabs[data-settings-section="model"]:has(#seg [data-p="mock"][aria-
     min-height: 44px;
     font-size: 1rem;
   }
+}
+
+#sec-model #answerDirty[data-changed="false"] { color: var(--ui-muted); font-weight: 500; }
+#sec-model #answerDirty[data-changed="true"] { color: var(--ui-action); }
+
+
+/* Gallery directory and workspace controls use the same quiet surfaces. */
+.gallery-page .gallery-directory {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  align-items: end;
+  margin-block: 30px 12px;
+}
+.gallery-page .gallery-filter:not([hidden]) {
+  display: grid;
+  gap: 4px;
+  width: min(100%, 18rem);
+}
+.gallery-page .gallery-filter label { font-size: .83rem; font-weight: 650; }
+.gallery-page .gallery-filter input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--ui-control);
+  border-radius: 8px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font: inherit;
+}
+.gallery-page .gallery-filter input::placeholder { color: var(--ui-muted); }
+.gallery-page #galleryResults { margin: 0 0 12px; color: var(--ui-muted); }
+.gallery-page .g-card-wrap[hidden] { display: none; }
+.gallery-page .g-card {
+  border-radius: 8px;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.gallery-page .g-card:hover { background: var(--ui-soft); box-shadow: none; }
+.gallery-page .g-tag { color: var(--ui-muted); }
+.gallery-page .g-feature {
+  border-inline-start: 4px solid var(--ui-action) !important;
+  border-radius: 8px;
+}
+html body.settings-tabs:has(#cfgtop) #cfgtop.cfg-path-choice button[aria-current=page] {
+  border-bottom-color: var(--ui-action) !important;
+  font-weight: 750 !important;
+}
+html body.settings-tabs:has(#cfgtop) .cfg-studio :is(.builder-hero,.cfg-chat-preview) {
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+html body.settings-tabs:has(#cfgtop) .cfg-studio .builder-hero-twinkles,
+html body.settings-tabs:has(#cfgtop) .cfg-studio .builder-hero-ring,
+html body.settings-tabs:has(#cfgtop) .cfg-studio .builder-hero-spark { display: none !important; }
+html body.settings-tabs:has(#cfgtop) .cfg-studio .builder-hero-copy {
+  padding-block-end: 12px;
+  border-bottom: 1px solid var(--ui-line);
+}
+html body.settings-tabs:has(#cfgtop) #sec-model #answerDirty[data-changed=true] {
+  box-shadow: inset 2px 0 var(--ui-action);
+  background: var(--ui-soft);
+}
+@media (prefers-reduced-motion: reduce) {
+  .gallery-page .g-card { transition: none; }
+}
+.gallery-page .gallery-directory {
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--ui-line);
+}
+.gallery-page .gallery-directory::after { display: none; }
+.gallery-page .g-card .g-open { color: var(--ui-link); }
+@media (min-width: 761px) {
+  .gallery-page .g-card-wrap:not(:has(.g-starter)) { padding-bottom: 48px; }
+}
+
+/* Numbered citations are the visual link between chat and the source reader. */
+html[data-chatify-shell=true] :is(.cite,.doc-scene text) {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+html[data-chatify-shell=true] .cite {
+  color: var(--ui-link);
+  background: var(--ui-soft);
+  border-radius: 4px;
+}
+html[data-chatify-shell=true] .doc-scene rect {
+  fill: var(--ui-surface);
+  stroke: var(--ui-control);
+}
+html[data-chatify-shell=true] .doc-scene text { fill: var(--ui-link); }
+html[data-chatify-shell=true] .doc-scene path { stroke: var(--ui-control); }
+html[data-chatify-shell=true] .hero.playground .rise,
+html[data-chatify-shell=true] .doc-scene g,
+.gallery-page :is(.top,.hero,.sec,.g-card,.g-ico,.g-feature,.g-info,.foot) {
+  animation: none !important;
+}
+html[data-chatify-shell=true] .hero.playground .playground-question:hover {
+  background: var(--ui-soft) !important;
+  box-shadow: none !important;
+  transform: none;
+}
+html[data-chatify-shell=true] .hero.playground .playground-question:hover b { transform: none; }
+html[data-chatify-shell=true] .temp-concept {
+  text-align: start;
+  max-width: 480px;
+  width: 100%;
+  margin: 24px auto;
+  padding: 24px;
+  border-block-start: 1px solid var(--ui-line);
+}
+html[data-chatify-shell=true] .temp-concept p { margin-block: 8px 16px; }
+html[data-chatify-shell=true] .temp-concept button {
+  border-radius: 8px;
+  min-height: 44px;
+}
+html body.chatify-info :is(.build-eyebrow,.rl-hero .eyebrow),
+.gallery-page :is(.eyebrow,.g-f-eyebrow) {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 650;
+}
+html body.chatify-info .build-screen h1 { text-wrap: balance; }
+html body.settings-tabs:has(#cfgtop) .cfg-chat-preview .cfg-preview-head {
+  gap: 4px 12px;
+  padding: 12px 16px;
+  background: var(--ui-surface);
+}
+@media (max-width: 600px) {
+  html[data-chatify-shell=true] .temp-concept { padding: 16px; margin-block: 16px; }
+}
+.gallery-page .eyebrow::before { display: none; }
+.gallery-page .g-f-eyebrow::before { display: none; }
+html body.settings-tabs:has(#cfgtop) .cfg-chat-preview .cfg-preview-head small {
+  font-size: 12px;
+  color: var(--ui-muted);
 }
