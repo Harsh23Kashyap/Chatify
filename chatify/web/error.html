@@ -8,21 +8,13 @@
 .brand{position:fixed;top:26px;left:28px;display:flex;align-items:center;gap:10px;font:700 15px "DM Sans",sans-serif;color:var(--ink);text-decoration:none}
 .brand img{width:28px;height:28px}
 main{max-width:460px;text-align:center}
-@keyframes up{from{opacity:0;transform:translateY(10px)}}
-@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-@media(prefers-reduced-motion:no-preference){
-main>*{animation:up .32s cubic-bezier(.22,1,.36,1) both}
-main>*:nth-child(2){animation-delay:.05s}main>*:nth-child(3){animation-delay:.1s}main>*:nth-child(4){animation-delay:.16s}
-main>.act{animation-delay:.22s}
-svg{animation:up .32s cubic-bezier(.22,1,.36,1) both,float 3.4s ease-in-out .45s infinite}
-}
-svg{width:150px;height:150px;margin-bottom:6px;color:var(--acc);stroke-width:4.5px}
-.code{font:600 13px "DM Sans",sans-serif;letter-spacing:.14em;color:var(--mut)}
+svg{width:96px;height:96px;margin-bottom:8px;color:var(--acc);stroke-width:4.5px}
+.code{font:600 13px "DM Sans",sans-serif;color:var(--mut)}
 h1{font-family:Fraunces,Georgia,serif;font-size:30px;margin:6px 0 8px}p{color:var(--mut);margin:0 0 24px}
 .act{display:flex;gap:12px;justify-content:center}
-.act a{display:inline-block;padding:11px 24px;border-radius:12px;background:var(--acc);color:var(--on-acc);text-decoration:none;font-weight:700;transition:transform .14s,box-shadow .14s}
-.act a:hover{transform:translateY(-1px);box-shadow:0 4px 14px color-mix(in srgb,var(--ui-action) 22%,transparent)}.act a:active{transform:scale(.985);transition-duration:90ms}
+.act a{display:inline-block;padding:11px 24px;border-radius:12px;background:var(--acc);color:var(--on-acc);text-decoration:none;font-weight:700;transition:background-color .14s}
+.act a:not(.q):hover{background:var(--ui-action-hover)}
 .act a.q{background:none;color:var(--ink);border:1px solid var(--line)}
 @media(prefers-reduced-motion:reduce){main>*,svg{animation:none!important}}</style><link rel="stylesheet" href="/designsystem.css"></head><body class="chatify-error"><a class="brand" href="/"><img src="/icons/chatify.svg" alt="">Chatify</a><main>
 <svg viewBox="0 0 150 150" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{{ART}}</svg>
-<div class="code">ERROR {{CODE}}</div><h1>{{TITLE}}</h1><p>{{MSG}}</p><div class="act"><a href="/">Home</a><a class="q" href="javascript:history.back()">Go back</a></div></main></body></html>
+<div class="code">Error {{CODE}}</div><h1>{{TITLE}}</h1><p>{{MSG}}</p><div class="act"><a href="/">Go to Chatify</a><a class="q" href="javascript:history.back()">Go back</a></div></main></body></html>

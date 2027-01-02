@@ -98,7 +98,7 @@ let activeGoal=GROUPS[0][0];
   more.hidden=rows.length<=INITIAL_FEATURES;
   more.textContent=open?'Show fewer features':'Load more features ('+(rows.length-visible.length)+')';
   more.setAttribute('aria-expanded',String(open));
-  note.textContent='Showing '+visible.length+' of '+rows.length+' features in '+GROUPS.find(([id])=>id===activeGoal)[1]+'. Illustrations are not live answers.';
+  note.textContent='Showing '+visible.length+' of '+rows.length+' features in '+GROUPS.find(([id])=>id===activeGoal)[1]+'. The illustrations show sample interactions.';
   const next=visible.includes(active)?active:visible[0];
   if(!panel.children.length||next!==active)choose(next);
  }

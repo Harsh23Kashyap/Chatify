@@ -8,15 +8,14 @@ for(const theme of ['light','dark']){
  await p.goto(process.env.CHATIFY_TEST_URL+'/build.html');
  await p.waitForSelector('.build-screen:not([hidden]) .build-go',{timeout:15000});
  await p.waitForTimeout(400);
- const t=await p.evaluate(()=>{const cs=getComputedStyle(document.documentElement);const g=n=>cs.getPropertyValue(n).trim();return {ground:g('--ui-ground'),surface:g('--ui-surface'),ink:g('--ui-ink'),muted:g('--ui-muted'),action:g('--ui-action'),onAction:g('--ui-on-action'),highlight:g('--ui-highlight'),danger:g('--ui-danger')}});
+ const t=await p.evaluate(()=>{const cs=getComputedStyle(document.documentElement);const g=n=>cs.getPropertyValue(n).trim();return {ground:g('--ui-ground'),surface:g('--ui-surface'),ink:g('--ui-ink'),muted:g('--ui-muted'),action:g('--ui-action'),onAction:g('--ui-on-action'),danger:g('--ui-danger')}});
  assert.equal(await p.evaluate(()=>getComputedStyle(document.body).backgroundColor),rgb(t.ground),theme+': body ground');
  const go=await p.locator('.build-screen:not([hidden]) .build-go').first().evaluate(n=>({bg:getComputedStyle(n).backgroundColor,color:getComputedStyle(n).color}));
  assert.equal(go.bg,rgb(t.action),theme+': primary action');
  assert.equal(go.color,rgb(t.onAction),theme+': primary on-action');
  assert.equal(await p.locator('.build-screen:not([hidden]) h1').first().evaluate(n=>getComputedStyle(n).color),rgb(t.ink),theme+': headline ink');
  assert.equal(await p.locator('.build-screen:not([hidden]) .build-eyebrow').first().evaluate(n=>getComputedStyle(n).color),rgb(t.action),theme+': eyebrow action');
- const sweep=await p.locator('.build-screen:not([hidden]) h1 em').first().evaluate(n=>getComputedStyle(n,'::after').backgroundImage);
- assert.ok(sweep.includes(rgb(t.highlight)),theme+': headline sweep on shared highlight');
+ assert.equal(await p.locator('.build-screen:not([hidden]) h1 em').count(),0,theme+': headline has no decorative sweep');
  const step=await p.locator('.build-step[data-state=current] .build-step-num').first().evaluate(n=>({bg:getComputedStyle(n).backgroundColor,color:getComputedStyle(n).color}));
  assert.equal(step.bg,rgb(t.action),theme+': current step action');
  assert.equal(step.color,rgb(t.onAction),theme+': current step on-action');
@@ -28,6 +27,6 @@ const p=await b.newPage({viewport:{width:1280,height:900},reducedMotion:'reduce'
 await p.goto(process.env.CHATIFY_TEST_URL+'/build.html');
 await p.waitForSelector('.build-screen:not([hidden]) .build-go',{timeout:15000});
 assert.equal(await p.locator('.build-screen:not([hidden])').first().evaluate(n=>getComputedStyle(n).animationName),'none','reduced motion: no entrance rise');
-assert.equal(await p.locator('.build-screen:not([hidden]) h1 em').first().evaluate(n=>getComputedStyle(n,'::after').animationName),'none','reduced motion: no sweep');
+assert.equal(await p.locator('.build-screen:not([hidden]) h1 em').count(),0,'reduced motion: no decorative sweep');
 await p.close();
-await b.close();console.log('PASS build page shares the vermilion+sand tokens in light and dark (ground, surface, ink, action, on-action, highlight sweep, stepper), zero pine/lime leaks, reduced motion stays quiet')})().catch(e=>{console.error(e);process.exit(1)});
+await b.close();console.log('PASS build page shares the vermilion+sand tokens in light and dark (ground, surface, ink, action, on-action, stepper), zero pine/lime leaks, reduced motion stays quiet')})().catch(e=>{console.error(e);process.exit(1)});

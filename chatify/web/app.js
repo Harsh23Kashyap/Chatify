@@ -1004,7 +1004,12 @@ function gettingStarted() {
   box.append(el("p", {class:"getting-started-note",text:"After an answer: click [1] to check its source. Use the download button to export your chat."}));
   return box;
 }
-function temporaryScene(){const n=el("div");n.innerHTML='<div class="temp-concept"><div class="ephemeral-scene" aria-hidden="true"><svg viewBox="0 0 540 230"><ellipse cx="270" cy="190" rx="165" ry="15" fill="#e5dfeb"/><g class="bubble bubble-one"><rect x="100" y="57" width="144" height="73" rx="18" fill="var(--soft)"/><path d="m126 130-13 15v-26"/><path d="M123 80h88M123 98h65" class="ink-line"/></g><g class="bubble bubble-two"><rect x="285" y="98" width="145" height="65" rx="18" fill="#e7edf0"/><path d="m399 163 12 14v-24"/><path d="M307 119h96M307 136h73" class="ink-line"/></g><g class="clock-loop"><circle cx="278" cy="65" r="29" fill="#fffdf7"/><path d="M278 47v19l12 7"/><path d="M250 63a28 28 0 0 1 47-19m-5-11 5 11-12-1"/></g><g class="paper-drift"><path d="M75 125h29l10 10v44H75zM104 125v10h10" fill="#fffdf7"/><path d="M83 145h23M83 154h18"/></g></svg><span class="scene-caption">Here for the conversation. Gone from your history.</span></div><span class="temp-eyebrow">A LITTLE LESS PERMANENT</span><h1>Temporary chat</h1><p>This conversation is not saved.<br>Your profile and uploaded sources stay out of it.</p><button type="button">Back to saved chats ↗</button></div>';n.querySelector("button").addEventListener("click",()=>document.querySelector("#tempPill").click());return n.firstChild;}
+function temporaryScene() {
+  return el("section", { class: "temp-concept" },
+    el("h1", { text: "Temporary chat" }),
+    el("p", { text: "This conversation is not saved. Your profile and uploaded sources are excluded." }),
+    el("button", { type: "button", onclick: () => $("#tempPill").click() }, "Back to saved chats"));
+}
 function playgroundLanding(a, exs) {
   const scene=el("div",{class:"playground-scene","aria-hidden":"true"});
   const custom=TV("logo"), emoji=TV("emoji_hero")||TV("emoji_bot");
@@ -1021,12 +1026,11 @@ function playgroundLanding(a, exs) {
   if(document.querySelector('.common-nav a[href="/settings.html"]'))actions.push(["connect","Connect a model","Choose an AI provider",()=>{location.href=(window.CC_APP_BASE||"") + "/settings.html#sec-model"}]);
   return el("section",{class:"hero playground"},
     el("div",{class:"playground-intro"},el("div",{class:"rise"},
-      el("div",{class:"kicker","aria-hidden":"true"},document.createTextNode("Grounded in cited sources")),
-      el("h1",{text:TV("txt_title")||((a.title==="Chatify")?"Ask the documents, get the receipts.":a.title)}),el("p",{class:"lede",text:TV("txt_tagline")||((a.title==="Chatify")?"Answers grounded in the sources you choose, with the passages shown so you can check them.":a.tagline)})),scene),
-    exs.length?el("div",{class:"rise",style:"--rise-order:1"},el("h2",{class:"playground-label",text:"Follow your curiosity"}),
+      el("h1",{text:TV("txt_title")||((a.title==="Chatify")?"Ask your sources":a.title)}),el("p",{class:"lede",text:TV("txt_tagline")||((a.title==="Chatify")?"Ask a question, then open a numbered citation to read the passage behind the answer.":a.tagline)})),scene),
+    exs.length?el("div",{class:"rise",style:"--rise-order:1"},el("h2",{class:"playground-label",text:"Example questions"}),
       el("div",{class:"playground-questions"},exs.map((x,i)=>el("button",{class:"playground-question",style:"--question-order:"+i,onclick:()=>{$("#q").value=x;send()}},el("span",{text:x}),el("b",{"aria-hidden":"true",text:"↗"}))))):null,
     el("div",{class:"rise",style:"--rise-order:2"},el("h2",{class:"playground-label shortcut-label",text:"Chat tools"}),el("div",{class:"playground-actions"},actions.map(([icon,title,detail,action])=>el("button",{class:"playground-action",onclick:action},el("em",{"aria-hidden":"true"},svg(icon)),el("b",{text:title}),el("small",{text:detail}))))),
-    el("p",{class:"playground-quiet",text:S.cfg.provider.type==="mock"?"Demo uses built-in answers. No model or paid calls.":"Answers use your configured sources and model."}));
+    S.cfg.provider.type==="mock"?el("p",{class:"playground-quiet",text:"Demo uses built-in answers. No model or paid calls."}):null);
 }
 function heroView() {
   if(S.temp&&!PREVIEW)return temporaryScene();

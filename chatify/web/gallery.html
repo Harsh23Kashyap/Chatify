@@ -155,11 +155,41 @@ a:focus-visible{outline:2px solid #2f7d5b;outline-offset:3px;border-radius:6px}
 <div class="eyebrow">The Chatify gallery</div>
 <h1>{{TITLE}}</h1>
 <p class="tag">{{TAGLINE}}</p>
-<ul class="chips" tabindex="0" role="region" aria-label="Gallery highlights"><li>Private per-visitor chats</li><li>Answers cite their sources</li><li>Free hosted demos</li></ul>
+
 </section>
 {{FEATURED}}
-<div class="sec"><h2>Examples built with Chatify</h2><span>{{COUNT}} live</span></div>
-<nav class="grid" aria-label="Example apps">{{CARDS}}<div class="g-info"><div class="g-info-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/></svg>About these demos</div><ul><li><b>Your chats are yours.</b> Every visitor gets a private session; histories never mix.</li><li><b>Free demos; daily limits apply.</b> A shared key stays healthy for everyone.</li><li><b>Cited answers.</b> Each answer links back to the sources behind it.</li></ul><div class="g-info-fine">Informational only - not medical advice.</div></div></nav>
+<div class="sec gallery-directory">
+  <h2>Explore example apps</h2>
+  <div class="gallery-filter" hidden>
+    <label for="gallerySearch">Find an example</label>
+    <input type="search" id="gallerySearch" placeholder="Search by name or topic" aria-controls="galleryExamples">
+  </div>
+</div>
+<p id="galleryResults" role="status" hidden></p>
+<nav id="galleryExamples" class="grid" aria-label="Example apps">{{CARDS}}<div class="g-info"><div class="g-info-t"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/></svg>About these demos</div><ul><li><b>Your chats are yours.</b> Every visitor gets a private session; histories never mix.</li><li><b>Free demos; daily limits apply.</b> A shared key stays healthy for everyone.</li><li><b>Cited answers.</b> Each answer links back to the sources behind it.</li></ul><div class="g-info-fine">Informational only - not medical advice.</div></div></nav>
 </main>
 <footer class="foot"><span>Built with <a href="/chatify/">Chatify</a>, from one YAML file and your sources.</span></footer>
-</div></body></html>
+</div>
+<script>
+(() => {
+  const search = document.querySelector('#gallerySearch');
+  const results = document.querySelector('#galleryResults');
+  const cards = [...document.querySelectorAll('#galleryExamples .g-card-wrap')];
+  if (!cards.length) return;
+  search.parentElement.hidden = false;
+  const filter = () => {
+    const terms = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    let visible = 0;
+    for (const card of cards) {
+      const words = card.textContent.toLowerCase();
+      card.hidden = !terms.every(term => words.includes(term));
+      if (!card.hidden) visible++;
+    }
+    results.hidden = !terms.length;
+    results.textContent = visible ? visible + (visible === 1 ? ' example found' : ' examples found') : 'No examples match. Try another name or topic.';
+  };
+  search.addEventListener('input', filter);
+  window.addEventListener('pageshow', filter);
+})();
+</script>
+</body></html>

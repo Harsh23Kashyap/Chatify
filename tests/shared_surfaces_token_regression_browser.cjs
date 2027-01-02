@@ -21,5 +21,5 @@ await p.goto(process.env.CHATIFY_TEST_URL+'/settings.html',{waitUntil:'domconten
 await p.evaluate(()=>localStorage.setItem('cc_mode','light'));
 await p.reload({waitUntil:'domcontentloaded'});await p.locator('#cc-boot').waitFor({state:'detached'});
 const track=await p.evaluate(()=>{const el=document.querySelector('input[type=checkbox]');return el?getComputedStyle(el).backgroundColor:null});
-assert.equal(track,'rgb(216, 203, 194)','toggle track uses --ui-line, got '+track);
+assert.equal(track,'rgb(217, 208, 198)','toggle track uses --ui-line, got '+track);
 await b.close();console.log('PASS shared surfaces: zero legacy green computed on about/settings/run-locally/build in light+dark, toggle track on shared tokens')})().catch(e=>{console.error(e);process.exit(1)});

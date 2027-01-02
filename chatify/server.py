@@ -339,6 +339,8 @@ def make_handler(cfg, engine):
                 from . import shared_access
                 path = "/" + os.path.normpath(path).lstrip("/")
                 if path == "/settings.html" and method == "GET":
+                    if qs.get("from") == "guided" and re.fullmatch(r"[0-9a-f]{32}", qs.get("draft", "")):
+                        return self._static("/guided-draft.html")
                     return self._static("/shared-settings.html")
                 if path == "/shared-settings.html":
                     return self._send(403, {"error": "Shared gallery configuration is read-only."})

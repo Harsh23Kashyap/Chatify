@@ -2,10 +2,9 @@
 (()=>{
   const KEY='cc_cfg_top_v1';
   const bar=document.createElement('div');bar.className='cfg-path-choice';bar.id='cfgtop';bar.setAttribute('role','navigation');bar.setAttribute('aria-label','Configuration view');
-  const mk=(mode,label)=>{const b=document.createElement('button');b.type='button';b.dataset.t=mode;b.innerHTML=label;return b};
-  const bBuilder=mk('builder','<span aria-hidden="true">&#10022;</span> Build with AI <small>Describe an app instead</small>');
+  const mk=(mode,label)=>{const b=document.createElement('button');b.type='button';b.dataset.t=mode;b.textContent=label;return b};
+  const bBuilder=mk('builder','Build with AI');
   const bManual=mk('manual','Manual settings');
-  bBuilder.textContent='Build with AI';
   const bGuide=mk('guide','How-to');
   const indicator=document.createElement('i');indicator.className='cfg-route-indicator';indicator.setAttribute('aria-hidden','true');bar.append(indicator,bBuilder,bManual,bGuide);
   function moveIndicator(){const b=bar.querySelector('button.on');if(b){indicator.style.width=b.offsetWidth+'px';indicator.style.height=b.offsetHeight+'px';indicator.style.transform='translate('+b.offsetLeft+'px,'+b.offsetTop+'px)'}}
@@ -52,12 +51,12 @@
   const hero=document.querySelector('.builder-hero');
   if(hero){
     const studio=document.createElement('section');studio.className='cfg-studio';studio.setAttribute('aria-label','Build your app');hero.before(studio);studio.append(hero);
-    setText('.builder-hero-title','What would you like to build?');
-    setText('.builder-hero-sub','Start with an idea, then review the draft and try it in a separate workspace.');
-    setText('.builder-hero-sub-m','Start with an idea, then review the draft and try it in a separate workspace.');
+    setText('.builder-hero-title','Describe a new app');
+    setText('.builder-hero-sub','Review your draft before you open it in a new workspace.');
+    setText('.builder-hero-sub-m','Review your draft before you open it in a new workspace.');
     const composer=document.createElement('div');composer.className='cfg-composer';
-    const label=document.createElement('label');label.htmlFor='cfgIdea';label.textContent='What should your app help people do?';
-    const idea=document.createElement('textarea');idea.id='cfgIdea';idea.rows=4;idea.maxLength=4000;idea.placeholder='A diet assistant that answers from my nutrition guidelines, explains its sources, and helps me plan meals...';
+    const label=document.createElement('label');label.htmlFor='cfgIdea';label.textContent='App description';
+    const idea=document.createElement('textarea');idea.id='cfgIdea';idea.rows=4;idea.maxLength=4000;idea.placeholder='Help new volunteers find answers in our onboarding handbook…';
     composer.append(label,idea);
     const starterLink=document.createElement('a');
     starterLink.className='cfg-starter-link';
